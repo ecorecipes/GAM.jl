@@ -273,6 +273,7 @@ m_custom = gamlss(
     links=[LogLink(), LogLink()]  # both parameters on log scale
 )
 println("Converged: $(m_custom.converged)")
+println("True μ range:   [$(round(minimum(μ_pos); digits=2)), $(round(maximum(μ_pos); digits=2))]")
 println("Fitted μ range: [$(round(minimum(exp.(m_custom.fitted_eta[1])); digits=2)), $(round(maximum(exp.(m_custom.fitted_eta[1])); digits=2))]")
 ```
 

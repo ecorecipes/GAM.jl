@@ -12,7 +12,8 @@ Simon Frost
 - [Shrinkage bases: `:ts` and `:cs`](#shrinkage-bases-ts-and-cs)
   - [`select = true` does the same job
     differently](#select--true-does-the-same-job-differently)
-  - [A caveat on `:cs`](#a-caveat-on-cs)
+  - [`:ts` versus `:cs` shrinkage
+    scaling](#ts-versus-cs-shrinkage-scaling)
 - [Adaptive smooths: `:ad`](#adaptive-smooths-ad)
 - [B-splines with derivative penalties:
   `:bs`](#b-splines-with-derivative-penalties-bs)
@@ -66,7 +67,9 @@ using Plots
 We simulate $n = 300$ observations from a function with both broad and
 fine-scale structure:
 
-$$y_i = \sin(2\pi x_i) + 0.5\sin(6\pi x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 0.5^2)$$
+$$
+y_i = \sin(2\pi x_i) + 0.5\sin(6\pi x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 0.5^2)
+$$
 
 ``` julia
 df = CSV.read("data.csv", DataFrame)
@@ -240,7 +243,9 @@ model entirely**.
 
 To see it, we need a covariate that genuinely does nothing. We simulate
 
-$$y_i = \sin(2\pi x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 0.4^2)$$
+$$
+y_i = \sin(2\pi x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 0.4^2)
+$$
 
 with a second covariate $z_i \sim \mathrm{U}(0,1)$ that never enters the
 model, then fit `s(x) + s(z)` and look at what each basis does to the
@@ -255,29 +260,33 @@ function edf_pair(basis; select = false)
     return (edf_x = edf(m)[1], edf_z = edf(m)[2], logsp = m.sp)
 end
 
-println("basis           edf(x)   edf(z)")
-println("─" ^ 40)
+fmt_edf(v) = v < 1e-3 ? string(round(v; sigdigits = 2)) : string(round(v; digits = 4))
+
+println("basis           edf(x)   edf(z)     log λ(z)")
+println("─" ^ 46)
 for b in (:tp, :ts, :cr, :cs)
     r = edf_pair(b)
     println(rpad(b, 14), rpad(round(r.edf_x; digits = 3), 9),
-        round(r.edf_z; digits = 4))
+        rpad(fmt_edf(r.edf_z), 11), round(r.logsp[2]; digits = 2))
 end
 r_sel = edf_pair(:tp; select = true)
 println(rpad("tp + select", 14), rpad(round(r_sel.edf_x; digits = 3), 9),
-    round(r_sel.edf_z; digits = 4))
+    rpad(fmt_edf(r_sel.edf_z), 11), round(r_sel.logsp[4]; digits = 2))
 ```
 
-    basis           edf(x)   edf(z)
-    ────────────────────────────────────────
-    tp            8.421    1.6805
-    ts            7.866    0.0
-    cr            8.397    1.6905
-    cs            7.818    0.0
-    tp + select   8.385    0.0065
+    basis           edf(x)   edf(z)     log λ(z)
+    ──────────────────────────────────────────────
+    tp            8.421    1.6758     2.73
+    ts            7.866    4.8e-10    30.0
+    cr            8.397    1.6854     10.6
+    cs            7.826    6.1e-8     30.0
+    tp + select   8.385    2.2e-6     30.0
 
-With `:tp` the irrelevant term keeps about 1.7 effective degrees of
-freedom — the unpenalised linear component, fitting noise. With `:ts` it
-falls to roughly 0.002: the term has been shrunk out.
+With `:tp` and `:cr` the irrelevant term keeps about 1.7 effective
+degrees of freedom — the unpenalised linear component, fitting noise.
+With `:ts` and `:cs` it drops below $10^{-7}$ (`~5e-10` for `:ts`,
+`~6e-8` for `:cs`, which round to `0.0` at four decimal places): the
+term has been shrunk out completely.
 
 ### `select = true` does the same job differently
 
@@ -285,7 +294,7 @@ falls to roughly 0.002: the term has been shrunk out.
 end by another route: instead of modifying the basis, it adds a *second*
 penalty per smooth covering that smooth’s null space, giving each term
 an extra smoothing parameter. The last row above shows `:tp` with
-`select = true` reaching an `edf(z)` comparable to `:ts`.
+`select = true` likewise driving `edf(z)` down to the $10^{-6}$ range.
 
 Which to reach for:
 
@@ -297,20 +306,20 @@ Which to reach for:
   smooth to be removable, or want to keep the smoothing-parameter count
   down.
 
-### A caveat on `:cs`
+### `:ts` versus `:cs` shrinkage scaling
 
 `:ts` and `:cs` implement the two *different* shrinkage rules mgcv uses
 (a flat rule for `ts`, a cascading one for `cs` where each successive
 null eigenvalue is `shrink` times the previous). The cascading rule
 leaves `:cs`’s last null direction penalised about $100\times$ more
-weakly, so `:cs` needs a far larger smoothing parameter to shrink a term
-out — and GAM.jl caps $\log \lambda$ at 15, which is not always enough
-to get there. In the table above `:cs` stalls around `edf(z) ≈ 0.29`
-with its smoothing parameter pinned at the cap, where mgcv (whose bound
-is higher, reaching $\log \lambda \approx 22.6$ here) drives the same
-term to essentially zero. `:ts` is unaffected, reaching the cap only
-after the term is already negligible. Prefer `:ts`, or `select = true`,
-when the goal is to remove a term outright.
+weakly than `:ts`, so `:cs` needs a larger smoothing parameter to
+achieve the same shrinkage (mgcv’s optimum for `cs` sits around
+$\log \lambda \approx 22.6$, versus $\approx 16.8$ for `ts`). GAM.jl
+bounds $\log \lambda$ at 30 (`GAM.LOG_SP_BOUND`), high enough for both
+`:ts` and `:cs` to drive an irrelevant term to essentially zero. Because
+`:ts` penalises all null directions equally, it reaches negligible `edf`
+at a lower smoothing parameter and remains the simplest default when
+removing a term outright.
 
 Note also that `sp =` is supplied on the **natural** scale, while the
 fitted `m.sp` is reported as $\log \lambda$.
@@ -326,8 +335,10 @@ An adaptive smooth lets the penalty vary over the domain. We simulate a
 function that is flat on the left and oscillating on the right, with a
 smooth transition:
 
-$$f(x) = \frac{\sin(10\pi x)}{1 + e^{-40(x - 0.5)}}, \qquad
-y_i = f(x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 0.15^2)$$
+$$
+f(x) = \frac{\sin(10\pi x)}{1 + e^{-40(x - 0.5)}}, \qquad
+y_i = f(x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 0.15^2)
+$$
 
 and compare the fits separately on the flat half and the wiggly half:
 
@@ -389,7 +400,7 @@ end
 ```
 
     ┌ Warning: For `bs=:ad`, `m` follows mgcv and sets the NUMBER of adaptive sub-penalties (mgcv's `p.order`, default 5) — it is not a spline order. The smoothing basis is always a cubic P-spline with a second-order difference penalty. Use `xt=Dict(:n_penalties => n)` to be explicit.
-    └ @ GAM ~/Projects/gam/GAM.jl/src/basis_adaptive.jl:103
+    └ @ GAM ~/Projects/ecorecipes/repos/GAM.jl/src/basis_adaptive.jl:106
     m = 3: 3 smoothing parameters, edf = 26.09
     m = 5: 5 smoothing parameters, edf = 19.08
     m = 8: 8 smoothing parameters, edf = 18.64
@@ -415,8 +426,8 @@ end
 ```
 
     m = 1 (penalty on f^(1)): edf = 15.601, deviance = 64.373
-    m = 2 (penalty on f^(2)): edf = 12.49, deviance = 64.467
-    m = 3 (penalty on f^(3)): edf = 10.532, deviance = 65.043
+    m = 2 (penalty on f^(2)): edf = 12.491, deviance = 64.467
+    m = 3 (penalty on f^(3)): edf = 10.533, deviance = 65.043
 
 A lower penalty order penalises less about the function’s shape and so
 admits a wigglier fit. Note that mgcv’s `bs="bs"` takes a *vector*
@@ -447,7 +458,7 @@ println("ps:  edf = ", round(edf(models[:ps])[1]; digits = 3),
 ```
 
     cps: edf = 10.795, deviance = 64.88
-    ps:  edf = 11.661, deviance = 64.634
+    ps:  edf = 11.662, deviance = 64.634
 
 Imposed on data that is *not* periodic, the same constraint is simply
 wrong and will distort the fit near both boundaries. The applied use of

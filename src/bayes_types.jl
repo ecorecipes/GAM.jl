@@ -33,15 +33,17 @@ function gam_matrices(
         knots::Union{Nothing, Dict} = nothing
     )
 
+    cols = Tables.columntable(data)
+
     # Build parametric part
-    X_para, _ = _build_parametric_matrix(formula, Tables.columntable(data))
+    X_para, _ = _build_parametric_matrix(formula, cols)
 
     # Build smooth terms
     smooths = SmoothMixedModel[]
     labels = String[]
 
     for spec in formula.smooth_specs
-        sm = smooth_construct(spec, data, knots)
+        sm = smooth_construct(spec, cols, knots)
         smm = smooth2random(sm)
         push!(smooths, smm)
         push!(labels, spec.label)
@@ -97,7 +99,7 @@ function gam_smooth(
         m::Union{Int, Nothing} = nothing, by::Union{Symbol, Nothing} = nothing
     )
     spec = s(var; bs = bs, k = k, m = m, by = by)
-    sm = smooth_construct(spec, data)
+    sm = smooth_construct(spec, Tables.columntable(data))
     return smooth2random(sm)
 end
 
@@ -106,7 +108,7 @@ function gam_smooth(
         m::Union{Int, Nothing} = nothing
     ) where {N}
     spec = s(vars...; bs = bs, k = k, m = m)
-    sm = smooth_construct(spec, data)
+    sm = smooth_construct(spec, Tables.columntable(data))
     return smooth2random(sm)
 end
 

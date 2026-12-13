@@ -511,3 +511,31 @@ end
     m = gam(@formulak(y ~ s(x)), df)
     @test m isa GamModel
 end
+
+@testset "smooth2random sign determinism" begin
+    Random.seed!(20260831)
+    n = 200
+    x = sort(rand(n))
+    y = sin.(2π .* x) .+ 0.3 .* randn(n)
+    df = DataFrame(x = x, y = y)
+    nt = (; x = x, y = y)
+
+    gf = @formulak(y ~ s(x, k = 10, bs = :tp))
+    _, sm_df, _ = GAM.gam_matrices(gf, df)
+    _, sm_nt, _ = GAM.gam_matrices(gf, nt)
+    sm_single = GAM.gam_smooth(:x, df; k = 10, bs = :tp)
+
+    @test maximum(abs.(sm_df[1].Xf .- sm_nt[1].Xf)) < 1.0e-12
+    @test maximum(abs.(sm_df[1].Zs[1] .- sm_nt[1].Zs[1])) < 1.0e-12
+    @test maximum(abs.(sm_df[1].Zs[1] .- sm_single.Zs[1])) < 1.0e-12
+
+    # Per-column sign must stay invariant under tiny rounding perturbations to S
+    cs = GAM.smooth_construct(GAM.s(:x; k = 10, bs = :tp), nt)
+    smm0 = GAM.smooth2random(cs)
+    eps_mat = 1.0e-13 .* randn(size(cs.S[1]))
+    cs_pert = deepcopy(cs)
+    cs_pert.S[1] .+= 0.5 .* (eps_mat .+ eps_mat')
+    smm1 = GAM.smooth2random(cs_pert)
+    @test maximum(abs.(smm0.trans_U .- smm1.trans_U)) < 1.0e-8
+    @test maximum(abs.(smm0.Zs[1] .- smm1.Zs[1])) < 1.0e-8
+end

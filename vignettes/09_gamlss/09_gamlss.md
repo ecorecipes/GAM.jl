@@ -40,7 +40,9 @@ For a response $y_i$ with distribution
 $\mathcal{D}(\theta_1, \theta_2, \ldots, \theta_K)$, GAMLSS models each
 parameter via its own additive predictor:
 
-$$g_k(\theta_{ki}) = \beta_{0k} + f_{k1}(x_{1i}) + \cdots + f_{kJ_k}(x_{J_k i}), \quad k = 1, \ldots, K$$
+$$
+g_k(\theta_{ki}) = \beta_{0k} + f_{k1}(x_{1i}) + \cdots + f_{kJ_k}(x_{J_k i}), \quad k = 1, \ldots, K
+$$
 
 where $g_k$ is the link function for parameter $k$. This is useful when:
 
@@ -231,7 +233,7 @@ println("Mean fitted CV: $(round(mean(σ_fit); digits=3))")
 ```
 
     μ: cor with truth = 0.99575
-    σ: cor with truth = 0.99066
+    σ: cor with truth = 0.99094
     Mean fitted CV: 0.299
 
 ### Visualisation
@@ -345,11 +347,13 @@ m_custom = gamlss(
     links=[LogLink(), LogLink()]  # both parameters on log scale
 )
 println("Converged: $(m_custom.converged)")
+println("True μ range:   [$(round(minimum(μ_pos); digits=2)), $(round(maximum(μ_pos); digits=2))]")
 println("Fitted μ range: [$(round(minimum(exp.(m_custom.fitted_eta[1])); digits=2)), $(round(maximum(exp.(m_custom.fitted_eta[1])); digits=2))]")
 ```
 
     Converged: true
-    Fitted μ range: [3.53, 8.8]
+    True μ range:   [1.22, 2.23]
+    Fitted μ range: [1.26, 2.17]
 
 For reparameterized families, pass links to the constructor:
 

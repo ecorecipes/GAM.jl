@@ -221,8 +221,8 @@ cat(sprintf("tp + select: edf(x)=%.3f edf(z)=%.4f\n", sel[1], sel[2]))
 here, where `"tp"` and `"cr"` leave it around 1.7 effective degrees of
 freedom.
 
-The smoothing parameters are worth inspecting, because this is where
-GAM.jl and mgcv part company:
+The smoothing parameters are worth inspecting, because the two shrinkage rules
+need very different magnitudes of $\lambda$ to remove a term:
 
 ``` r
 for (b in c("ts", "cs")) {
@@ -236,10 +236,11 @@ for (b in c("ts", "cs")) {
     cs: log(sp) = 4.27, 22.61
 
 mgcv drives the irrelevant term’s smoothing parameter well past
-$\log \lambda = 15$ — for `"cs"` it reaches about 22.6. GAM.jl caps
-$\log \lambda$ at 15, which is ample for `:ts` but leaves `:cs` stalled
-around `edf(z) ≈ 0.29`. The shrinkage penalties themselves agree; the
-bound on the smoothing parameter does not.
+$\log \lambda = 15$ — around 16.8 for `"ts"` and 22.6 for `"cs"` because
+`"cs"`’s cascading shrinkage penalises its last null direction about
+$100\times$ more weakly than `"ts"`. GAM.jl uses a $\log \lambda$ bound of 30,
+so both `:ts` and `:cs` reach their shrunk-out optima (`edf(z) < 1e-7`),
+matching mgcv.
 
 ## Adaptive smooths: `"ad"`
 

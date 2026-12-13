@@ -262,6 +262,9 @@ function nll_derivs!(
         family::DistFamily{<:Normal}, out::Matrix{Float64},
         y::AbstractVector, η_list::Vector{<:AbstractVector}
     )
+    if !(family.links[1] isa IdentityLink && family.links[2] isa LogLink)
+        return _nll_derivs_ad!(family, out, y, η_list)
+    end
     n = length(y)
     η₁ = η_list[1]  # μ (identity link)
     η₂ = η_list[2]  # log(σ) (log link)
@@ -287,6 +290,14 @@ function nll_total(
         family::DistFamily{<:Normal}, y::AbstractVector,
         η_list::Vector{<:AbstractVector}
     )
+    if !(family.links[1] isa IdentityLink && family.links[2] isa LogLink)
+        return invoke(
+            nll_total, Tuple{
+                MultiParameterFamily, AbstractVector,
+                Vector{<:AbstractVector},
+            }, family, y, η_list
+        )
+    end
     n = length(y)
     η₁ = η_list[1]
     η₂ = η_list[2]

@@ -82,6 +82,7 @@ reparameterized and sampled using NUTS (No-U-Turn Sampler).
 ``` julia
 using GAM
 using Turing
+using MCMCChains
 using CSV
 using DataFrames
 using Distributions
@@ -115,7 +116,7 @@ freq_int = coef(m_freq)[1]
 freq_σ = sqrt(m_freq.scale)
 ```
 
-    0.3133628570441619
+    0.31336298448322697
 
     Frequentist: intercept = -0.1129, σ = 0.3134, edf = 7.8
 
@@ -141,8 +142,8 @@ m_bayes = gam(@formula(y ~ s(x, k = 10)), dat;
     ──────────────────────────────────────────────────────────
                     Estimate  Est.Error   l-95% CI    u-95% CI
     ──────────────────────────────────────────────────────────
-    (Intercept)    -0.113738  0.0226344  -0.157889  -0.0700905
-    s(x,bs=tp)_f1   1.33663   0.345921    0.672782   2.09997
+    (Intercept)    -0.112463  0.0221122  -0.157103  -0.0700604
+    s(x,bs=tp)_f1   1.3389    0.326363    0.683791   1.99377
     ──────────────────────────────────────────────────────────
 
     Smooth terms: s(x,bs=tp)
@@ -163,10 +164,10 @@ m_bayes = gam(@formula(y ~ s(x, k = 10)), dat;
 <!-- -->
 
     PriorSpec:
-      b (fixed effects):    Distributions.Normal{Float64}(μ=0.0, σ=10.0)
-      sds (smooth SDs):     Distributions.Exponential{Float64}(θ=1.0)
-      sigma (residual SD):  Truncated(Distributions.Normal{Float64}(μ=0.0, σ=2.5); lower=0.0)
-      phi (dispersion):     Truncated(Distributions.Normal{Float64}(μ=0.0, σ=5.0); lower=0.0)
+      b (fixed effects):    Normal(0.0, 10.0)
+      sds (smooth SDs):     Exponential(1.0)
+      sigma (residual SD):  truncated(Normal(0.0, 2.5), 0.0, nothing)
+      phi (dispersion):     truncated(Normal(0.0, 5.0), 0.0, nothing)
 
 ### Posterior summaries
 
@@ -176,26 +177,25 @@ intervals:
     ──────────────────────────────────────────────────────────
                     Estimate  Est.Error   l-95% CI    u-95% CI
     ──────────────────────────────────────────────────────────
-    (Intercept)    -0.113738  0.0226344  -0.157889  -0.0700905
-    s(x,bs=tp)_f1   1.33663   0.345921    0.672782   2.09997
+    (Intercept)    -0.112463  0.0221122  -0.157103  -0.0700604
+    s(x,bs=tp)_f1   1.3389    0.326363    0.683791   1.99377
     ──────────────────────────────────────────────────────────
 
 Credible intervals at different levels:
 
-
     Intercept CIs:
-      90%: [-0.1505, -0.0765]
-      95%: [-0.1579, -0.0701]
+      90%: [-0.1500, -0.0776]
+      95%: [-0.1571, -0.0701]
 
 ### Accessing posterior samples
 
 The full MCMC chains are accessible via `m_bayes.chains`:
 
-    σ_obs posterior: mean = 0.3153, sd = 0.0156, median = 0.3146
-      95% CI: [0.2873, 0.3482]
+    σ_obs posterior: mean = 0.3162, sd = 0.0159, median = 0.3152
+      95% CI: [0.2864, 0.3503]
       Frequentist σ: 0.3134
 
-    σ_s[1] posterior: mean = 2.5657, sd = 0.6398
+    σ_s[1] posterior: mean = 2.6654, sd = 0.7800
       Larger σ_s → more flexible smooth; smaller → smoother
 
 ### Posterior density of σ_obs
@@ -211,8 +211,8 @@ vline!([freq_σ]; color=:red, linewidth=2, label="frequentist σ")
 
 ### Comparing posteriors: frequentist vs Bayesian
 
-    Intercept: frequentist = -0.1129, Bayesian posterior mean = -0.1137
-    σ: frequentist = 0.3134, Bayesian posterior mean = 0.3153
+    Intercept: frequentist = -0.1129, Bayesian posterior mean = -0.1125
+    σ: frequentist = 0.3134, Bayesian posterior mean = 0.3162
 
 ### Posterior density of intercept β\[1\]
 
@@ -231,13 +231,13 @@ vline!([freq_int]; color=:red, linewidth=2, label="frequentist")
 We compare the posterior distribution of $\sigma_{obs}$ against the
 frequentist point estimate using the empirical CDF:
 
-    Frequentist σ = 0.3134 sits at 46.6% of the posterior ECDF
+    Frequentist σ = 0.3134 sits at 45.1% of the posterior ECDF
       (values near 50% indicate good agreement)
-      ECDF 2.5%: σ_obs = 0.2873
-      ECDF 25.0%: σ_obs = 0.3044
-      ECDF 50.0%: σ_obs = 0.3146
-      ECDF 75.0%: σ_obs = 0.3254
-      ECDF 97.5%: σ_obs = 0.3482
+      ECDF 2.5%: σ_obs = 0.2864
+      ECDF 25.0%: σ_obs = 0.3055
+      ECDF 50.0%: σ_obs = 0.3152
+      ECDF 75.0%: σ_obs = 0.3264
+      ECDF 97.5%: σ_obs = 0.3503
 
 ### Posterior predictive check
 
@@ -315,17 +315,17 @@ t_mcmc2 = @elapsed m_bayes2 = gam(@formula(y ~ s(x, k = 10)), dat2;
     ──────────────────────────────────────────────────────
                    Estimate  Est.Error  l-95% CI  u-95% CI
     ──────────────────────────────────────────────────────
-    (Intercept)    0.907565   0.054604  0.801819   1.01266
-    s(x,bs=tp)_f1  1.94547    0.551842  0.88561    3.05971
+    (Intercept)    0.906511  0.0533496  0.800279   1.01143
+    s(x,bs=tp)_f1  1.94236   0.563885   0.876737   3.09828
     ──────────────────────────────────────────────────────
 
-    Intercept (log-scale): frequentist = 0.9094, Bayesian = 0.9076 (true = 1.0)
-    σ_s[1]: mean = 3.3924, sd = 0.8018
+    Intercept (log-scale): frequentist = 0.9094, Bayesian = 0.9065 (true = 1.0)
+    σ_s[1]: mean = 3.4289, sd = 0.8142
 
 ### ECDF comparison for intercept
 
-    Frequentist intercept = 0.9094 sits at 50.0% of Bayesian posterior
-    True intercept = 1.0 sits at 95.9% of posterior
+    Frequentist intercept = 0.9094 sits at 51.8% of Bayesian posterior
+    True intercept = 1.0 sits at 96.0% of posterior
 
 ### Poisson fit with credible intervals
 
@@ -410,17 +410,16 @@ end
 
     Parameter         | GAM.jl (Turing)   | brms (Stan)       | mgcv (approx)
     ------------------|-------------------|-------------------|--------------
-    sigma  mean       | 0.3153             | 0.3151             | 0.3145
-    sigma  sd         | 0.0156             | 0.0161             | 0.0160
-    Intercept mean    | -0.1137            | -0.1131            | -0.1123
-    Intercept sd      | 0.0226             | 0.0223             | 0.0221
-
+    sigma  mean       | 0.3162             | 0.3151             | 0.3145
+    sigma  sd         | 0.0159             | 0.0161             | 0.0160
+    Intercept mean    | -0.1125            | -0.1131            | -0.1123
+    Intercept sd      | 0.0221             | 0.0223             | 0.0221
 
     KS statistic (0 = indistinguishable) and ECDF correlation (Gaussian model):
     Comparison             | sigma KS | intercept KS | sigma ECDF cor | intercept ECDF cor
     -----------------------|----------|--------------|----------------|-------------------
-    GAM.jl vs brms         | 0.0260   | 0.0207       | 0.999911       | 0.999923
-    GAM.jl vs mgcv (approx)| 0.0355   | 0.0370       | 0.999813       | 0.999731
+    GAM.jl vs brms         | 0.0488   | 0.0455       | 0.999564       | 0.999592
+    GAM.jl vs mgcv (approx)| 0.0573   | 0.0348       | 0.999304       | 0.999736
     brms vs mgcv (approx)  | 0.0215   | 0.0220       | 0.999921       | 0.999904
 
 ### ECDF comparison plots (Gaussian)
@@ -452,8 +451,8 @@ plot(p1, p2; layout=(1, 2), size=(900, 400), legend=:bottomright)
 ### Poisson model
 
     KS statistic / ECDF correlation (Poisson intercept):
-    GAM.jl vs brms:          KS = 0.0245, ECDF cor = 0.999909
-    GAM.jl vs mgcv (approx): KS = 0.0173, ECDF cor = 0.999952
+    GAM.jl vs brms:          KS = 0.0272, ECDF cor = 0.999835
+    GAM.jl vs mgcv (approx): KS = 0.0292, ECDF cor = 0.999822
     brms vs mgcv (approx):   KS = 0.0172, ECDF cor = 0.999957
 
 ## Example 3: Custom priors — effect on smoothing
@@ -473,9 +472,9 @@ m_wide = gam(@formula(y ~ s(x, k = 10)), dat;
     nsamples = 1000, nchains = 1)
 ```
 
-    Tight prior (Exp(0.1)): posterior mean σ_s = 1.4502
-    Wide prior  (Exp(5.0)): posterior mean σ_s = 2.9007
-    Ratio: 2.0x
+    Tight prior (Exp(0.1)): posterior mean σ_s = 1.4460
+    Wide prior  (Exp(5.0)): posterior mean σ_s = 2.9671
+    Ratio: 2.1x
 
 ### Prior sensitivity: σ_s posterior
 
@@ -508,7 +507,7 @@ evaluated smooth function:
 sm = GAM.gam_smooth(:x, dat; k = 10, bs = :tp)
 ```
 
-    SmoothMixedModel([-1.9528798759875565; -1.9486080697287929; … ; 1.5894586132649142; 1.5950946245790216;;], [[0.10100211745938636 -0.033334642333719994 … -0.5832631140675383 -0.1911804726406652; 0.10098271815697274 -0.03342637033215444 … -0.5829173013149033 -0.18901068201815927; … ; -0.0857749234160676 0.08802476301065211 … 0.36572817906104127 -0.34101962553586984; -0.08574935694533763 0.08814579807906835 … 0.3652719405316199 -0.34388233666429674]], [0.01610437648587824 0.009016265818629379 … -0.12419733987560296 0.0; 0.0016262314599504923 -0.09320311985169978 … 0.3849829195649167 0.0; … ; -0.005022255486123235 -0.10667368532233867 … 0.8473077081765037 0.0; 0.0 0.0 … 0.0 1.0], [0.054833976744508496, 0.0693400402482649, 0.07370347544172016, 0.10544882799416014, 0.10936315931632527, 0.23768841994322137, 0.3280062437353083, 1.1251686359929913, 1.0], [1, 1, 1, 1, 1, 1, 1, 1, 0], [1, 2, 3, 4, 5, 6, 7, 8], "s(x,bs=tp)", false)
+    SmoothMixedModel([-1.9528798759875574; -1.9486080697287937; … ; 1.5894586132649149; 1.5950946245790223;;], [[-0.10100211745938488 -0.03333464233394778 … -0.5832631140677913 -0.19118047264074758; -0.10098271815696745 -0.03342637033237677 … -0.5829173013151527 -0.18901068201824156; … ; 0.08577492341606233 0.08802476301081759 … 0.3657281790612021 -0.3410196255360037; 0.08574935694533892 0.08814579807922486 … 0.3652719405317763 -0.3438823366644414]], [-0.01610437648585996 0.009016265818560664 … -0.12419733987560354 0.0; -0.001626231459963617 -0.09320311985159768 … 0.38498291956491876 0.0; … ; 0.00502225548610042 -0.10667368532219224 … 0.847307708176502 0.0; -0.0 0.0 … 0.0 1.0], [0.05483397674450844, 0.06934004024831061, 0.07370347544174802, 0.10544882799421045, 0.10936315931637507, 0.2376884199433365, 0.32800624373546244, 1.1251686359934907, 1.0], [1, 1, 1, 1, 1, 1, 1, 1, 0], [1, 2, 3, 4, 5, 6, 7, 8], "s(x,bs=tp)", false)
 
     Smooth component:
       Xf (null space): (200, 1)
@@ -526,30 +525,12 @@ sm = GAM.gam_smooth(:x, dat; k = 10, bs = :tp)
     y_obs ~ MvNormal(β0 .+ f, σ^2 * I)
 end
 
-custom_chains = sample(my_gam(dat.y, sm), NUTS(), MCMCThreads(), 2000, 2; progress = false)
+custom_chains = sample(my_gam(dat.y, sm), NUTS(), MCMCThreads(), 2000, 2;
+    progress = false, chain_type = MCMCChains.Chains)
 ```
 
-    ┌ Warning: Only a single thread available: MCMC chains are not sampled in parallel
-    └ @ AbstractMCMC ~/.julia/packages/AbstractMCMC/NK6XN/src/sample.jl:544
-    ┌ Info: Found initial step size
-    └   ϵ = 0.2
-    ┌ Info: Found initial step size
-    └   ϵ = 0.025
-
-    Chains MCMC chain (2000×26×2 Array{Float64, 3}):
-
-    Iterations        = 1001:1:3000
-    Number of chains  = 2
-    Samples per chain = 2000
-    Wall duration     = 16.94 seconds
-    Compute duration  = 15.63 seconds
-    parameters        = β0, σ, f.s_x.β_f[1], f.s_x.σ_s[1], f.s_x.z[1], f.s_x.z[2], f.s_x.z[3], f.s_x.z[4], f.s_x.z[5], f.s_x.z[6], f.s_x.z[7], f.s_x.z[8]
-    internals         = n_steps, is_accept, acceptance_rate, log_density, hamiltonian_energy, hamiltonian_energy_error, max_hamiltonian_energy_error, tree_depth, numerical_error, step_size, nom_step_size, logprior, loglikelihood, logjoint
-
-    Use `describe(chains)` for summary statistics and quantiles.
-
-    Custom model σ posterior mean: 0.3153 (compare to 0.3153 from gam())
-    Custom model σ_s: 2.5413 (compare to 2.5657 from gam())
+    Custom model σ posterior mean: 0.3160 (compare to 0.3162 from gam())
+    Custom model σ_s: 2.5526 (compare to 2.6654 from gam())
 
 ### Comparing `smooth_prior` to the brms-like `gam()` interface
 
@@ -638,13 +619,13 @@ plot(p1, p2, p3, p4; layout=(2, 2), size=(900, 700))
 
 ![](11_bayesian_gam_files/figure-commonmark/cell-35-output-1.svg)
 
-    Posterior mean correlation:  r = 0.9914
-    Max |mean difference|:      0.324089
-    Mean CI width (smooth_prior): 0.2392
-    Mean CI width (gam()):        0.7227
+    Posterior mean correlation:  r = 1.0000
+    Max |mean difference|:      0.006288
+    Mean CI width (smooth_prior): 0.2402
+    Mean CI width (gam()):        0.2374
 
-    σ posterior:  gam() mean=0.3153 sd=0.0156  |  smooth_prior mean=0.3153 sd=0.0160
-    σ_s posterior: gam() mean=2.5657 sd=0.6398  |  smooth_prior mean=2.5413 sd=0.6143
+    σ posterior:  gam() mean=0.3162 sd=0.0159  |  smooth_prior mean=0.3160 sd=0.0163
+    σ_s posterior: gam() mean=2.6654 sd=0.7800  |  smooth_prior mean=2.5526 sd=0.6140
 
 This is much cleaner than manually extracting matrices. For multiple
 smooths, give each a unique prefix:
@@ -746,7 +727,7 @@ is directly comparable across parameterizations:
     Method            mean       sd        skewness   95% interval
     Gaussian (Vp)    0.90943   0.05362    +0.0000   [0.80434, 1.01452]
     GINLA            0.90738   0.05324    -0.0725   [0.79933, 1.00755]
-    MCMC             0.90756   0.05460    -0.0593   [0.80182, 1.01266]
+    MCMC             0.90651   0.05335    -0.0570   [0.80028, 1.01143]
 
 The Gaussian approximation reports a skewness of exactly zero because it
 *cannot* report anything else. GINLA and MCMC both recover a negative
@@ -806,9 +787,9 @@ plot(plots_g...; layout = (2, 2), size = (900, 600))
 
 ### Cost
 
-    MCMC (2000 draws × 2 chains)   :  25.79 s
-    GINLA (1 linear target, nk=32) :   1.69 s   → 15× faster
-    GINLA (all 10 coefficients)     :   1.19 s   → 22× faster
+    MCMC (2000 draws × 2 chains)   :  14.73 s
+    GINLA (1 linear target, nk=32) :   0.80 s   → 18× faster
+    GINLA (all 10 coefficients)     :   0.83 s   → 18× faster
 
 GINLA is more than an order of magnitude faster than MCMC on a model of
 this size, and being deterministic it needs no convergence diagnostics —
@@ -854,7 +835,7 @@ gf = @formula(y ~ s(x, k = 10))
 X, sms, labels = GAM.gam_matrices(gf, dat)
 ```
 
-    ([1.0; 1.0; … ; 1.0; 1.0;;], SmoothMixedModel[SmoothMixedModel([-1.9528798759875565; -1.9486080697287929; … ; 1.5894586132649142; 1.5950946245790216;;], [[0.10100211745938636 -0.033334642333719994 … -0.5832631140675383 -0.1911804726406652; 0.10098271815697274 -0.03342637033215444 … -0.5829173013149033 -0.18901068201815927; … ; -0.0857749234160676 0.08802476301065211 … 0.36572817906104127 -0.34101962553586984; -0.08574935694533763 0.08814579807906835 … 0.3652719405316199 -0.34388233666429674]], [0.01610437648587824 0.009016265818629379 … -0.12419733987560296 0.0; 0.0016262314599504923 -0.09320311985169978 … 0.3849829195649167 0.0; … ; -0.005022255486123235 -0.10667368532233867 … 0.8473077081765037 0.0; 0.0 0.0 … 0.0 1.0], [0.054833976744508496, 0.0693400402482649, 0.07370347544172016, 0.10544882799416014, 0.10936315931632527, 0.23768841994322137, 0.3280062437353083, 1.1251686359929913, 1.0], [1, 1, 1, 1, 1, 1, 1, 1, 0], [1, 2, 3, 4, 5, 6, 7, 8], "s(x,bs=tp)", false)], ["s(x,bs=tp)"])
+    ([1.0; 1.0; … ; 1.0; 1.0;;], SmoothMixedModel[SmoothMixedModel([-1.9528798759875574; -1.9486080697287937; … ; 1.5894586132649149; 1.5950946245790223;;], [[-0.10100211745938488 -0.03333464233394778 … -0.5832631140677913 -0.19118047264074758; -0.10098271815696745 -0.03342637033237677 … -0.5829173013151527 -0.18901068201824156; … ; 0.08577492341606233 0.08802476301081759 … 0.3657281790612021 -0.3410196255360037; 0.08574935694533892 0.08814579807922486 … 0.3652719405317763 -0.3438823366644414]], [-0.01610437648585996 0.009016265818560664 … -0.12419733987560354 0.0; -0.001626231459963617 -0.09320311985159768 … 0.38498291956491876 0.0; … ; 0.00502225548610042 -0.10667368532219224 … 0.847307708176502 0.0; -0.0 0.0 … 0.0 1.0], [0.05483397674450844, 0.06934004024831061, 0.07370347544174802, 0.10544882799421045, 0.10936315931637507, 0.2376884199433365, 0.32800624373546244, 1.1251686359934907, 1.0], [1, 1, 1, 1, 1, 1, 1, 1, 0], [1, 2, 3, 4, 5, 6, 7, 8], "s(x,bs=tp)", false)], ["s(x,bs=tp)"])
 
     Fixed matrix X: (200, 1) (intercept)
     Smooth 's(x,bs=tp)':

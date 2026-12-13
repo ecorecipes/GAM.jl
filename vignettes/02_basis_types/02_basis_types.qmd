@@ -198,29 +198,32 @@ function edf_pair(basis; select = false)
     return (edf_x = edf(m)[1], edf_z = edf(m)[2], logsp = m.sp)
 end
 
-println("basis           edf(x)   edf(z)")
-println("─" ^ 40)
+fmt_edf(v) = v < 1e-3 ? string(round(v; sigdigits = 2)) : string(round(v; digits = 4))
+
+println("basis           edf(x)   edf(z)     log λ(z)")
+println("─" ^ 46)
 for b in (:tp, :ts, :cr, :cs)
     r = edf_pair(b)
     println(rpad(b, 14), rpad(round(r.edf_x; digits = 3), 9),
-        round(r.edf_z; digits = 4))
+        rpad(fmt_edf(r.edf_z), 11), round(r.logsp[2]; digits = 2))
 end
 r_sel = edf_pair(:tp; select = true)
 println(rpad("tp + select", 14), rpad(round(r_sel.edf_x; digits = 3), 9),
-    round(r_sel.edf_z; digits = 4))
+    rpad(fmt_edf(r_sel.edf_z), 11), round(r_sel.logsp[4]; digits = 2))
 ```
 
-With `:tp` the irrelevant term keeps about 1.7 effective degrees of freedom —
-the unpenalised linear component, fitting noise. With `:ts` it falls to roughly
-0.002: the term has been shrunk out.
+With `:tp` and `:cr` the irrelevant term keeps about 1.7 effective degrees of
+freedom — the unpenalised linear component, fitting noise. With `:ts` and `:cs`
+it drops below $10^{-7}$ (`~5e-10` for `:ts`, `~6e-8` for `:cs`, which round to
+`0.0` at four decimal places): the term has been shrunk out completely.
 
 ### `select = true` does the same job differently
 
 `select = true` (used in vignettes 03, 05, 13 and 14) reaches the same end by
 another route: instead of modifying the basis, it adds a *second* penalty per
 smooth covering that smooth's null space, giving each term an extra smoothing
-parameter. The last row above shows `:tp` with `select = true` reaching an
-`edf(z)` comparable to `:ts`.
+parameter. The last row above shows `:tp` with `select = true` likewise driving
+`edf(z)` down to the $10^{-6}$ range.
 
 Which to reach for:
 
@@ -230,19 +233,19 @@ Which to reach for:
 - **`:ts` / `:cs`** are per-term: use them when you want one particular smooth
   to be removable, or want to keep the smoothing-parameter count down.
 
-### A caveat on `:cs`
+### `:ts` versus `:cs` shrinkage scaling
 
 `:ts` and `:cs` implement the two *different* shrinkage rules mgcv uses (a flat
 rule for `ts`, a cascading one for `cs` where each successive null eigenvalue
 is `shrink` times the previous). The cascading rule leaves `:cs`'s last null
-direction penalised about $100\times$ more weakly, so `:cs` needs a far larger
-smoothing parameter to shrink a term out — and GAM.jl caps $\log \lambda$ at
-15, which is not always enough to get there. In the table above `:cs` stalls
-around `edf(z) ≈ 0.29` with its smoothing parameter pinned at the cap, where
-mgcv (whose bound is higher, reaching $\log \lambda \approx 22.6$ here) drives
-the same term to essentially zero. `:ts` is unaffected, reaching the cap only
-after the term is already negligible. Prefer `:ts`, or `select = true`, when
-the goal is to remove a term outright.
+direction penalised about $100\times$ more weakly than `:ts`, so `:cs` needs a
+larger smoothing parameter to achieve the same shrinkage (mgcv's optimum for
+`cs` sits around $\log \lambda \approx 22.6$, versus $\approx 16.8$ for `ts`).
+GAM.jl bounds $\log \lambda$ at 30 (`GAM.LOG_SP_BOUND`), high enough for both
+`:ts` and `:cs` to drive an irrelevant term to essentially zero. Because `:ts`
+penalises all null directions equally, it reaches negligible `edf` at a lower
+smoothing parameter and remains the simplest default when removing a term
+outright.
 
 Note also that `sp =` is supplied on the **natural** scale, while the fitted
 `m.sp` is reported as $\log \lambda$.

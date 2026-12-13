@@ -197,9 +197,10 @@ ggplot(x_new, aes(x = x, y = fit)) +
 
 ## Smoothing parameters and REML
 
-mgcv estimates the smoothing parameter $\lambda$ by minimizing the
-Restricted Maximum Likelihood (REML) criterion by default. REML is
-generally preferred over GCV because it:
+mgcv defaults to `method = "GCV.Cp"` (GCV when the scale is estimated,
+UBRE when known); here we passed `method = "REML"` to match GAM.jl’s
+default of Restricted Maximum Likelihood (REML). REML is generally
+preferred over GCV because it:
 
 - Avoids the tendency to undersmooth
 - Provides more stable estimates

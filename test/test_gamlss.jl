@@ -149,6 +149,33 @@
             df, Normal(); links = [IdentityLink(), LogLink()]
         )
         @test m.converged
+
+        # Normal with non-default LogLink for μ (must bypass IdentityLink fast path)
+        Random.seed!(123)
+        x_pos = collect(range(0.1, 3.0; length = 200))
+        μ_pos = exp.(0.5 .+ 0.3 .* sin.(2 .* x_pos))
+        y_pos = max.(μ_pos .+ 0.2 .* randn(200), 0.01)
+        df_pos = DataFrame(x = x_pos, y = y_pos)
+
+        fam_ll = GAM.DistFamily(Normal(), GLM.Link[LogLink(), LogLink()], ["mu", "sigma"])
+        η_test = [log.(μ_pos), fill(log(0.2), length(y_pos))]
+        nll_expected = sum(GAM.nll_obs(fam_ll, y_pos[i], [η_test[1][i], η_test[2][i]]) for i in eachindex(y_pos))
+        @test isapprox(GAM.nll_total(fam_ll, y_pos, η_test), nll_expected; rtol = 1.0e-12)
+
+        out_deriv = zeros(length(y_pos), 5)
+        out_ad = zeros(length(y_pos), 5)
+        GAM.nll_derivs!(fam_ll, out_deriv, y_pos, η_test)
+        GAM._nll_derivs_ad!(fam_ll, out_ad, y_pos, η_test)
+        @test isapprox(out_deriv, out_ad; rtol = 1.0e-12)
+
+        m_ll = gamlss(
+            [@formulak(y ~ s(x, k = 10, bs = :cr)), @formulak(y ~ 1)],
+            df_pos, Normal(); links = [LogLink(), LogLink()]
+        )
+        @test m_ll.converged
+        μ_fit_ll = exp.(m_ll.fitted_eta[1])
+        @test cor(μ_fit_ll, μ_pos) > 0.95
+        @test minimum(μ_fit_ll) > 1.0 && maximum(μ_fit_ll) < 2.6
     end
 
     @testset "GammaLocationScale with custom links" begin

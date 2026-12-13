@@ -312,7 +312,7 @@ y_cv = sqrt.(x_test) .+ 0.1 .* randn(200)
 basis_types = [:mpi, :mpd, :cx, :cv, :micx, :micv, :mdcx, :mdcv]
 y_data = Dict(
     :mpi => y_mpi, :mpd => y_mpd, :cx => y_cx, :cv => y_cv,
-    :micx => y_cx, :micv => y_cv, :mdcx => y_mpd, :mdcv => (1.0 .- sqrt.(x_test)) .+ 0.1 .* randn(200)
+    :micx => y_cx, :micv => y_cv, :mdcx => (1.0 .- sqrt.(x_test)) .+ 0.1 .* randn(200), :mdcv => y_mpd
 )
 constraint_formulas = Dict(
     :mpi => @formula(y ~ s(x, k=10, bs=:mpi)),
@@ -347,8 +347,8 @@ true_funcs = Dict(
     :cv   => sqrt.(x_test),
     :micx => x_test.^2,
     :micv => sqrt.(x_test),
-    :mdcx => 1.0 .- x_test.^2,
-    :mdcv => 1.0 .- sqrt.(x_test)
+    :mdcx => 1.0 .- sqrt.(x_test),
+    :mdcv => 1.0 .- x_test.^2
 )
 
 constraint_labels = Dict(
@@ -376,9 +376,9 @@ for bs in basis_types
     elseif bs in [:cv, :micv]
         sqrt.(x_g)
     elseif bs == :mdcx
-        1.0 .- x_g.^2
-    else
         1.0 .- sqrt.(x_g)
+    else
+        1.0 .- x_g.^2
     end
 
     pi = plot(x_g, f_g;

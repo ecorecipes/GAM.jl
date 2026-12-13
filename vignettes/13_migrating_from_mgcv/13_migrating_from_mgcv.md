@@ -52,7 +52,7 @@ using Statistics, Printf
 | `family = nb()` | `NegBinFamily()` | θ estimated by default |
 | `family = tw()` | `TweedieFamily(p=1.5)` | `estimate_p=true` to estimate |
 | `family = betar()` | `BetaFamily()` |  |
-| `method = "REML"` | `method=:REML` | REML is the default in both |
+| `method = "REML"` | `method=:REML` | GAM.jl defaults to `:REML`; mgcv defaults to `"GCV.Cp"` (see §5 below) |
 | `weights = w` | `weights=w` |  |
 | `offset(log(E))` in the formula | `gam(...; offset=log.(E))` | a keyword, not a formula term |
 | `knots = list(week = c(0, 52))` | `knots = Dict(:week => [0.0, 52.0])` | same meaning; two knots on a cyclic basis are the period endpoints |
@@ -146,10 +146,10 @@ table on trust.
 @printf("AIC   = %.4f\n", aic(m))
 ```
 
-    edf   = 8.0331
-    sp    = 33.049301  (log scale: 3.498000)
+    edf   = 8.0329
+    sp    = 33.052464  (log scale: 3.498096)
     scale = 0.092271
-    AIC   = 102.4210
+    AIC   = 102.4209
 
 ## Where the answers differ — and why
 

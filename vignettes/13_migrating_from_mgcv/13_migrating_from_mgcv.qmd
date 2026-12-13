@@ -42,7 +42,7 @@ using Statistics, Printf
 | `family = nb()` | `NegBinFamily()` | θ estimated by default |
 | `family = tw()` | `TweedieFamily(p=1.5)` | `estimate_p=true` to estimate |
 | `family = betar()` | `BetaFamily()` | |
-| `method = "REML"` | `method=:REML` | REML is the default in both |
+| `method = "REML"` | `method=:REML` | GAM.jl defaults to `:REML`; mgcv defaults to `"GCV.Cp"` (see §5 below) |
 | `weights = w` | `weights=w` | |
 | `offset(log(E))` in the formula | `gam(...; offset=log.(E))` | a keyword, not a formula term |
 | `knots = list(week = c(0, 52))` | `knots = Dict(:week => [0.0, 52.0])` | same meaning; two knots on a cyclic basis are the period endpoints |

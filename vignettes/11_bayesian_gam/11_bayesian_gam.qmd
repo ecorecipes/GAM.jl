@@ -30,6 +30,7 @@ GAM.jl implements this via a **Turing.jl package extension**: simply pass `prior
 #| output: false
 using GAM
 using Turing
+using MCMCChains
 using CSV
 using DataFrames
 using Distributions
@@ -542,6 +543,7 @@ println("  Zs (penalized):  ", [size(Z) for Z in sm.Zs])
 ```
 
 ```{julia}
+#| output: false
 # Compose into a custom @model using to_submodel + prefix
 @model function my_gam(y_obs, sm)
     β0 ~ Normal(0, 10)
@@ -553,7 +555,8 @@ println("  Zs (penalized):  ", [size(Z) for Z in sm.Zs])
     y_obs ~ MvNormal(β0 .+ f, σ^2 * I)
 end
 
-custom_chains = sample(my_gam(dat.y, sm), NUTS(), MCMCThreads(), 2000, 2; progress = false)
+custom_chains = sample(my_gam(dat.y, sm), NUTS(), MCMCThreads(), 2000, 2;
+    progress = false, chain_type = MCMCChains.Chains)
 ```
 
 ```{julia}

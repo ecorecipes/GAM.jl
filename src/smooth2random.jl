@@ -118,6 +118,29 @@ end
 Mixed-model reparameterization for single-penalty smooths.
 Follows mgcv's `smooth2random.mgcv.smooth`.
 """
+# Ensure deterministic per-column eigenvector signs so tiny floating-point
+# perturbations (e.g. DataFrame vs NamedTuple column extraction) can never
+# silently flip a basis column's sign between fitting and reconstruction.
+function _canonicalize_eigenvector_signs!(vecs::Matrix{Float64})
+    @inbounds for j in axes(vecs, 2)
+        best_i = 1
+        best_abs = abs(vecs[1, j])
+        for i in 2:size(vecs, 1)
+            a = abs(vecs[i, j])
+            if a > best_abs
+                best_abs = a
+                best_i = i
+            end
+        end
+        if vecs[best_i, j] < 0
+            for i in axes(vecs, 1)
+                vecs[i, j] = -vecs[i, j]
+            end
+        end
+    end
+    return vecs
+end
+
 function _smooth2random_single(sm::ConstructedSmooth)
     k = size(sm.X, 2)
     S = sm.S[1]
@@ -127,11 +150,7 @@ function _smooth2random_single(sm::ConstructedSmooth)
     # Reverse to DESCENDING order (largest eigenvalues first, matching R convention)
     idx = k:-1:1
     vals = eig.values[idx]
-    vecs = eig.vectors[:, idx]
-    # Ensure deterministic sign (same as mgcv's hack)
-    if vecs[1, 1] < 0
-        vecs = -vecs
-    end
+    vecs = _canonicalize_eigenvector_signs!(eig.vectors[:, idx])
 
     null_rank = sm.null_dim
     p_rank = sm.rank
@@ -386,12 +405,7 @@ function _smooth2random_disjoint(sm::ConstructedSmooth)
         eig = eigen(Symmetric(Si))
         idx = ks:-1:1                       # descending, matching R convention
         vals = eig.values[idx]
-        vecs = eig.vectors[:, idx]
-        # Deterministic sign (the same hack as the single-penalty path; each
-        # replicated smooth in mgcv applies it independently)
-        if vecs[1, 1] < 0
-            vecs = -vecs
-        end
+        vecs = _canonicalize_eigenvector_signs!(eig.vectors[:, idx])
         vmax = max(maximum(vals), 0.0)
         r = if 0 <= r_stored <= ks
             r_stored
@@ -514,10 +528,7 @@ function _smooth2random_tensor(sm::ConstructedSmooth)
     # Reverse to DESCENDING order (largest eigenvalues first, matching R convention)
     idx = k:-1:1
     vals = eig.values[idx]
-    vecs = eig.vectors[:, idx]
-    if vecs[1, 1] < 0
-        vecs = -vecs
-    end
+    vecs = _canonicalize_eigenvector_signs!(eig.vectors[:, idx])
 
     null_rank = sm.null_dim
     p_rank = clamp(k - null_rank, 0, k)
