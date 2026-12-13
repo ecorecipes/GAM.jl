@@ -429,7 +429,7 @@ function derivatives(m::GamModel;
     order::Int = 1,
     type::Symbol = :central,
     n::Int = 200,
-    eps::Float64 = 1e-7,
+    eps::Union{Nothing, Real} = nothing,
     level::Float64 = 0.95,
     interval::Symbol = :confidence,
     n_sim::Int = 10000,
@@ -463,18 +463,27 @@ function derivatives(m::GamModel;
 
         grid = _make_smooth_grid(m, sm, n)
         x_vals = Float64.(collect(Tables.getcolumn(grid, var)))
+        x_range = length(x_vals) >= 2 ? (maximum(x_vals) - minimum(x_vals)) : 1.0
+        x_scale = max(1.0, x_range)
+        # Optimal finite-difference step: ~1e-7 for 1st derivative, ~1e-4 * scale
+        # (eps_mach^(1/4) scale) for 2nd derivative to avoid dividing rounding noise by h^2.
+        h = if eps === nothing
+            order == 1 ? 1.0e-7 : 1.0e-4 * x_scale
+        else
+            Float64(eps)
+        end
         # Shift the boundary points inward so central/second differences never
         # step outside the data range (basis extrapolation) — as gratia does
-        if length(x_vals) >= 2
-            x_vals[1] += eps
-            x_vals[end] -= eps
+        if length(x_vals) >= 2 && 2 * h < x_range
+            x_vals[1] += h
+            x_vals[end] -= h
             grid = merge(grid, NamedTuple{(var,)}((x_vals,)))
         end
 
         if order == 1
-            d_hat, d_se, dX = _fd_derivative_1(sm, grid, var, beta_s, Vp_s, eps, type)
+            d_hat, d_se, dX = _fd_derivative_1(sm, grid, var, beta_s, Vp_s, h, type)
         else
-            d_hat, d_se, dX = _fd_derivative_2(sm, grid, var, beta_s, Vp_s, eps, type)
+            d_hat, d_se, dX = _fd_derivative_2(sm, grid, var, beta_s, Vp_s, h, type)
         end
 
         append!(all_labels, fill(spec.label, length(d_hat)))

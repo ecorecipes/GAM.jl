@@ -174,6 +174,16 @@ using Distributions
         @test de2.order == 2
         @test length(de2.derivative) == 30
 
+        # GAM-001: second derivative on large covariate scale x in [0, 365] must not be swamped by rounding noise
+        x365 = collect(range(0.0, 365.0; length = 200))
+        y365 = sin.(2π .* x365 ./ 365.0)
+        m365 = gam(@formula(y ~ s(x, k = 15, bs = :cr)), (x = x365, y = y365))
+        de2_365 = derivatives(m365; n = 100, order = 2)
+        interior = 15:85
+        exact_d2 = -((2π / 365.0)^2) .* sin.(2π .* de2_365.x[interior] ./ 365.0)
+        rel_err = maximum(abs.(de2_365.derivative[interior] .- exact_d2)) / maximum(abs.(exact_d2))
+        @test rel_err < 0.05
+
         # Forward and central should give similar results
         @test cor(de_fwd.derivative, derivatives(m; n = 30, type = :central).derivative) > 0.97
 
