@@ -61,7 +61,7 @@
                 d[i] = sqrt(x[i]^2 + y[i]^2) - r
             end
             ex[i] = abs(d[i]) > r - r0 ||
-                    (x[i] > l && (x[i] - l)^2 + d[i]^2 > (r - r0)^2)
+                (x[i] > l && (x[i] - l)^2 + d[i]^2 > (r - r0)^2)
         end
         return a .* b .+ d .^ 2, ex
     end
@@ -89,8 +89,10 @@
 
         @test nrow(df_fs) > 400        # enough interior points to be a real fit
 
-        spec = GAM.s(:x, :y; bs = :so, k = 41,
-                     xt = Dict{Symbol, Any}(:bnd => bnd))
+        spec = GAM.s(
+            :x, :y; bs = :so, k = 41,
+            xt = Dict{Symbol, Any}(:bnd => bnd)
+        )
         gf = GAM.GamFormula(:z, Symbol[], true, GAM.SmoothSpec[spec])
         m = gam(gf, df_fs; method = :REML)
 
@@ -100,7 +102,7 @@
         # mgcv attains ~0.10 here. Failing above that means this basis has
         # regressed to no better than the implementation it deliberately
         # differs from, which is exactly what we want to hear about.
-        @test rmse < 0.10
+        @test rmse < 0.1
 
         # Two smoothing parameters: the cyclic boundary penalty and the soap
         # interior penalty. mgcv reports two as well.

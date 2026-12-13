@@ -90,7 +90,7 @@ using Statistics: mean
         p_rank = length(smm.rind)
         y_recon = smm.Xf * β_mm[(p_rank + 1):end] + smm.Zs[1] * β_mm[1:p_rank]
 
-        @test maximum(abs.(y_orig - y_recon)) < 1e-10
+        @test maximum(abs.(y_orig - y_recon)) < 1.0e-10
     end
 
     @testset "Consistency: Xf*β_f + Zs*β_r = X*β_orig" begin
@@ -108,7 +108,7 @@ using Statistics: mean
             β_orig = UD * vcat(β_r, β_f)
             y_orig = sm.X * β_orig
 
-            @test maximum(abs.(y_mm - y_orig)) < 1e-6
+            @test maximum(abs.(y_mm - y_orig)) < 1.0e-6
         end
     end
 end
@@ -133,8 +133,10 @@ end
     @testset "disjointness detection routes factor-by, and only factor-by" begin
         @test GAM._smooth_penalties_disjoint(sm_by)
         # te/t2/adaptive carry block-width sub-penalties — never disjoint.
-        df2 = DataFrame(x = rand(rng_by, n_by), z = rand(rng_by, n_by),
-            y = randn(rng_by, n_by))
+        df2 = DataFrame(
+            x = rand(rng_by, n_by), z = rand(rng_by, n_by),
+            y = randn(rng_by, n_by)
+        )
         sm_t2 = smooth_construct(t2(:x, :z; k = 4), df2)
         @test !GAM._smooth_penalties_disjoint(sm_t2)
         sm_ad = smooth_construct(s(:x; bs = :ad, k = 12), df2)
@@ -178,7 +180,7 @@ end
             rhs = rhs .+ Z * bc[(off + 1):(off + size(Z, 2))]
             off += size(Z, 2)
         end
-        @test maximum(abs.(lhs .- rhs)) < 1e-10
+        @test maximum(abs.(lhs .- rhs)) < 1.0e-10
 
         # Z_l * Z_l' is the level's unit-variance prior covariance and is
         # basis-independent: it must equal X_l * S_l⁺ * X_l' — the quantity
@@ -189,7 +191,7 @@ end
             ks = size(sm_by.S[l], 1)
             Xl = sm_by.X[:, (off_l + 1):(off_l + ks)]
             ref = Xl * pinv(sm_by.S[l]) * Xl'
-            @test maximum(abs.(Z * Z' .- ref)) < 1e-8 * max(maximum(abs.(ref)), 1.0)
+            @test maximum(abs.(Z * Z' .- ref)) < 1.0e-8 * max(maximum(abs.(ref)), 1.0)
         end
     end
 
@@ -197,9 +199,9 @@ end
         smp = GAM.s2r_predict(smm, sm_by, df_by)
         @test length(smp.Zs) == L
         for l in 1:L
-            @test isapprox(smp.Zs[l], smm.Zs[l]; atol = 1e-10)
+            @test isapprox(smp.Zs[l], smm.Zs[l]; atol = 1.0e-10)
         end
-        @test isapprox(smp.Xf, smm.Xf; atol = 1e-10)
+        @test isapprox(smp.Xf, smm.Xf; atol = 1.0e-10)
     end
 
     @testset "per-level smoothing variances are recoverable" begin
@@ -213,8 +215,10 @@ end
         amp = Dict("a" => 0.1, "b" => 1.0, "c" => 3.0)
         ys = [amp[fs[i]] * sin(2π * xs[i]) + 0.2 * randn(rng_s) for i in 1:ns]
         dfs = DataFrame(x = xs, f = string.(fs), y = ys)
-        gf = GAM.GamFormula(:y, Symbol[:f], true,
-            GAM.SmoothSpec[s(:x; k = 10, bs = :cr, by = :f)])
+        gf = GAM.GamFormula(
+            :y, Symbol[:f], true,
+            GAM.SmoothSpec[s(:x; k = 10, bs = :cr, by = :f)]
+        )
         m = gam(gf, dfs)
         sp = exp.(m.sp)
         @test length(sp) == L
@@ -332,17 +336,19 @@ end
                 smm = smooth2random(sm)
 
                 # Build R decomposition using smoothCon + smooth2random
-                _reval("""
-                    dat <- data.frame(x = x_r, y = y_r)
-                    sm_r <- smoothCon(s(x, k = 10, bs = "$bs_r"), data = dat)[[1]]
-                    s2r <- smooth2random(sm_r, "")
-                    # Derive Zs and Xf from trans.U, trans.D
-                    UD_r <- s2r\$trans.U %*% diag(s2r\$trans.D)
-                    X_new_r <- sm_r\$X %*% UD_r
-                    p_rank_r <- length(s2r\$rind)
-                    Zs_r <- X_new_r[, 1:p_rank_r, drop = FALSE]
-                    Xf_r <- s2r\$Xf
-                """)
+                _reval(
+                    """
+                        dat <- data.frame(x = x_r, y = y_r)
+                        sm_r <- smoothCon(s(x, k = 10, bs = "$bs_r"), data = dat)[[1]]
+                        s2r <- smooth2random(sm_r, "")
+                        # Derive Zs and Xf from trans.U, trans.D
+                        UD_r <- s2r\$trans.U %*% diag(s2r\$trans.D)
+                        X_new_r <- sm_r\$X %*% UD_r
+                        p_rank_r <- length(s2r\$rind)
+                        Zs_r <- X_new_r[, 1:p_rank_r, drop = FALSE]
+                        Xf_r <- s2r\$Xf
+                    """
+                )
                 Zs_r = _rcopy(_reval("Zs_r"))
                 Xf_r = _rcopy(_reval("Xf_r"))
                 rind_r = Int.(_rcopy(_reval("s2r\$rind")))
@@ -367,7 +373,7 @@ end
                 β_mm = UD \ β_test
                 p_rank = length(smm.rind)
                 y_recon = smm.Xf * β_mm[(p_rank + 1):end] + smm.Zs[1] * β_mm[1:p_rank]
-                @test maximum(abs.(y_orig - y_recon)) < 1e-10
+                @test maximum(abs.(y_orig - y_recon)) < 1.0e-10
             end
         end
 
@@ -387,20 +393,26 @@ end
             smm_b = smooth2random(sm_b)
             @test length(smm_b.Zs) == 3
 
-            _reval("""
-                datb <- data.frame(x = xb_r, f = factor(fb_r))
-                smlb <- smoothCon(s(x, k = 8, by = f, bs = "cr"), data = datb,
-                                  absorb.cons = TRUE)
-                stopifnot(length(smlb) == 3)
-            """)
+            _reval(
+                """
+                    datb <- data.frame(x = xb_r, f = factor(fb_r))
+                    smlb <- smoothCon(s(x, k = 8, by = f, bs = "cr"), data = datb,
+                                      absorb.cons = TRUE)
+                    stopifnot(length(smlb) == 3)
+                """
+            )
             for l in 1:3
-                ZZt_r = _rcopy(_reval("""
-                    rb <- mgcv:::smooth2random(smlb[[$l]], "", 2)
-                    rb\$rand[[1]] %*% t(rb\$rand[[1]])
-                """))
+                ZZt_r = _rcopy(
+                    _reval(
+                        """
+                            rb <- mgcv:::smooth2random(smlb[[$l]], "", 2)
+                            rb\$rand[[1]] %*% t(rb\$rand[[1]])
+                        """
+                    )
+                )
                 Z = smm_b.Zs[l]
                 scale_r = max(maximum(abs.(ZZt_r)), 1.0)
-                @test maximum(abs.(Z * Z' .- ZZt_r)) < 1e-9 * scale_r
+                @test maximum(abs.(Z * Z' .- ZZt_r)) < 1.0e-9 * scale_r
                 # Each mgcv replicated smooth carries one null-space column
                 # here (cr, constrained): our shared Xf must have L of them.
                 nXf_r = Int(_rcopy(_reval("ncol(mgcv:::smooth2random(smlb[[$l]], \"\", 2)\$Xf)")))
@@ -434,13 +446,17 @@ end
 
         # Tight prior on fixed-effect coefficients
         ps_tight = PriorSpec(b = Normal(0, 0.01))
-        m_tight = gam(@formulak(y ~ s(x, k = 10)), df;
-            priors = ps_tight, nsamples = 500, nchains = 1)
+        m_tight = gam(
+            @formulak(y ~ s(x, k = 10)), df;
+            priors = ps_tight, nsamples = 500, nchains = 1
+        )
 
         # Wide prior on fixed-effect coefficients
         ps_wide = PriorSpec(b = Normal(0, 100))
-        m_wide = gam(@formulak(y ~ s(x, k = 10)), df;
-            priors = ps_wide, nsamples = 500, nchains = 1)
+        m_wide = gam(
+            @formulak(y ~ s(x, k = 10)), df;
+            priors = ps_wide, nsamples = 500, nchains = 1
+        )
 
         # Tight priors should produce smaller (or equal) coefficient magnitudes on average
         coef_tight = StatsAPI.coef(m_tight)

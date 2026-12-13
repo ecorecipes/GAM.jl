@@ -6,8 +6,8 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         # Basic correctness
         @test GAM.log1pexp(0.0) ≈ log(2.0)
         @test GAM.log1pexp(1.0) ≈ log(1 + exp(1.0))
-        @test GAM.log1pexp(-50.0) ≈ exp(-50.0) atol=1e-20
-        @test GAM.log1pexp(50.0) ≈ 50.0 atol=1e-10
+        @test GAM.log1pexp(-50.0) ≈ exp(-50.0) atol = 1.0e-20
+        @test GAM.log1pexp(50.0) ≈ 50.0 atol = 1.0e-10
         @test GAM.log1pexp(100.0) == 100.0
 
         # Vector version
@@ -21,33 +21,33 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         D0, D1, D2, D3 = GAM.sigmoid_derivs(0.0)
         @test D0 ≈ 0.5
         @test D1 ≈ 0.25
-        @test D2 ≈ 0.0 atol=1e-15
+        @test D2 ≈ 0.0 atol = 1.0e-15
         @test D3 ≈ -0.125
 
         # Numerical derivative check
-        h = 1e-7
+        h = 1.0e-7
         for x in [-2.0, 0.0, 1.5, 5.0]
             D0, D1, D2, D3 = GAM.sigmoid_derivs(x)
             D0p, _, _, _ = GAM.sigmoid_derivs(x + h)
             D0m, _, _, _ = GAM.sigmoid_derivs(x - h)
-            @test abs(D1 - (D0p - D0m) / (2h)) < 1e-5
+            @test abs(D1 - (D0p - D0m) / (2h)) < 1.0e-5
 
             _, D1p, _, _ = GAM.sigmoid_derivs(x + h)
             _, D1m, _, _ = GAM.sigmoid_derivs(x - h)
-            @test abs(D2 - (D1p - D1m) / (2h)) < 1e-5
+            @test abs(D2 - (D1p - D1m) / (2h)) < 1.0e-5
         end
     end
 
     @testset "ELFFamily construction" begin
-        elf = ELFFamily(qu=0.5, co=0.1)
+        elf = ELFFamily(qu = 0.5, co = 0.1)
         @test elf.qu == 0.5
         @test length(elf.co) == 1
         @test elf.theta == 0.0
         @test !elf.estimate_theta
 
-        @test_throws ArgumentError ELFFamily(qu=0.0)
-        @test_throws ArgumentError ELFFamily(qu=1.0)
-        @test_throws ArgumentError ELFFamily(qu=-0.1)
+        @test_throws ArgumentError ELFFamily(qu = 0.0)
+        @test_throws ArgumentError ELFFamily(qu = 1.0)
+        @test_throws ArgumentError ELFFamily(qu = -0.1)
     end
 
     @testset "ELF deviance" begin
@@ -55,7 +55,7 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         mu = [0.5, 1.5, 2.5, 0.0, 0.3]
         wt = ones(5)
 
-        elf = ELFFamily(qu=0.5, co=fill(0.2, 5), theta=log(0.5))
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, 5), theta = log(0.5))
         dev = GAM._deviance(elf, y, mu, wt)
         @test dev > 0  # deviance should be positive
         @test isfinite(dev)
@@ -70,10 +70,10 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         mu = [0.5, 1.5, 2.5]
         wt = ones(3)
 
-        elf = ELFFamily(qu=0.5, co=fill(0.2, 3), theta=0.0)
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, 3), theta = 0.0)
 
         # Level 0
-        dd0 = GAM.elf_Dd(elf, y, mu, wt; level=0)
+        dd0 = GAM.elf_Dd(elf, y, mu, wt; level = 0)
         @test haskey(dd0, :Dmu)
         @test haskey(dd0, :Dmu2)
         @test haskey(dd0, :EDmu2)
@@ -81,32 +81,32 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         @test all(dd0[:Dmu2] .> 0)  # second derivative should be positive
 
         # Level 1
-        dd1 = GAM.elf_Dd(elf, y, mu, wt; level=1)
+        dd1 = GAM.elf_Dd(elf, y, mu, wt; level = 1)
         @test haskey(dd1, :Dth)
         @test haskey(dd1, :Dmuth)
         @test haskey(dd1, :Dmu3)
 
         # Level 2
-        dd2 = GAM.elf_Dd(elf, y, mu, wt; level=2)
+        dd2 = GAM.elf_Dd(elf, y, mu, wt; level = 2)
         @test haskey(dd2, :Dmu4)
         @test haskey(dd2, :Dth2)
 
         # Numerical check: Dmu should match finite differences
-        h = 1e-6
+        h = 1.0e-6
         for i in 1:3
             mu_p = copy(mu); mu_p[i] += h
             mu_m = copy(mu); mu_m[i] -= h
             dev_p = GAM._deviance(elf, y, mu_p, wt)
             dev_m = GAM._deviance(elf, y, mu_m, wt)
             numerical_Dmu = (dev_p - dev_m) / (2h)
-            @test abs(dd0[:Dmu][i] - numerical_Dmu) < 1e-4
+            @test abs(dd0[:Dmu][i] - numerical_Dmu) < 1.0e-4
         end
     end
 
     @testset "ELF log-saturated likelihood" begin
         y = [1.0, 2.0, 3.0]
         wt = ones(3)
-        elf = ELFFamily(qu=0.5, co=fill(0.2, 3), theta=0.0)
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, 3), theta = 0.0)
 
         ls = GAM.elf_ls(elf, y, wt)
         @test isfinite(ls.ls)
@@ -114,13 +114,13 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         @test isfinite(ls.lsth2)
 
         # Numerical check: lsth1 matches finite difference
-        h = 1e-6
-        elf_p = ELFFamily(qu=0.5, co=fill(0.2, 3), theta=h)
-        elf_m = ELFFamily(qu=0.5, co=fill(0.2, 3), theta=-h)
+        h = 1.0e-6
+        elf_p = ELFFamily(qu = 0.5, co = fill(0.2, 3), theta = h)
+        elf_m = ELFFamily(qu = 0.5, co = fill(0.2, 3), theta = -h)
         ls_p = GAM.elf_ls(elf_p, y, wt)
         ls_m = GAM.elf_ls(elf_m, y, wt)
         numerical_lsth = (ls_p.ls - ls_m.ls) / (2h)
-        @test abs(ls.lsth1 - numerical_lsth) < 1e-4
+        @test abs(ls.lsth1 - numerical_lsth) < 1.0e-4
     end
 
     @testset "pinball_loss" begin
@@ -133,7 +133,7 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
 
         # qu=1.0-eps: should heavily penalize under-prediction
         # Per-obs
-        losses = pinball_loss(y, mu, 0.9; reduce=false)
+        losses = pinball_loss(y, mu, 0.9; reduce = false)
         @test length(losses) == 4
 
         # Errors
@@ -144,26 +144,26 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "ELF GAM fitting" begin
         Random.seed!(42)
         n = 200
-        x = range(0, 4, length=n) |> collect
+        x = range(0, 4, length = n) |> collect
         y = sin.(x) .+ 0.5 .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
         # Median fit
-        elf = ELFFamily(qu=0.5, co=fill(0.2, n), theta=0.0)
-        fit = gam(@formulak(y ~ s(x, k=10)), df; family=elf)
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, n), theta = 0.0)
+        fit = gam(@formulak(y ~ s(x, k = 10)), df; family = elf)
         @test fit.converged
         @test cor(fit.fitted_values, sin.(x)) > 0.95
 
         # Quantile 0.1 — most points should be above
-        elf1 = ELFFamily(qu=0.1, co=fill(0.2, n), theta=0.0)
-        fit1 = gam(@formulak(y ~ s(x, k=10)), df; family=elf1)
+        elf1 = ELFFamily(qu = 0.1, co = fill(0.2, n), theta = 0.0)
+        fit1 = gam(@formulak(y ~ s(x, k = 10)), df; family = elf1)
         @test fit1.converged
         frac1 = mean(y .< fit1.fitted_values)
         @test 0.0 < frac1 < 0.4  # roughly 10% below, with some slack
 
         # Quantile 0.9 — most points should be below
-        elf9 = ELFFamily(qu=0.9, co=fill(0.2, n), theta=0.0)
-        fit9 = gam(@formulak(y ~ s(x, k=10)), df; family=elf9)
+        elf9 = ELFFamily(qu = 0.9, co = fill(0.2, n), theta = 0.0)
+        fit9 = gam(@formulak(y ~ s(x, k = 10)), df; family = elf9)
         @test fit9.converged
         frac9 = mean(y .< fit9.fitted_values)
         @test frac9 > 0.6  # roughly 90% below
@@ -172,18 +172,20 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "qgam high-level API" begin
         Random.seed!(123)
         n = 100
-        x = range(0, 3, length=n) |> collect
+        x = range(0, 3, length = n) |> collect
         y = 2.0 .* x .+ randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
         # Single quantile fit with fixed learning rate
-        elf = ELFFamily(qu=0.5, co=fill(0.15, n), theta=-0.5)
-        fit = gam(@formulak(y ~ s(x, k=8)), df; family=elf)
+        elf = ELFFamily(qu = 0.5, co = fill(0.15, n), theta = -0.5)
+        fit = gam(@formulak(y ~ s(x, k = 8)), df; family = elf)
         @test fit.converged
 
         # Multiple quantiles
-        fits = mqgam(@formulak(y ~ s(x, k=8)), df, [0.25, 0.5, 0.75];
-                     lsig=-0.5, co=0.15)
+        fits = mqgam(
+            @formulak(y ~ s(x, k = 8)), df, [0.25, 0.5, 0.75];
+            lsig = -0.5, co = 0.15
+        )
         @test length(fits.fits) == 3
         @test haskey(fits.fits, 0.25)
         @test haskey(fits.fits, 0.75)
@@ -192,12 +194,14 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "qdo" begin
         Random.seed!(42)
         n = 100
-        x = range(0, 3, length=n) |> collect
+        x = range(0, 3, length = n) |> collect
         y = 2.0 .* x .+ randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
-        fits = mqgam(@formulak(y ~ s(x, k=8)), df, [0.25, 0.5, 0.75];
-                     lsig=-0.5, co=0.15)
+        fits = mqgam(
+            @formulak(y ~ s(x, k = 8)), df, [0.25, 0.5, 0.75];
+            lsig = -0.5, co = 0.15
+        )
 
         # Extract model
         m50 = qdo(fits, 0.5)
@@ -215,14 +219,14 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "cqcheck" begin
         Random.seed!(123)
         n = 200
-        x = range(0, 2π, length=n) |> collect
+        x = range(0, 2π, length = n) |> collect
         y = sin.(x) .+ 0.3 .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
-        elf = ELFFamily(qu=0.5, co=fill(0.2, n), theta=-0.5)
-        fit = gam(@formulak(y ~ s(x, k=15)), df; family=elf)
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, n), theta = -0.5)
+        fit = gam(@formulak(y ~ s(x, k = 15)), df; family = elf)
 
-        res = cqcheck(fit, x; nbin=8)
+        res = cqcheck(fit, x; nbin = 8)
         @test res isa GAM.CQCheckResult
         @test length(res.bin_mid) == 8
         @test length(res.proportions) == 8
@@ -239,14 +243,14 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "check_qgam" begin
         Random.seed!(456)
         n = 200
-        x = range(0, 2π, length=n) |> collect
+        x = range(0, 2π, length = n) |> collect
         y = sin.(x) .+ 0.3 .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
-        elf = ELFFamily(qu=0.5, co=fill(0.2, n), theta=-0.5)
-        fit = gam(@formulak(y ~ s(x, k=15)), df; family=elf)
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, n), theta = -0.5)
+        fit = gam(@formulak(y ~ s(x, k = 15)), df; family = elf)
 
-        chk = check_qgam(fit; nbin=8)
+        chk = check_qgam(fit; nbin = 8)
         @test chk isa GAM.QGamCheck
         @test chk.target_qu == 0.5
         @test 0.0 < chk.actual_proportion < 1.0
@@ -258,12 +262,12 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "quantile_residuals" begin
         Random.seed!(789)
         n = 200
-        x = range(0, 2π, length=n) |> collect
+        x = range(0, 2π, length = n) |> collect
         y = sin.(x) .+ 0.3 .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
-        elf = ELFFamily(qu=0.5, co=fill(0.2, n), theta=-0.5)
-        fit = gam(@formulak(y ~ s(x, k=15)), df; family=elf)
+        elf = ELFFamily(qu = 0.5, co = fill(0.2, n), theta = -0.5)
+        fit = gam(@formulak(y ~ s(x, k = 15)), df; family = elf)
 
         qr = quantile_residuals(fit)
         @test length(qr) == n
@@ -276,13 +280,13 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "ELFLSS family" begin
         Random.seed!(101)
         n = 200
-        x = range(0, 2π, length=n) |> collect
+        x = range(0, 2π, length = n) |> collect
         # Heteroscedastic data: variance increases with x
         y = sin.(x) .+ (0.1 .+ 0.3 .* x ./ (2π)) .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
         co = 0.3 * sqrt(2π * var(y)) / (2 * log(2))
-        fam = ELFLSSFamily(qu=0.5, co=co)
+        fam = ELFLSSFamily(qu = 0.5, co = co)
 
         @test nparams(fam) == 2
         @test param_names(fam) == ["mu", "sigma"]
@@ -302,14 +306,14 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "ELFLSS qgam high-level API and diagnostics" begin
         Random.seed!(202)
         n = 250
-        x = collect(range(-2.5, 2.5; length=n))
+        x = collect(range(-2.5, 2.5; length = n))
         sigma = 0.15 .+ 0.25 .* abs.(x)
         y = sin.(x) .+ sigma .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
         formulas = [
-            @formulak(y ~ s(x, k=12, bs=:cr)),
-            @formulak(y ~ s(x, k=10, bs=:cr)),
+            @formulak(y ~ s(x, k = 12, bs = :cr)),
+            @formulak(y ~ s(x, k = 10, bs = :cr)),
         ]
 
         fit = qgam(formulas, df, 0.75)
@@ -325,17 +329,17 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         @test cor(mu_hat, sin.(x)) > 0.9
         @test cor(sig_hat, sigma) > 0.5
 
-        fit_fixed = qgam(formulas, df, 0.75; co=0.2)
-        fit_direct = gam(formulas, df, ELFLSSFamily(qu=0.75, co=0.2))
+        fit_fixed = qgam(formulas, df, 0.75; co = 0.2)
+        fit_direct = gam(formulas, df, ELFLSSFamily(qu = 0.75, co = 0.2))
         @test fit_fixed.converged
-        @test fit_fixed.nll ≈ fit_direct.nll atol=1e-6
+        @test fit_fixed.nll ≈ fit_direct.nll atol = 1.0e-6
 
-        cal = cqcheck(fit, x; nbin=8)
+        cal = cqcheck(fit, x; nbin = 8)
         @test cal isa GAM.CQCheckResult
         @test cal.target_qu == 0.75
         @test all(0.0 .<= cal.proportions .<= 1.0)
 
-        chk = check_qgam(fit; nbin=8)
+        chk = check_qgam(fit; nbin = 8)
         @test chk isa GAM.QGamCheck
         @test chk.target_qu == 0.75
         @test 0.0 < chk.actual_proportion < 1.0
@@ -349,34 +353,34 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
     @testset "ELFLSS prediction with uncertainty" begin
         Random.seed!(303)
         n = 220
-        x = collect(range(-2.2, 2.2; length=n))
+        x = collect(range(-2.2, 2.2; length = n))
         sigma = 0.18 .+ 0.2 .* abs.(x)
         y = sin.(x) .+ sigma .* randn(n)
-        df = (y=y, x=x)
+        df = (y = y, x = x)
 
         formulas = [
-            @formulak(y ~ s(x, k=12, bs=:cr)),
-            @formulak(y ~ s(x, k=10, bs=:cr)),
+            @formulak(y ~ s(x, k = 12, bs = :cr)),
+            @formulak(y ~ s(x, k = 10, bs = :cr)),
         ]
 
-        fit = qgam(formulas, df, 0.75; co=0.2)
+        fit = qgam(formulas, df, 0.75; co = 0.2)
         @test fit.converged
         @test param_names(fit.family) == ["mu", "sigma"]
 
-        pred_link = predict(fit; type=:link)
-        pred_resp = predict(fit; type=:response)
+        pred_link = predict(fit; type = :link)
+        pred_resp = predict(fit; type = :response)
         @test size(pred_link) == (n, 2)
         @test size(pred_resp) == (n, 2)
-        @test pred_link[:, 1] ≈ fit.fitted_eta[1] atol=1e-8
-        @test pred_link[:, 2] ≈ fit.fitted_eta[2] atol=1e-8
-        @test pred_resp[:, 1] ≈ GAM._apply_link_inv.(Ref(fit.family.links[1]), fit.fitted_eta[1]) atol=1e-8
-        @test pred_resp[:, 2] ≈ GAM._apply_link_inv.(Ref(fit.family.links[2]), fit.fitted_eta[2]) atol=1e-8
+        @test pred_link[:, 1] ≈ fit.fitted_eta[1] atol = 1.0e-8
+        @test pred_link[:, 2] ≈ fit.fitted_eta[2] atol = 1.0e-8
+        @test pred_resp[:, 1] ≈ GAM._apply_link_inv.(Ref(fit.family.links[1]), fit.fitted_eta[1]) atol = 1.0e-8
+        @test pred_resp[:, 2] ≈ GAM._apply_link_inv.(Ref(fit.family.links[2]), fit.fitted_eta[2]) atol = 1.0e-8
 
-        newx = collect(range(-1.4, 1.4; length=9))
-        newdf = (x=newx,)
+        newx = collect(range(-1.4, 1.4; length = 9))
+        newdf = (x = newx,)
 
-        pred_link_new, se_link_new = predict(fit, newdf; type=:link, se=true)
-        pred_resp_new, se_resp_new = predict(fit, newdf; type=:response, se=true)
+        pred_link_new, se_link_new = predict(fit, newdf; type = :link, se = true)
+        pred_resp_new, se_resp_new = predict(fit, newdf; type = :response, se = true)
 
         @test size(pred_link_new) == (length(newx), 2)
         @test size(se_link_new) == size(pred_link_new)
@@ -391,15 +395,19 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
 
         β_mu = param_coef(fit, 1)
         β_sigma = param_coef(fit, 2)
-        V_mu = @view fit.Vp[(fit.param_offsets[1] + 1):fit.param_offsets[2],
-                            (fit.param_offsets[1] + 1):fit.param_offsets[2]]
-        V_sigma = @view fit.Vp[(fit.param_offsets[2] + 1):fit.param_offsets[3],
-                               (fit.param_offsets[2] + 1):fit.param_offsets[3]]
+        V_mu = @view fit.Vp[
+            (fit.param_offsets[1] + 1):fit.param_offsets[2],
+            (fit.param_offsets[1] + 1):fit.param_offsets[2],
+        ]
+        V_sigma = @view fit.Vp[
+            (fit.param_offsets[2] + 1):fit.param_offsets[3],
+            (fit.param_offsets[2] + 1):fit.param_offsets[3],
+        ]
 
         manual_link = hcat(X_mu * β_mu, X_sigma * β_sigma)
         manual_se_link = hcat(
-            sqrt.(max.(vec(sum((X_mu * V_mu) .* X_mu; dims=2)), 0.0)),
-            sqrt.(max.(vec(sum((X_sigma * V_sigma) .* X_sigma; dims=2)), 0.0)),
+            sqrt.(max.(vec(sum((X_mu * V_mu) .* X_mu; dims = 2)), 0.0)),
+            sqrt.(max.(vec(sum((X_sigma * V_sigma) .* X_sigma; dims = 2)), 0.0)),
         )
         manual_resp = hcat(
             GLM.linkinv.(Ref(fit.family.links[1]), manual_link[:, 1]),
@@ -410,34 +418,34 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
             abs.(GLM.mueta.(Ref(fit.family.links[2]), manual_link[:, 2])) .* manual_se_link[:, 2],
         )
 
-        @test pred_link_new ≈ manual_link atol=1e-8
-        @test se_link_new ≈ manual_se_link atol=1e-8
-        @test pred_resp_new ≈ manual_resp atol=1e-8
-        @test se_resp_new ≈ manual_se_resp atol=1e-8
+        @test pred_link_new ≈ manual_link atol = 1.0e-8
+        @test se_link_new ≈ manual_se_link atol = 1.0e-8
+        @test pred_resp_new ≈ manual_resp atol = 1.0e-8
+        @test se_resp_new ≈ manual_se_resp atol = 1.0e-8
     end
 
     @testset "ELFLSS retains parametric terms in fit and prediction" begin
         Random.seed!(404)
         n = 240
-        x = collect(range(-1.5, 1.5; length=n))
-        z1 = collect(range(-2.0, 2.0; length=n))
+        x = collect(range(-1.5, 1.5; length = n))
+        z1 = collect(range(-2.0, 2.0; length = n))
         z2 = sin.(3 .* x)
         y = 1 .+ 1.8 .* z1 .- 1.2 .* z2 .+ sin.(x) .+ 0.05 .* randn(n)
-        df = (y=y, x=x, z1=z1, z2=z2)
+        df = (y = y, x = x, z1 = z1, z2 = z2)
 
         formulas = [
-            @formulak(y ~ z1 + z2 + s(x, k=10, bs=:cr)),
+            @formulak(y ~ z1 + z2 + s(x, k = 10, bs = :cr)),
             @formulak(y ~ 1),
         ]
 
-        fit = qgam(formulas, df, 0.75; co=0.2)
+        fit = qgam(formulas, df, 0.75; co = 0.2)
         @test fit.converged
 
-        n_parametric = size(fit.X_list[1], 2) - sum(size(sm.X, 2) for sm in fit.smooths[1]; init=0)
+        n_parametric = size(fit.X_list[1], 2) - sum(size(sm.X, 2) for sm in fit.smooths[1]; init = 0)
         @test n_parametric == 3
 
-        newdf = (x=fill(0.0, 3), z1=[-1.0, 0.0, 1.0], z2=fill(0.0, 3))
-        pred_link = predict(fit, newdf; type=:link)[:, 1]
+        newdf = (x = fill(0.0, 3), z1 = [-1.0, 0.0, 1.0], z2 = fill(0.0, 3))
+        pred_link = predict(fit, newdf; type = :link)[:, 1]
 
         X_mu = hcat(
             ones(3, 1),
@@ -446,7 +454,7 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
             predict_matrix(fit.smooths[1][1], newdf),
         )
 
-        @test pred_link ≈ vec(X_mu * param_coef(fit, 1)) atol=1e-8
+        @test pred_link ≈ vec(X_mu * param_coef(fit, 1)) atol = 1.0e-8
         @test pred_link[1] != pred_link[3]
     end
 
@@ -476,8 +484,9 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         dev0 = GAM._deviance(m9.family, y, fitted(m9), ones(n))
         best_shift = minimum(
             GAM._deviance(m9.family, y, fitted(m9) .+ s, ones(n))
-            for s in -0.5:0.02:0.5)
-        @test dev0 <= best_shift + 1e-3 * (1.0 + abs(dev0))
+                for s in -0.5:0.02:0.5
+        )
+        @test dev0 <= best_shift + 1.0e-3 * (1.0 + abs(dev0))
 
         # mqgam: extreme-quantile fits must not cross materially
         # (observed 0/250 post-fix; was ~145/250)
@@ -491,8 +500,10 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         xh = sort(rand(rng_h, n)) .* 2π
         yh = sin.(xh) .+ (0.1 .+ 0.4 .* xh ./ (2π)) .* randn(rng_h, n)
         for τ in (0.1, 0.9)
-            mh = qgam(GAM.@formula(y ~ s(x, k = 12, bs = :cr)),
-                (y = yh, x = xh), τ)
+            mh = qgam(
+                GAM.@formula(y ~ s(x, k = 12, bs = :cr)),
+                (y = yh, x = xh), τ
+            )
             @test abs(mean(yh .<= fitted(mh)) - τ) < 0.06
         end
 
@@ -503,7 +514,7 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         fmls = [GAM.@formula(y ~ s(x, k = 8, bs = :cr)), GAM.@formula(y ~ 1)]
         m_lower = qgam(fmls, (y = ym, x = xm), 0.5; co = 0.2, method = :efs)
         m_upper = qgam(fmls, (y = ym, x = xm), 0.5; co = 0.2, method = :EFS)
-        @test fitted(m_lower) ≈ fitted(m_upper) atol = 1e-10
+        @test fitted(m_lower) ≈ fitted(m_upper) atol = 1.0e-10
     end
 
     @testset "qgam seed kwarg for lsig calibration" begin
@@ -521,8 +532,8 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         n = 250
         x = sort(rand(rng_c, n)) .* 2π
         y = sin.(x) .+ 0.3 .* randn(rng_c, n)
-        df = (y=y, x=x)
-        fmla = GAM.@formula(y ~ s(x, k=12, bs=:cr))
+        df = (y = y, x = x)
+        fmla = GAM.@formula(y ~ s(x, k = 12, bs = :cr))
 
         # 1. Default (no seed) calibration is still reproducible run-to-run
         #    on this machine — the pre-existing data-derived behaviour is
@@ -532,8 +543,8 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         @test m_def1.coefficients == m_def2.coefficients
 
         # 2. An explicit seed is reproducible across repeated calls.
-        m_seed1 = qgam(fmla, df, 0.5; seed=123)
-        m_seed2 = qgam(fmla, df, 0.5; seed=123)
+        m_seed1 = qgam(fmla, df, 0.5; seed = 123)
+        m_seed2 = qgam(fmla, df, 0.5; seed = 123)
         @test m_seed1.coefficients == m_seed2.coefficients
 
         # 3. A different seed generally calibrates a different lsig (and
@@ -544,12 +555,12 @@ using Test, GAM, GLM, Random, Statistics, StatsBase
         # 4. mqgam forwards `seed` to each per-quantile qgam call, and
         #    passing it through the `lsig`+`co`-fixed branch (which skips
         #    calibration entirely) does not error.
-        mq1 = mqgam(fmla, df, [0.25, 0.75]; seed=7)
-        mq2 = mqgam(fmla, df, [0.25, 0.75]; seed=7)
+        mq1 = mqgam(fmla, df, [0.25, 0.75]; seed = 7)
+        mq2 = mqgam(fmla, df, [0.25, 0.75]; seed = 7)
         @test mq1.fits[0.25].coefficients == mq2.fits[0.25].coefficients
         @test mq1.fits[0.75].coefficients == mq2.fits[0.75].coefficients
 
-        mq_fixed = mqgam(fmla, df, [0.25, 0.75]; lsig=-0.5, co=0.15, seed=7)
+        mq_fixed = mqgam(fmla, df, [0.25, 0.75]; lsig = -0.5, co = 0.15, seed = 7)
         @test haskey(mq_fixed.fits, 0.25)
     end
 end

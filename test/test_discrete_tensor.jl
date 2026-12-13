@@ -40,7 +40,7 @@
             @test sm.constraint !== nothing           # one overall constraint
             Xraw = GAM._row_kronecker([rm.X for rm in cache.raw_marginals])
             Z = GAM._constraint_basis(sm.constraint, size(Xraw, 2))
-            @test sm.X ≈ Xraw * Z atol = 1e-12
+            @test sm.X ≈ Xraw * Z atol = 1.0e-12
         end
     end
 
@@ -49,16 +49,20 @@
         # only difference is the representation. Tolerances are tight on
         # purpose: a looser bar would hide a genuine kernel bug.
         cases = (
-            ("te 2d",       GAM.@formula(y ~ te(x1, x2, k = [6, 5])),  _mk(4000)),
-            ("te 3d",       GAM.@formula(y ~ te(x1, x2, x3, k = [4, 5, 3])),
-                _mk(4000; three = true)),
-            ("te + s()",    GAM.@formula(y ~ te(x1, x2, k = [5, 5]) + s(x2, k = 6, bs = :cr)),
-                _mk(4000)),
+            ("te 2d", GAM.@formula(y ~ te(x1, x2, k = [6, 5])), _mk(4000)),
+            (
+                "te 3d", GAM.@formula(y ~ te(x1, x2, x3, k = [4, 5, 3])),
+                _mk(4000; three = true),
+            ),
+            (
+                "te + s()", GAM.@formula(y ~ te(x1, x2, k = [5, 5]) + s(x2, k = 6, bs = :cr)),
+                _mk(4000),
+            ),
         )
         for (lbl, f, df) in cases
             md = bam(f, df; discrete = false)
             mq = bam(f, df; discrete = true)
-            scale = max(maximum(abs, coef(md)), 1e-300)
+            scale = max(maximum(abs, coef(md)), 1.0e-300)
             # The `te` cases sit on a flat REML ridge (their sp lands ~2e-6
             # away), so everything downstream inherits optimiser noise rather
             # than representation error. Bounds are set from the worst measured
@@ -74,17 +78,19 @@
             # paths can now settle one EFS step apart on the ridge. Measured
             # 3.0e-9 and 2.7e-9; a representation defect would still be orders
             # of magnitude above 1e-8.
-            @test maximum(abs.(coef(md) .- coef(mq))) / scale < 1e-8
-            @test md.edf_total ≈ mq.edf_total rtol = 1e-7
-            @test maximum(abs.(fitted(md) .- fitted(mq))) < 1e-8
-            @test deviance(md) ≈ deviance(mq) rtol = 1e-9
+            @test maximum(abs.(coef(md) .- coef(mq))) / scale < 1.0e-8
+            @test md.edf_total ≈ mq.edf_total rtol = 1.0e-7
+            @test maximum(abs.(fitted(md) .- fitted(mq))) < 1.0e-8
+            @test deviance(md) ≈ deviance(mq) rtol = 1.0e-9
         end
     end
 
     @testset "kernels agree with the dense accumulator" begin
         df = _mk(3000)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [5, 4])])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [5, 4])]
+        )
         _, X, _, sms, _ = GAM.setup_gam(gf, df)
         Dd = GAM.bam_design(X)
         Dq = GAM.bam_design(X, sms, df, true)
@@ -101,25 +107,25 @@
         A = zeros(p, p); B = zeros(p, p)
         GAM.accumulate_XtWX!(A, Dd, w)
         GAM.accumulate_XtWX!(B, Dq, w)
-        @test maximum(abs.(A .- B)) / maximum(abs.(A)) < 1e-12
+        @test maximum(abs.(A .- B)) / maximum(abs.(A)) < 1.0e-12
 
         A2 = zeros(p, p); a2 = zeros(p); B2 = zeros(p, p); b2 = zeros(p)
         GAM.accumulate_XtWX_XtWz!(A2, a2, Dd, w, z)
         GAM.accumulate_XtWX_XtWz!(B2, b2, Dq, w, z)
-        @test maximum(abs.(A2 .- B2)) / maximum(abs.(A2)) < 1e-12
-        @test maximum(abs.(a2 .- b2)) / maximum(abs.(a2)) < 1e-12
+        @test maximum(abs.(A2 .- B2)) / maximum(abs.(A2)) < 1.0e-12
+        @test maximum(abs.(a2 .- b2)) / maximum(abs.(a2)) < 1.0e-12
 
         beta = randn(rng, p)
         e1 = zeros(n); e2 = zeros(n)
         GAM.mul_eta!(e1, Dd, beta)
         GAM.mul_eta!(e2, Dq, beta)
-        @test maximum(abs.(e1 .- e2)) / maximum(abs.(e1)) < 1e-12
+        @test maximum(abs.(e1 .- e2)) / maximum(abs.(e1)) < 1.0e-12
 
         # The leverage sweep materialises rows a chunk at a time; those rows
         # must match the dense model matrix exactly.
         H = zeros(17, p)
         GAM._gather_rows!(H, Dq, 11, 27)
-        @test maximum(abs.(H .- X[11:27, :])) < 1e-12
+        @test maximum(abs.(H .- X[11:27, :])) < 1.0e-12
     end
 
     @testset "ti and t2 are not discretised" begin
@@ -131,8 +137,10 @@
         # the fallback assertion is vacuous — a discretiser broken into
         # returning DenseDesign for everything would pass it.
         df = _mk(4000)
-        gf_te = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [4, 4])])
+        gf_te = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [4, 4])]
+        )
         _, X_te, _, sms_te, _ = GAM.setup_gam(gf_te, df)
         D_te = GAM.bam_design(X_te, sms_te, df, true)
         @test D_te isa GAM.DiscreteDesign
@@ -161,8 +169,10 @@
         n = 800
         df = DataFrame(x1 = rand(rng, n), x2 = rand(rng, n))
         df.y = randn(rng, n)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [4, 4])])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [4, 4])]
+        )
         _, X, _, sms, _ = GAM.setup_gam(gf, df)
         D = GAM.bam_design(X, sms, df, true)   # m_grid = 1000 > n = 800
         @test D isa GAM.DenseDesign
@@ -179,11 +189,15 @@
         n = 600
         nu = 30
         g = collect(range(0, 1; length = nu))
-        df = DataFrame(x1 = g[rand(rng, 1:nu, n)], x2 = g[rand(rng, 1:nu, n)],
-            x3 = g[rand(rng, 1:nu, n)], x4 = g[rand(rng, 1:nu, n)])
+        df = DataFrame(
+            x1 = g[rand(rng, 1:nu, n)], x2 = g[rand(rng, 1:nu, n)],
+            x3 = g[rand(rng, 1:nu, n)], x4 = g[rand(rng, 1:nu, n)]
+        )
         df.y = randn(rng, n)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.te(:x1, :x2, :x3, :x4; k = [4, 4, 4, 4])])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.te(:x1, :x2, :x3, :x4; k = [4, 4, 4, 4])]
+        )
         _, X, _, sms, _ = GAM.setup_gam(gf, df)
         @test_logs (:warn, r"pb = ") match_mode = :any begin
             GAM.bam_design(X, sms, df, true)
@@ -203,8 +217,10 @@
         # and far above the fixed cost, so it catches a reintroduced
         # per-chunk allocation without being brittle.
         df = _mk(20_000)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [6, 5], bs = [:cr, :cr])])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.te(:x1, :x2; k = [6, 5], bs = [:cr, :cr])]
+        )
         _, X, _, sms, _ = GAM.setup_gam(gf, df)
         Dq = GAM.bam_design(X, sms, df, true)
         @test !isempty(Dq.tblocks)
@@ -213,11 +229,13 @@
         w = ones(n)
         XtWX = zeros(p, p)
         GAM.accumulate_XtWX!(XtWX, Dq, w)
-        A = cholesky(Symmetric(XtWX + 1e-8I))
+        A = cholesky(Symmetric(XtWX + 1.0e-8I))
 
         GAM.design_finalize(Dq, w, XtWX, A; compute_hat_diag = true)   # warm
-        alloc = @allocated GAM.design_finalize(Dq, w, XtWX, A;
-            compute_hat_diag = true)
+        alloc = @allocated GAM.design_finalize(
+            Dq, w, XtWX, A;
+            compute_hat_diag = true
+        )
         # One 1024-row scratch plus the chunk buffer is ~2 MiB; the old
         # per-chunk path allocated ~35 MiB at this n.
         @test alloc < 12 * 2^20
@@ -230,6 +248,6 @@
         @test (@allocated GAM._gather_rows!(H, Dq, 101, 164, Rbuf)) == 0
 
         # The rows themselves are unchanged by the gemm rewrite.
-        @test maximum(abs.(H .- X[101:164, :])) < 1e-12
+        @test maximum(abs.(H .- X[101:164, :])) < 1.0e-12
     end
 end

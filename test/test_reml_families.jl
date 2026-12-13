@@ -37,8 +37,10 @@
     yG = exp.(fr) .+ 0.3 .* abs.(sin.(29.0 .* (1:n))) .+ 0.5
 
     dfG = DataFrame(x = xr, y = yG)
-    gfG(sp) = GAM.GamFormula(:y, Symbol[], true,
-        GAM.SmoothSpec[GAM.s(:x; k = 10, bs = :cr, sp = sp)])
+    gfG(sp) = GAM.GamFormula(
+        :y, Symbol[], true,
+        GAM.SmoothSpec[GAM.s(:x; k = 10, bs = :cr, sp = sp)]
+    )
 
     # mgcv 1.9-4 reference, Gamma()/inverse link, method = "REML"
     mgcv_sp = 4.07887786333345
@@ -47,45 +49,57 @@
     mgcv_edf = 9.41761936230618
 
     @testset "Gamma REML score matches mgcv at mgcv's own sp" begin
-        m = gam(gfG(mgcv_sp), dfG; family = Gamma(), link = InverseLink(),
-            method = :REML)
-        @test m.edf_total ≈ mgcv_edf rtol = 1e-8
+        m = gam(
+            gfG(mgcv_sp), dfG; family = Gamma(), link = InverseLink(),
+            method = :REML
+        )
+        @test m.edf_total ≈ mgcv_edf rtol = 1.0e-8
         # The whole point: the criterion, not just the fit.
-        @test m.reml ≈ mgcv_score rtol = 1e-9
+        @test m.reml ≈ mgcv_score rtol = 1.0e-9
     end
 
     @testset "the profiled scale is the root of mgcv's profiling equation" begin
-        m = gam(gfG(mgcv_sp), dfG; family = Gamma(), link = InverseLink(),
-            method = :REML)
+        m = gam(
+            gfG(mgcv_sp), dfG; family = Gamma(), link = InverseLink(),
+            method = :REML
+        )
         p = size(m.X, 2)
         S = GAM.total_penalty(m.penalty, m.sp, p)
         pr = GAM.pirls(m.X, yG, S, Gamma(), InverseLink())
         Mp = p - sum(b.rank for b in m.penalty.blocks; init = 0)
         Dp = pr.deviance + dot(pr.coefficients, S * pr.coefficients)
-        phi = GAM._reml_profiled_scale(Gamma(), yG, ones(n), Dp, n, Mp, 1.0,
-            pr.pearson / (n - m.edf_total))
+        phi = GAM._reml_profiled_scale(
+            Gamma(), yG, ones(n), Dp, n, Mp, 1.0,
+            pr.pearson / (n - m.edf_total)
+        )
 
         # Agrees with mgcv's own reml.scale to its optimizer tolerance.
-        @test phi ≈ mgcv_reml_scale rtol = 1e-6
+        @test phi ≈ mgcv_reml_scale rtol = 1.0e-6
 
         # It is a genuinely different quantity from pearson/(n − edf) ...
         pearson_scale = pr.pearson / (n - m.edf_total)
-        @test !isapprox(phi, pearson_scale; rtol = 1e-4)
+        @test !isapprox(phi, pearson_scale; rtol = 1.0e-4)
         # ... and from Dp/(n − Mp), because Gamma's `ls` carries digamma terms
         # that shift the root (Gaussian's closed form does not apply here).
-        @test !isapprox(phi, Dp / (n - Mp); rtol = 1e-4)
+        @test !isapprox(phi, Dp / (n - Mp); rtol = 1.0e-4)
     end
 
     @testset "known scale bypasses profiling entirely" begin
         # With `scale` supplied, mgcv and GAM.jl both use it verbatim.
-        m = gam(gfG(mgcv_sp), dfG; family = Gamma(), link = InverseLink(),
-            method = :REML)
+        m = gam(
+            gfG(mgcv_sp), dfG; family = Gamma(), link = InverseLink(),
+            method = :REML
+        )
         S = GAM.total_penalty(m.penalty, m.sp, size(m.X, 2))
         pr = GAM.pirls(m.X, yG, S, Gamma(), InverseLink())
-        s1, _ = GAM.reml_score(m.X, yG, m.penalty, m.sp, Gamma(), InverseLink(),
-            ones(n), pr; method = :REML, scale = 0.005)
-        s2, _ = GAM.reml_score(m.X, yG, m.penalty, m.sp, Gamma(), InverseLink(),
-            ones(n), pr; method = :REML, scale = 0.005)
+        s1, _ = GAM.reml_score(
+            m.X, yG, m.penalty, m.sp, Gamma(), InverseLink(),
+            ones(n), pr; method = :REML, scale = 0.005
+        )
+        s2, _ = GAM.reml_score(
+            m.X, yG, m.penalty, m.sp, Gamma(), InverseLink(),
+            ones(n), pr; method = :REML, scale = 0.005
+        )
         @test s1 == s2
         @test isfinite(s1)
     end
@@ -95,15 +109,17 @@
         # Both already matched mgcv and must not move.
         yg = fr .+ 0.3 .* sin.(29.0 .* (1:n))
         dfg = DataFrame(x = xr, y = yg)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 10, bs = :cr)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 10, bs = :cr)]
+        )
 
         mg = gam(gf, dfg; family = Normal(), link = IdentityLink(), method = :REML)
         p = size(mg.X, 2)
         S = GAM.total_penalty(mg.penalty, mg.sp, p)
         pr = GAM.pirls(mg.X, yg, S, Normal(), IdentityLink())
         # Gaussian's scale is still the Pearson estimator, exactly as before.
-        @test pr.pearson / (n - mg.edf_total) ≈ mg.scale rtol = 1e-6
+        @test pr.pearson / (n - mg.edf_total) ≈ mg.scale rtol = 1.0e-6
 
         yp = Float64.(round.(exp.(fr) .* 3 .+ abs.(sin.(29.0 .* (1:n)))))
         dfp = DataFrame(x = xr, y = yp)

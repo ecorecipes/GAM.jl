@@ -41,7 +41,7 @@ function _duchon_orders(spec::SmoothSpec, d::Int)
     m < 1 && (m = 1)
     if s >= d / 2
         s = (d - 1) / 2
-        @warn "bs=:ds: s reduced to $s (mgcv requires s < d/2 = $(d/2))" maxlog = 1
+        @warn "bs=:ds: s reduced to $s (mgcv requires s < d/2 = $(d / 2))" maxlog = 1
     end
     if s <= -d / 2
         s = -(d - 1) / 2
@@ -49,9 +49,12 @@ function _duchon_orders(spec::SmoothSpec, d::Int)
     end
     if m + s <= d / 2
         s = 1 / 2 + d / 2 - m
-        s >= d / 2 && throw(ArgumentError(
-            "bs=:ds: no suitable s for m=$m, d=$d — increase m " *
-            "(mgcv raises the same error)"))
+        s >= d / 2 && throw(
+            ArgumentError(
+                "bs=:ds: no suitable s for m=$m, d=$d — increase m " *
+                    "(mgcv raises the same error)"
+            )
+        )
         @warn "bs=:ds: s modified to $s to give a continuous function" maxlog = 1
     end
     return m, s
@@ -67,8 +70,11 @@ integer by construction, so `k` always is too.
 function _duchon_kernel_exponent(m::Int, s::Float64, d::Int)
     kk = 2m + 2s - d
     kint = round(Int, kk)
-    isapprox(kk, kint; atol = 1e-9) || throw(ArgumentError(
-        "bs=:ds: kernel exponent 2m+2s-d = $kk is not an integer"))
+    isapprox(kk, kint; atol = 1.0e-9) || throw(
+        ArgumentError(
+            "bs=:ds: kernel exponent 2m+2s-d = $kk is not an integer"
+        )
+    )
     # mgcv: signE <- 1 - 2*((floor(k/2)+1) %% 2)
     sgn = 1 - 2 * mod(fld(kint, 2) + 1, 2)
     return kint, iseven(kint), sgn
@@ -82,8 +88,10 @@ Fill `E[i, j]` with the Duchon kernel evaluated at the distance between row
 Note there is no normalizing constant here — unlike the thin-plate kernel,
 which carries `_eta_const`.
 """
-function _duchon_E!(E::AbstractMatrix{Float64}, X1::AbstractMatrix{Float64},
-    X2::AbstractMatrix{Float64}, m::Int, s::Float64, d::Int)
+function _duchon_E!(
+        E::AbstractMatrix{Float64}, X1::AbstractMatrix{Float64},
+        X2::AbstractMatrix{Float64}, m::Int, s::Float64, d::Int
+    )
     kint, log_term, sgn = _duchon_kernel_exponent(m, s, d)
     n1, n2 = size(X1, 1), size(X2, 1)
     @inbounds for j in 1:n2, i in 1:n1
@@ -108,10 +116,14 @@ end
 
 Allocating form of [`_duchon_E!`](@ref).
 """
-function _duchon_E(X1::AbstractMatrix{Float64}, X2::AbstractMatrix{Float64},
-    m::Int, s::Float64, d::Int)
-    return _duchon_E!(Matrix{Float64}(undef, size(X1, 1), size(X2, 1)),
-                      X1, X2, m, s, d)
+function _duchon_E(
+        X1::AbstractMatrix{Float64}, X2::AbstractMatrix{Float64},
+        m::Int, s::Float64, d::Int
+    )
+    return _duchon_E!(
+        Matrix{Float64}(undef, size(X1, 1), size(X2, 1)),
+        X1, X2, m, s, d
+    )
 end
 
 """
@@ -173,15 +185,17 @@ Build a Duchon spline smooth. Port of mgcv's
 `smooth.construct.ds.smooth.spec` (R/smooth.r) and
 `Predict.matrix.duchon.spline`.
 """
-function _construct_duchon(spec::SmoothSpec, data, user_knots;
-    absorb_cons::Bool = true)
+function _construct_duchon(
+        spec::SmoothSpec, data, user_knots;
+        absorb_cons::Bool = true
+    )
     vars = spec.term_vars
     d = length(vars)
     m, s = _duchon_orders(spec, d)
 
     Xd = d == 1 ?
-         reshape(Float64.(Tables.getcolumn(data, vars[1])), :, 1) :
-         hcat([Float64.(Tables.getcolumn(data, v)) for v in vars]...)
+        reshape(Float64.(Tables.getcolumn(data, vars[1])), :, 1) :
+        hcat([Float64.(Tables.getcolumn(data, v)) for v in vars]...)
     n = size(Xd, 1)
     k = min(spec.k, n)
 
@@ -191,9 +205,12 @@ function _construct_duchon(spec::SmoothSpec, data, user_knots;
     # normally `nothing`; handling it keeps the two constructors consistent.
     _rw = _ROW_WEIGHTS[]
     if _rw !== nothing && length(_rw) != n
-        throw(DimensionMismatch(
-            "row_weights has $(length(_rw)) entries but the Duchon basis is " *
-            "being built at $n covariate values"))
+        throw(
+            DimensionMismatch(
+                "row_weights has $(length(_rw)) entries but the Duchon basis is " *
+                    "being built at $n covariate values"
+            )
+        )
     end
     _wsum = _rw === nothing ? Float64(n) : sum(_rw)
 
@@ -208,16 +225,22 @@ function _construct_duchon(spec::SmoothSpec, data, user_knots;
     max_knots = Int(get(spec.xt, :max_knots, 2000))::Int
     max_knots > 0 || throw(ArgumentError("max_knots must be positive, got $max_knots"))
     if user_knots !== nothing
-        d == 1 || throw(ArgumentError(
-            "user-supplied knots are not supported for multi-dimensional " *
-            "Duchon smooths"))
-        length(user_knots) >= k || throw(ArgumentError(
-            "user-supplied knots for a ds smooth must have length ≥ k=$k, " *
-            "got $(length(user_knots))"))
+        d == 1 || throw(
+            ArgumentError(
+                "user-supplied knots are not supported for multi-dimensional " *
+                    "Duchon smooths"
+            )
+        )
+        length(user_knots) >= k || throw(
+            ArgumentError(
+                "user-supplied knots for a ds smooth must have length ≥ k=$k, " *
+                    "got $(length(user_knots))"
+            )
+        )
         XK = reshape(Float64.(user_knots) .- shift[1], :, 1)
     else
         rows = d == 1 ? reshape(sort!(unique(vec(Xd))), :, 1) :
-               Matrix(reduce(hcat, unique(collect(eachrow(Xd))))')
+            Matrix(reduce(hcat, unique(collect(eachrow(Xd))))')
         nu = size(rows, 1)
         if nu > max_knots
             sel = unique(round.(Int, range(1, nu; length = max_knots)))
@@ -230,12 +253,18 @@ function _construct_duchon(spec::SmoothSpec, data, user_knots;
 
     T_knot = _duchon_T(XK, m, d)
     M = size(T_knot, 2)
-    k >= M + 1 || throw(ArgumentError(
-        "basis dimension k=$k too small for Duchon orders m=$m, s=$s with " *
-        "d=$d covariates (need k ≥ $(M + 1) = null_dim + 1)"))
-    k <= nk || throw(ArgumentError(
-        "basis dimension k=$k exceeds the $nk unique covariate " *
-        "combination(s) available for a ds smooth; reduce k"))
+    k >= M + 1 || throw(
+        ArgumentError(
+            "basis dimension k=$k too small for Duchon orders m=$m, s=$s with " *
+                "d=$d covariates (need k ≥ $(M + 1) = null_dim + 1)"
+        )
+    )
+    k <= nk || throw(
+        ArgumentError(
+            "basis dimension k=$k exceeds the $nk unique covariate " *
+                "combination(s) available for a ds smooth; reduce k"
+        )
+    )
 
     E = _duchon_E(XK, XK, m, s, d)
 
@@ -281,7 +310,8 @@ function _construct_duchon(spec::SmoothSpec, data, user_knots;
         return ConstructedSmooth(
             spec, X_full, penalties, knots_out, M, n_basis,
             nothing, nothing, 0, 0, nothing, nothing, nothing, Int[],
-            predict_cache = predict_cache)
+            predict_cache = predict_cache
+        )
     end
 
     # Generic smoothCon steps, shared with every other basis: penalty
@@ -304,7 +334,8 @@ function _construct_duchon(spec::SmoothSpec, data, user_knots;
     return ConstructedSmooth(
         spec, X_cons, S_cons, knots_out, M, n_basis,
         C_mat, nothing, 0, 0, nothing, nothing, nothing, Int[],
-        predict_cache = predict_cache)
+        predict_cache = predict_cache
+    )
 end
 
 function _smooth_construct(::DuchonSpline, spec::SmoothSpec, data, user_knots)
@@ -316,8 +347,8 @@ function _predict_matrix(::DuchonSpline, smooth::ConstructedSmooth, newdata)
     vars = smooth.spec.term_vars
     d = cache.d
     Xn = d == 1 ?
-         reshape(Float64.(Tables.getcolumn(newdata, vars[1])), :, 1) :
-         hcat([Float64.(Tables.getcolumn(newdata, v)) for v in vars]...)
+        reshape(Float64.(Tables.getcolumn(newdata, vars[1])), :, 1) :
+        hcat([Float64.(Tables.getcolumn(newdata, v)) for v in vars]...)
     Xn = Xn .- cache.shift'
 
     n = size(Xn, 1)
@@ -325,8 +356,10 @@ function _predict_matrix(::DuchonSpline, smooth::ConstructedSmooth, newdata)
     T_new = _duchon_T(Xn, cache.m, d)
     k = n_basis + size(T_new, 2)
     X = Matrix{Float64}(undef, n, k)
-    mul!(view(X, :, 1:n_basis),
-         _duchon_E(Xn, cache.knots, cache.m, cache.s, d), cache.UZ)
+    mul!(
+        view(X, :, 1:n_basis),
+        _duchon_E(Xn, cache.knots, cache.m, cache.s, d), cache.UZ
+    )
     copyto!(view(X, :, (n_basis + 1):k), T_new)
 
     if smooth.constraint !== nothing
@@ -353,8 +386,12 @@ Accepts either a symmetric matrix or a `Vector{Vector{Int}}` of neighbour lists.
 """
 function _nb_to_adjacency(nb::AbstractMatrix, n_regions::Int)
     size(nb) == (n_regions, n_regions) ||
-        throw(ArgumentError("Neighbourhood matrix must be $n_regions × $n_regions, " *
-            "got $(size(nb))"))
+        throw(
+        ArgumentError(
+            "Neighbourhood matrix must be $n_regions × $n_regions, " *
+                "got $(size(nb))"
+        )
+    )
     A = Float64.(nb)
     # Ensure symmetric
     if !issymmetric(A)
@@ -425,8 +462,12 @@ function _smooth_construct(::MarkovRandomField, spec::SmoothSpec, data, user_kno
         throw(ArgumentError("MRF smooth requires at least one variable"))
 
     haskey(spec.xt, :nb) ||
-        throw(ArgumentError("MRF smooth requires a neighbourhood matrix. " *
-            "Pass xt=Dict(:nb => adjacency_matrix) to s()."))
+        throw(
+        ArgumentError(
+            "MRF smooth requires a neighbourhood matrix. " *
+                "Pass xt=Dict(:nb => adjacency_matrix) to s()."
+        )
+    )
 
     var = spec.term_vars[1]
     col = Tables.getcolumn(data, var)
@@ -581,8 +622,10 @@ as independent.
 Returns the transformed model matrix, the positive diagonal `D` of the
 penalty, and `P` with `X_new == X * P`.
 """
-function _nat_param_type1(X::Matrix{Float64}, S::Matrix{Float64}, rank::Int;
-                          tol::Float64 = eps()^0.8)
+function _nat_param_type1(
+        X::Matrix{Float64}, S::Matrix{Float64}, rank::Int;
+        tol::Float64 = eps()^0.8
+    )
     n, p = size(X)
     F = qr(X)
     R = Matrix(F.R)                                  # p × p upper triangular
@@ -638,12 +681,16 @@ end
 
 function _smooth_construct(::FactorSmooth, spec::SmoothSpec, data, user_knots)
     length(spec.term_vars) >= 2 ||
-        throw(ArgumentError("Factor-smooth interactions require at least 2 variables: " *
-            "continuous variable(s) and a grouping factor. Got: $(spec.term_vars)"))
+        throw(
+        ArgumentError(
+            "Factor-smooth interactions require at least 2 variables: " *
+                "continuous variable(s) and a grouping factor. Got: $(spec.term_vars)"
+        )
+    )
 
     # Last variable is the factor, rest are continuous
     factor_var = spec.term_vars[end]
-    cont_vars = spec.term_vars[1:end-1]
+    cont_vars = spec.term_vars[1:(end - 1)]
 
     factor_col = Tables.getcolumn(data, factor_var)
     levels = sort(unique(factor_col))
@@ -656,9 +703,12 @@ function _smooth_construct(::FactorSmooth, spec::SmoothSpec, data, user_knots)
     # previously hardcoded to TPRS, so `xt=Dict(:bs => :cc)` was silently
     # ignored and the user got a thin-plate marginal instead.
     marginal_bs = get(spec.xt, :bs, :tp)
-    marginal_bs isa Symbol || throw(ArgumentError(
-        "fs smooth: xt[:bs] must be a Symbol naming the marginal basis, " *
-        "got $(typeof(marginal_bs))"))
+    marginal_bs isa Symbol || throw(
+        ArgumentError(
+            "fs smooth: xt[:bs] must be a Symbol naming the marginal basis, " *
+                "got $(typeof(marginal_bs))"
+        )
+    )
     marginal_basis = resolve_basis_type(marginal_bs)
 
     # `fs` needs the UNCONSTRAINED marginal (see below), which is what the
@@ -666,11 +716,16 @@ function _smooth_construct(::FactorSmooth, spec::SmoothSpec, data, user_knots)
     # fall through to a method that absorbs constraints, silently dropping a
     # column and giving a centred basis mgcv would never build here — so
     # reject those rather than return a wrong answer.
-    marginal_basis isa Union{ThinPlateSpline, ThinPlateShrink, CubicSpline,
-                             CubicShrink, CyclicCubic, PSpline} ||
-        throw(ArgumentError(
+    marginal_basis isa Union{
+        ThinPlateSpline, ThinPlateShrink, CubicSpline,
+        CubicShrink, CyclicCubic, PSpline,
+    } ||
+        throw(
+        ArgumentError(
             "fs smooth: marginal basis :$marginal_bs is not supported. " *
-            "Use one of :tp, :ts, :cr, :cs, :cc, :ps."))
+                "Use one of :tp, :ts, :cr, :cs, :cc, :ps."
+        )
+    )
 
     marginal_spec = SmoothSpec(
         cont_vars, marginal_basis, spec.k,
@@ -696,9 +751,12 @@ function _smooth_construct(::FactorSmooth, spec::SmoothSpec, data, user_knots)
 
     # mgcv errors rather than guessing when the base basis is multiply
     # penalized (R/smooth.r:2053).
-    length(marginal_sm.S) == 1 || throw(ArgumentError(
-        "\"fs\" smooth cannot use a multiply penalized basis " *
-        "(got $(length(marginal_sm.S)) penalties from the marginal smooth)"))
+    length(marginal_sm.S) == 1 || throw(
+        ArgumentError(
+            "\"fs\" smooth cannot use a multiply penalized basis " *
+                "(got $(length(marginal_sm.S)) penalties from the marginal smooth)"
+        )
+    )
 
     # Reparameterize to separate range from null space, exactly as mgcv does
     # at R/smooth.r:2065 — `nat.param(X, S[[1]], rank, type = 1)`.
@@ -797,7 +855,8 @@ function _smooth_construct(::FactorSmooth, spec::SmoothSpec, data, user_knots)
         nothing, nothing, nothing,
         Int[],
         predict_cache = FactorSmoothReparamCache(
-            collect(levels), marginal_sm, factor_var, rp.P),
+            collect(levels), marginal_sm, factor_var, rp.P
+        ),
     )
     return sm
 end
@@ -838,7 +897,7 @@ function _predict_matrix(::FactorSmooth, smooth::ConstructedSmooth, newdata)
         # Same warn-and-zero convention as `by=` and `bs=:re`; this path used
         # to zero SILENTLY, unlike its siblings (mgcv errors here).
         @warn "Factor smooth $(smooth.spec.label): level(s) not seen during " *
-              "fitting get zero contribution." unseen_levels =
+            "fitting get zero contribution." unseen_levels =
             sort!(collect(unseen); by = string)
     end
 
@@ -869,15 +928,19 @@ BASIS_TYPES[:so] = SoapFilm()
 
 Ray-casting point-in-polygon test.
 """
-function _point_in_polygon(px::Real, py::Real,
-                           poly_x::AbstractVector, poly_y::AbstractVector)
+function _point_in_polygon(
+        px::Real, py::Real,
+        poly_x::AbstractVector, poly_y::AbstractVector
+    )
     n = length(poly_x)
     inside = false
     j = n
     @inbounds for i in 1:n
         if ((poly_y[i] > py) != (poly_y[j] > py)) &&
-           (px < (poly_x[j] - poly_x[i]) * (py - poly_y[i]) /
-                 (poly_y[j] - poly_y[i]) + poly_x[i])
+                (
+                px < (poly_x[j] - poly_x[i]) * (py - poly_y[i]) /
+                    (poly_y[j] - poly_y[i]) + poly_x[i]
+            )
             inside = !inside
         end
         j = i
@@ -908,8 +971,10 @@ Find the closest point on a closed polygon to `(px, py)`.
 Returns the distance, the arc-length parameter at the closest point,
 and the total arc-length of the polygon.
 """
-function _closest_on_polygon(px::Real, py::Real,
-                             poly_x::AbstractVector, poly_y::AbstractVector)
+function _closest_on_polygon(
+        px::Real, py::Real,
+        poly_x::AbstractVector, poly_y::AbstractVector
+    )
     nv = length(poly_x)
     cum_len = zeros(nv)
     for i in 2:nv
@@ -920,24 +985,26 @@ function _closest_on_polygon(px::Real, py::Real,
     total_len = cum_len[end] + close_edge
 
     best_dist = Inf
-    best_arc  = 0.0
+    best_arc = 0.0
 
     @inbounds for i in 1:nv
         next_i = i < nv ? i + 1 : 1
         edx = poly_x[next_i] - poly_x[i]
         edy = poly_y[next_i] - poly_y[i]
         elen = sqrt(edx^2 + edy^2)
-        elen < 1e-15 && continue
+        elen < 1.0e-15 && continue
 
-        t = clamp(((px - poly_x[i]) * edx + (py - poly_y[i]) * edy) / (elen^2),
-                  0.0, 1.0)
+        t = clamp(
+            ((px - poly_x[i]) * edx + (py - poly_y[i]) * edy) / (elen^2),
+            0.0, 1.0
+        )
         cx = poly_x[i] + t * edx
         cy = poly_y[i] + t * edy
         dist = sqrt((px - cx)^2 + (py - cy)^2)
 
         if dist < best_dist
             best_dist = dist
-            best_arc  = cum_len[i] + t * elen
+            best_arc = cum_len[i] + t * elen
         end
     end
     return best_dist, best_arc, total_len
@@ -951,11 +1018,13 @@ end
 Bilinear interpolation of `grid` (ny × nx) at `(px, py)`.
 Returns `NaN` when the point is outside the domain.
 """
-function _soap_bilinear(grid::AbstractMatrix{Float64}, inside::BitMatrix,
-                        px::Real, py::Real,
-                        x0::Float64, y0::Float64,
-                        dx::Float64, dy::Float64,
-                        nx::Int, ny::Int)
+function _soap_bilinear(
+        grid::AbstractMatrix{Float64}, inside::BitMatrix,
+        px::Real, py::Real,
+        x0::Float64, y0::Float64,
+        dx::Float64, dy::Float64,
+        nx::Int, ny::Int
+    )
     fi = (px - x0) / dx + 1.0   # 1-based column
     fj = (py - y0) / dy + 1.0   # 1-based row
 
@@ -970,11 +1039,11 @@ function _soap_bilinear(grid::AbstractMatrix{Float64}, inside::BitMatrix,
 
     # Fast path: all four corners inside
     if inside[j_lo, i_lo] && inside[j_hi, i_lo] &&
-       inside[j_lo, i_hi] && inside[j_hi, i_hi]
+            inside[j_lo, i_hi] && inside[j_hi, i_hi]
         return (1 - s) * (1 - t) * grid[j_lo, i_lo] +
-                    s  * (1 - t) * grid[j_lo, i_hi] +
-               (1 - s) *      t  * grid[j_hi, i_lo] +
-                    s  *      t  * grid[j_hi, i_hi]
+            s * (1 - t) * grid[j_lo, i_hi] +
+            (1 - s) * t * grid[j_hi, i_lo] +
+            s * t * grid[j_hi, i_hi]
     end
 
     # Slow path: weighted average over inside corners only
@@ -984,7 +1053,7 @@ function _soap_bilinear(grid::AbstractMatrix{Float64}, inside::BitMatrix,
             if inside[jj, ii]
                 wt = wi * wj
                 val += wt * grid[jj, ii]
-                w   += wt
+                w += wt
             end
         end
     end
@@ -997,8 +1066,12 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
     length(spec.term_vars) == 2 ||
         throw(ArgumentError("Soap film smooth requires exactly 2 variables"))
     haskey(spec.xt, :bnd) ||
-        throw(ArgumentError("Soap film smooth requires boundary via " *
-            "xt=Dict(:bnd => [boundary_matrix])"))
+        throw(
+        ArgumentError(
+            "Soap film smooth requires boundary via " *
+                "xt=Dict(:bnd => [boundary_matrix])"
+        )
+    )
 
     # ── Unpack inputs ────────────────────────────────────────────────────
     bnd = Matrix{Float64}[Float64.(b) for b in spec.xt[:bnd]]
@@ -1065,8 +1138,11 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
             G[j, i] = ng
         end
     end
-    ng > 0 || throw(ArgumentError(
-        "No interior grid points. Boundary may be too small or nmax too low."))
+    ng > 0 || throw(
+        ArgumentError(
+            "No interior grid points. Boundary may be too small or nmax too low."
+        )
+    )
 
     # ── Sparse 5-point Laplacian on interior ─────────────────────────────
     II = Int[];  JJ = Int[];  VV = Float64[]
@@ -1091,19 +1167,21 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
     # ── Boundary arc-length parameterisation ─────────────────────────────
     outer_x = bnd[1][:, 1]
     outer_y = bnd[1][:, 2]
-    nv_bnd  = size(bnd[1], 1)
+    nv_bnd = size(bnd[1], 1)
 
     cum_arc = zeros(nv_bnd)
     for i in 2:nv_bnd
         cum_arc[i] = cum_arc[i - 1] +
-            sqrt((outer_x[i] - outer_x[i - 1])^2 +
-                 (outer_y[i] - outer_y[i - 1])^2)
+            sqrt(
+            (outer_x[i] - outer_x[i - 1])^2 +
+                (outer_y[i] - outer_y[i - 1])^2
+        )
     end
     total_arc = cum_arc[end] +
         sqrt((outer_x[1] - outer_x[end])^2 + (outer_y[1] - outer_y[end])^2)
 
     # Assign arc-lengths to boundary grid points
-    bnd_grid_ij  = Tuple{Int,Int}[]
+    bnd_grid_ij = Tuple{Int, Int}[]
     bnd_arc_vals = Float64[]
     for j in 1:ny, i in 1:nx
         is_boundary[j, i] || continue
@@ -1125,7 +1203,7 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
     k_bnd_cc = size(X_bnd_grid, 2)          # == k_bnd
 
     # Fast lookup: (i,j) → index in bnd_grid_ij
-    bnd_ij_map = Dict{Tuple{Int,Int}, Int}()
+    bnd_ij_map = Dict{Tuple{Int, Int}, Int}()
     for (bi, ij) in enumerate(bnd_grid_ij)
         bnd_ij_map[ij] = bi
     end
@@ -1172,8 +1250,10 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
         knot_ij = interior_ij
     else
         step = length(interior_ij) / k_int
-        idxs = [clamp(round(Int, (i - 0.5) * step) + 1, 1, length(interior_ij))
-                for i in 1:k_int]
+        idxs = [
+            clamp(round(Int, (i - 0.5) * step) + 1, 1, length(interior_ij))
+                for i in 1:k_int
+        ]
         knot_ij = interior_ij[unique(idxs)]
     end
     k_int_actual = length(knot_ij)
@@ -1185,7 +1265,7 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
     # the solutions u2. (This whole construction is a grid-PDE approximation
     # of Wood, Bravington & Hedley's exact soap-film basis.)
     grid_int = zeros(ny, nx, k_int_actual)
-    g_mat    = zeros(ng, k_int_actual)        # ∇² of each basis fn, for penalty
+    g_mat = zeros(ng, k_int_actual)        # ∇² of each basis fn, for penalty
 
     for ki in 1:k_int_actual
         gi, gj = knot_ij[ki]
@@ -1218,15 +1298,19 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
     for col in 1:k_bnd_cc
         g = @view grid_bnd[:, :, col]
         for i in 1:n
-            X[i, col] = _soap_bilinear(g, inside, x[i], y[i],
-                                       x0, y0, dx, dy, nx, ny)
+            X[i, col] = _soap_bilinear(
+                g, inside, x[i], y[i],
+                x0, y0, dx, dy, nx, ny
+            )
         end
     end
     for col in 1:k_int_actual
         g = @view grid_int[:, :, col]
         for i in 1:n
-            X[i, k_bnd_cc + col] = _soap_bilinear(g, inside, x[i], y[i],
-                                                   x0, y0, dx, dy, nx, ny)
+            X[i, k_bnd_cc + col] = _soap_bilinear(
+                g, inside, x[i], y[i],
+                x0, y0, dx, dy, nx, ny
+            )
         end
     end
     replace!(X, NaN => 0.0)
@@ -1264,15 +1348,17 @@ function _smooth_construct(::SoapFilm, spec::SmoothSpec, data, user_knots)
 
     # ── Cache for prediction ─────────────────────────────────────────────
     grid_basis = cat(grid_bnd, grid_int; dims = 3)
-    soap_cache = SoapPredictCache(Dict{Symbol, Any}(
-        :bnd    => bnd,
-        :x0     => x0,  :y0  => y0,
-        :dx     => dx,  :dy  => dy,
-        :nx     => nx,  :ny  => ny,
-        :inside => inside,
-        :grid_basis => grid_basis,
-        :irng   => irng,
-    ))
+    soap_cache = SoapPredictCache(
+        Dict{Symbol, Any}(
+            :bnd => bnd,
+            :x0 => x0, :y0 => y0,
+            :dx => dx, :dy => dy,
+            :nx => nx, :ny => ny,
+            :inside => inside,
+            :grid_basis => grid_basis,
+            :irng => irng,
+        )
+    )
 
     # ── Absorb identifiability constraints ───────────────────────────────
     null_dim = 1
@@ -1294,31 +1380,36 @@ end
 
 function _predict_matrix(::SoapFilm, smooth::ConstructedSmooth, newdata)
     cache = smooth.predict_cache
-    cache isa SoapPredictCache || throw(ArgumentError(
-        "No cached soap-film data for '$(smooth.spec.label)'. " *
-        "Was the smooth constructed correctly?"))
+    cache isa SoapPredictCache || throw(
+        ArgumentError(
+            "No cached soap-film data for '$(smooth.spec.label)'. " *
+                "Was the smooth constructed correctly?"
+        )
+    )
     sd = cache.data
 
     xv = Float64.(Tables.getcolumn(newdata, smooth.spec.term_vars[1]))
     yv = Float64.(Tables.getcolumn(newdata, smooth.spec.term_vars[2]))
     nn = length(xv)
 
-    bnd    = sd[:bnd]::Vector{Matrix{Float64}}
-    x0     = sd[:x0]::Float64;   y0  = sd[:y0]::Float64
-    dxg    = sd[:dx]::Float64;   dyg = sd[:dy]::Float64
-    nxg    = sd[:nx]::Int;       nyg = sd[:ny]::Int
-    ins    = sd[:inside]::BitMatrix
+    bnd = sd[:bnd]::Vector{Matrix{Float64}}
+    x0 = sd[:x0]::Float64;   y0 = sd[:y0]::Float64
+    dxg = sd[:dx]::Float64;   dyg = sd[:dy]::Float64
+    nxg = sd[:nx]::Int;       nyg = sd[:ny]::Int
+    ins = sd[:inside]::BitMatrix
     gbasis = sd[:grid_basis]::Array{Float64, 3}   # ny × nx × p
-    irng   = sd[:irng]::Vector{Float64}
-    p      = size(gbasis, 3)
+    irng = sd[:irng]::Vector{Float64}
+    p = size(gbasis, 3)
 
     X = zeros(nn, p)
     for col in 1:p
         g = @view gbasis[:, :, col]
         for i in 1:nn
             if _in_soap_domain(xv[i], yv[i], bnd)
-                X[i, col] = _soap_bilinear(g, ins, xv[i], yv[i],
-                                           x0, y0, dxg, dyg, nxg, nyg)
+                X[i, col] = _soap_bilinear(
+                    g, ins, xv[i], yv[i],
+                    x0, y0, dxg, dyg, nxg, nyg
+                )
             else
                 X[i, col] = NaN
             end

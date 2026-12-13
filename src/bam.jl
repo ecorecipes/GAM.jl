@@ -64,8 +64,10 @@ function discretize_covariates(data, vars::Vector{Symbol}; max_unique::Int = 100
     idx_map = Dict{Symbol, Vector{Int}}()
 
     for v in vars
-        xu, k, _ = _bin_covariate(Tables.getcolumn(data, v), max_unique;
-            shuffle = false)
+        xu, k, _ = _bin_covariate(
+            Tables.getcolumn(data, v), max_unique;
+            shuffle = false
+        )
         unique_vals[v] = xu
         idx_map[v] = Int.(k)
     end
@@ -133,15 +135,15 @@ The best value is machine- and shape-dependent; 4 was best here, and the wrong
 end of the range costs a factor of six.
 """
 function bam_control(;
-    chunk_size::Int = 10000,
-    discrete::Union{Bool, Nothing} = nothing,
-    max_unique::Union{Int, Nothing} = nothing,
-    nthreads::Union{Int, Nothing} = nothing,
-)
+        chunk_size::Int = 10000,
+        discrete::Union{Bool, Nothing} = nothing,
+        max_unique::Union{Int, Nothing} = nothing,
+        nthreads::Union{Int, Nothing} = nothing,
+    )
     if discrete !== nothing || max_unique !== nothing || nthreads !== nothing
         @warn "bam_control: `discrete`, `max_unique`, and `nthreads` are deprecated " *
-              "here and ignored. Discretization moved to `bam(...; discrete=true)`, " *
-              "matching mgcv; threading the accumulation is still not implemented."
+            "here and ignored. Discretization moved to `bam(...; discrete=true)`, " *
+            "matching mgcv; threading the accumulation is still not implemented."
     end
     return BamControl(chunk_size)
 end
@@ -153,11 +155,12 @@ Accumulate X'WX and X'Wz in chunks of `chunk_size` rows to limit memory usage.
 Uses BLAS syrk for each chunk.
 """
 function _accumulate_XtWX_XtWz_chunked!(
-    XtWX::Matrix{Float64}, XtWz::Vector{Float64},
-    X::Matrix{Float64}, w::Vector{Float64}, z::Vector{Float64},
-    chunk_size::Int;
-    Xw_scratch::Union{Matrix{Float64}, Nothing} = nothing,
-    wz_scratch::Union{Vector{Float64}, Nothing} = nothing)
+        XtWX::Matrix{Float64}, XtWz::Vector{Float64},
+        X::Matrix{Float64}, w::Vector{Float64}, z::Vector{Float64},
+        chunk_size::Int;
+        Xw_scratch::Union{Matrix{Float64}, Nothing} = nothing,
+        wz_scratch::Union{Vector{Float64}, Nothing} = nothing
+    )
 
     n, p = size(X)
     fill!(XtWX, 0.0)
@@ -200,7 +203,7 @@ function _accumulate_XtWX_XtWz_chunked!(
     end
 
     # Fill lower triangle
-    @inbounds for j in 1:p
+    return @inbounds for j in 1:p
         for k in (j + 1):p
             XtWX[k, j] = XtWX[j, k]
         end
@@ -213,10 +216,11 @@ end
 Accumulate X'WX only (no rhs) in chunks.
 """
 function _accumulate_XtWX_chunked!(
-    XtWX::Matrix{Float64},
-    X::Matrix{Float64}, w::Vector{Float64},
-    chunk_size::Int;
-    Xw_scratch::Union{Matrix{Float64}, Nothing} = nothing)
+        XtWX::Matrix{Float64},
+        X::Matrix{Float64}, w::Vector{Float64},
+        chunk_size::Int;
+        Xw_scratch::Union{Matrix{Float64}, Nothing} = nothing
+    )
 
     n, p = size(X)
     fill!(XtWX, 0.0)
@@ -242,7 +246,7 @@ function _accumulate_XtWX_chunked!(
         BLAS.syrk!('U', 'T', 1.0, Xw_view, 1.0, XtWX)
     end
 
-    @inbounds for j in 1:p
+    return @inbounds for j in 1:p
         for k in (j + 1):p
             XtWX[k, j] = XtWX[j, k]
         end
@@ -264,11 +268,11 @@ Family-appropriate initial value for μ (following mgcv's `mustart`):
 """
 function _bam_mustart(family::UnivariateDistribution, yi::Real, wi::Real)
     if family isa BinomialLike
-        return clamp((wi * yi + 0.5) / (wi + 1.0), 1e-4, 1.0 - 1e-4)
+        return clamp((wi * yi + 0.5) / (wi + 1.0), 1.0e-4, 1.0 - 1.0e-4)
     elseif family isa Poisson
         return yi + 0.1
     elseif family isa Gamma || family isa InverseGaussian
-        return max(yi, 1e-3)
+        return max(yi, 1.0e-3)
     else
         return float(yi)
     end
@@ -302,8 +306,10 @@ struct BamPirlsScratch
     z::Vector{Float64}
 end
 
-BamPirlsScratch(n::Int) = BamPirlsScratch(zeros(n), zeros(n), zeros(n),
-    zeros(n), zeros(n), zeros(n))
+BamPirlsScratch(n::Int) = BamPirlsScratch(
+    zeros(n), zeros(n), zeros(n),
+    zeros(n), zeros(n), zeros(n)
+)
 
 """
     pirls_bam(X, y, S_total, family, link; weights, offset, start, control, chunk_size)
@@ -311,23 +317,27 @@ BamPirlsScratch(n::Int) = BamPirlsScratch(zeros(n), zeros(n), zeros(n),
 Penalized IRLS using chunk-wise X'WX accumulation for large datasets.
 Functionally identical to `pirls()` but memory-efficient for large n.
 """
-function pirls_bam(X::Matrix{Float64}, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::UnivariateDistribution, link::GLM.Link; kwargs...)
+function pirls_bam(
+        X::Matrix{Float64}, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::UnivariateDistribution, link::GLM.Link; kwargs...
+    )
     return pirls_bam(bam_design(X), y, S_total, family, link; kwargs...)
 end
 
-function pirls_bam(D::BamDesign, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::UnivariateDistribution, link::GLM.Link;
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    control::GamControl = gam_control(),
-    chunk_size::Int = 10000,
-    compute_hat_diag::Bool = true,
-    XtWX_out::Union{Matrix{Float64}, Nothing} = nothing,
-    scratch::Union{BamPirlsScratch, Nothing} = nothing)
+function pirls_bam(
+        D::BamDesign, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::UnivariateDistribution, link::GLM.Link;
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        control::GamControl = gam_control(),
+        chunk_size::Int = 10000,
+        compute_hat_diag::Bool = true,
+        XtWX_out::Union{Matrix{Float64}, Nothing} = nothing,
+        scratch::Union{BamPirlsScratch, Nothing} = nothing
+    )
 
     n, p = nrows(D), ncols(D)
 
@@ -383,7 +393,8 @@ function pirls_bam(D::BamDesign, y::Vector{Float64},
     # cap, plus the shared family-domain guard.
     step_spec = PirlsStepControl(;
         threshold = _pirls_relative_threshold(control.epsilon),
-        max_halvings = 25)
+        max_halvings = 25
+    )
     prev_valid = all(_valid_mu_scalar(family, GLM.linkinv(link, e)) for e in eta)
 
     for iter in 1:(control.maxit)
@@ -438,8 +449,10 @@ function pirls_bam(D::BamDesign, y::Vector{Float64},
         # `mu_new` already describe that iterate — recomputing the deviance
         # here reproduced a value the closure had just stored.
         _, valid_new, step_ok, n_halvings =
-            pirls_halve!(beta_new, beta, recompute!, step_spec,
-                pdev_old_iter, prev_valid)
+            pirls_halve!(
+            beta_new, beta, recompute!, step_spec,
+            pdev_old_iter, prev_valid
+        )
 
         if !step_ok
             # Same policy as pirls/gam: mgcv raises "step failure" here.
@@ -450,8 +463,8 @@ function pirls_bam(D::BamDesign, y::Vector{Float64},
                 mu[i] = _clamp_mu_scalar(family, GLM.linkinv(link, eta[i]))
             end
             @warn "bam P-IRLS step failure: penalized deviance could not be " *
-                  "reduced after $(step_spec.max_halvings) step halvings; " *
-                  "returning last stable iterate" maxlog = 1
+                "reduced after $(step_spec.max_halvings) step halvings; " *
+                "returning last stable iterate" maxlog = 1
             converged = false
             break
         end
@@ -487,7 +500,7 @@ function pirls_bam(D::BamDesign, y::Vector{Float64},
     @inbounds for i in 1:n
         dm = GLM.mueta(link, eta[i])
         vm = _variance_scalar(family, mu[i])
-        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
     end
 
     # Pearson statistic
@@ -510,8 +523,10 @@ function pirls_bam(D::BamDesign, y::Vector{Float64},
 
     # Shared finalization: EDF, the weighted leverage h_i = w_i·x_i'A⁻¹x_i,
     # and R. Chunked internally, so memory stays bounded as it was here.
-    edf_vec, hat_diag, R = design_finalize(D, w, XtWX, A_chol;
-        chunk_size = chunk_size, compute_hat_diag = compute_hat_diag)
+    edf_vec, hat_diag, R = design_finalize(
+        D, w, XtWX, A_chol;
+        chunk_size = chunk_size, compute_hat_diag = compute_hat_diag
+    )
 
     return PirlsResult(
         beta, mu, eta, w, dev_old, pearson,
@@ -529,31 +544,39 @@ end
 
 Outer iteration for bam() — same EFS updates but using chunked P-IRLS.
 """
-function outer_iteration_bam(X::Matrix{Float64}, y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth}, penalty::PenaltySetup,
-    family::UnivariateDistribution, link::GLM.Link; kwargs...)
-    return outer_iteration_bam(bam_design(X), y, smooths, penalty,
-        family, link; kwargs...)
+function outer_iteration_bam(
+        X::Matrix{Float64}, y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth}, penalty::PenaltySetup,
+        family::UnivariateDistribution, link::GLM.Link; kwargs...
+    )
+    return outer_iteration_bam(
+        bam_design(X), y, smooths, penalty,
+        family, link; kwargs...
+    )
 end
 
-function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution, link::GLM.Link;
-    method::Symbol = :REML,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    control::GamControl = gam_control(),
-    chunk_size::Int = 10000)
+function outer_iteration_bam(
+        D::BamDesign, y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution, link::GLM.Link;
+        method::Symbol = :REML,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        control::GamControl = gam_control(),
+        chunk_size::Int = 10000
+    )
 
     n, p = nrows(D), ncols(D)
     n_sp = length(penalty.sp)
 
     if n_sp == 0
         S_total = zeros(p, p)
-        result = pirls_bam(D, y, S_total, family, link;
+        result = pirls_bam(
+            D, y, S_total, family, link;
             weights = weights, offset = offset, control = control,
-            chunk_size = chunk_size)
+            chunk_size = chunk_size
+        )
         return penalty.sp, result
     end
 
@@ -584,8 +607,10 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
     # For Gaussian identity the offset is absorbed by fitting to y - offset
     y_adj = is_gaussian ? y .- offset : y
     if is_gaussian
-        accumulate_XtWX_XtWz!(XtWX_cached, Xty_cached,
-            D, weights, y_adj; chunk_size = chunk_size)
+        accumulate_XtWX_XtWz!(
+            XtWX_cached, Xty_cached,
+            D, weights, y_adj; chunk_size = chunk_size
+        )
         # y'Wy for O(p²) deviance formula
         @inbounds for i in 1:n
             yWy_cached += weights[i] * y_adj[i]^2
@@ -613,8 +638,10 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
 
             # Construct minimal result (hat_diag and eta/mu deferred to final solve)
             R = Matrix(A_chol.U)
-            result = PirlsResult(beta, Float64[], Float64[], weights, dev, pearson,
-                true, 1, R, Float64[], edf_vec)
+            result = PirlsResult(
+                beta, Float64[], Float64[], weights, dev, pearson,
+                true, 1, R, Float64[], edf_vec
+            )
         else
             start_coef = prev_result === nothing ? nothing : prev_result.coefficients
             # Two things this inner solve does NOT need to redo:
@@ -623,11 +650,13 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
             #    7-of-8 to 33-of-34 of those passes were discarded outright.
             #  * its final XᵀWX — accumulated from the same working weights the
             #    EFS update needs, so it is handed back rather than swept again.
-            result = pirls_bam(D, y, S_total, family, link;
+            result = pirls_bam(
+                D, y, S_total, family, link;
                 weights = weights, offset = offset, start = start_coef,
                 control = control, chunk_size = chunk_size,
                 compute_hat_diag = false, XtWX_out = XtWX_inner,
-                scratch = pirls_scratch)
+                scratch = pirls_scratch
+            )
             edf_total = sum(result.edf_vec)
         end
 
@@ -679,8 +708,10 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
             # single-penalty blocks; using block.rank per margin of a tensor
             # smooth systematically oversmooths (see _efs_sp_update)
             nSb = length(block.S)
-            ldet_derivs = _block_logdet_derivs(block,
-                view(log_sp, sp_idx:(sp_idx + nSb - 1)))
+            ldet_derivs = _block_logdet_derivs(
+                block,
+                view(log_sp, sp_idx:(sp_idx + nSb - 1))
+            )
 
             for (jS, Si) in enumerate(block.S)
                 if penalty.fixed[sp_idx]
@@ -709,7 +740,7 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
 
                 if denominator > eps() && numerator > 0
                     λ_new = scale_est * numerator / (bSb + eps())
-                    log_sp_new[sp_idx] = log(λ) + 0.5 * (log(max(λ_new, 1e-15)) - log(λ))
+                    log_sp_new[sp_idx] = log(λ) + 0.5 * (log(max(λ_new, 1.0e-15)) - log(λ))
                 end
 
                 log_sp_new[sp_idx] = clamp(log_sp_new[sp_idx], -LOG_SP_BOUND, LOG_SP_BOUND)
@@ -719,9 +750,11 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
         end
 
         if control.trace
-            println("BAM outer iter $outer_iter: " *
+            println(
+                "BAM outer iter $outer_iter: " *
                     "sp=[$(join([@sprintf("%.4f", exp(s)) for s in log_sp], ", "))]" *
-                    ", edf=$(round(edf_total; digits=2))")
+                    ", edf=$(round(edf_total; digits = 2))"
+            )
         end
 
         # Score-based convergence (as in the core EFS loop): once the
@@ -730,14 +763,18 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
         # flat λ→∞ direction walks to the log-sp clamp.
         if outer_iter > 1 && max_change > control.epsilon
             ls = _log_saturated_likelihood(family, y, weights, scale_est)
-            reml_old = _conditional_reml(log_sp, XtWX_cur, beta, result.deviance,
+            reml_old = _conditional_reml(
+                log_sp, XtWX_cur, beta, result.deviance,
                 penalty, scale_est, n, p, edf_total, method,
-                control.gamma, ls)
-            reml_new = _conditional_reml(log_sp_new, XtWX_cur, beta, result.deviance,
+                control.gamma, ls
+            )
+            reml_new = _conditional_reml(
+                log_sp_new, XtWX_cur, beta, result.deviance,
                 penalty, scale_est, n, p, edf_total, method,
-                control.gamma, ls)
+                control.gamma, ls
+            )
             flat = abs(reml_new - reml_old) <
-                   control.epsilon * (abs(reml_old) + 0.1)
+                control.epsilon * (abs(reml_old) + 0.1)
             _flat_score_stop!(flat_score, flat, edf_total) && (max_change = 0.0)
         end
 
@@ -766,15 +803,21 @@ function outer_iteration_bam(D::BamDesign, y::Vector{Float64},
         mu = copy(eta)
         dev = _deviance(family, y, mu, weights)
         # Gaussian/identity: the working weights are the prior weights
-        edf_vec, hat_diag, R = design_finalize(D, weights, XtWX_cached, A_chol;
-            chunk_size = chunk_size)
-        final_result = PirlsResult(beta, mu, eta, weights, dev, dev,
-            true, 1, R, hat_diag, edf_vec)
+        edf_vec, hat_diag, R = design_finalize(
+            D, weights, XtWX_cached, A_chol;
+            chunk_size = chunk_size
+        )
+        final_result = PirlsResult(
+            beta, mu, eta, weights, dev, dev,
+            true, 1, R, hat_diag, edf_vec
+        )
     else
-        final_result = pirls_bam(D, y, S_total, family, link;
+        final_result = pirls_bam(
+            D, y, S_total, family, link;
             weights = weights, offset = offset,
             start = prev_result === nothing ? nothing : prev_result.coefficients,
-            control = control, chunk_size = chunk_size)
+            control = control, chunk_size = chunk_size
+        )
     end
 
     return log_sp, final_result
@@ -812,9 +855,12 @@ end
 # ============================================================================
 
 function _bam_check_method(method::Symbol)
-    method in (:GCV, :UBRE) && throw(ArgumentError(
-        "bam() estimates smoothing parameters by EFS on the REML/ML criterion; " *
-        "method :$method is not implemented for bam — use gam() for GCV/UBRE"))
+    method in (:GCV, :UBRE) && throw(
+        ArgumentError(
+            "bam() estimates smoothing parameters by EFS on the REML/ML criterion; " *
+                "method :$method is not implemented for bam — use gam() for GCV/UBRE"
+        )
+    )
     method in (:REML, :ML) ||
         throw(ArgumentError("method must be :REML or :ML, got :$method"))
     return method
@@ -899,19 +945,21 @@ df = DataFrame(x=x, y=y)
 m = bam(@formulak(y ~ s(x, k=20, bs=:cr)), df)
 ```
 """
-function bam(f::FormulaTerm, data;
-    retain_X = nothing,
-    family::UnivariateDistribution = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    select::Bool = false,
-    discrete = false,
-    control::GamControl = gam_control(),
-    bam_ctrl::BamControl = bam_control(),
-    knots = nothing)
+function bam(
+        f::FormulaTerm, data;
+        retain_X = nothing,
+        family::UnivariateDistribution = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        select::Bool = false,
+        discrete = false,
+        control::GamControl = gam_control(),
+        bam_ctrl::BamControl = bam_control(),
+        knots = nothing
+    )
 
     _bam_check_method(method)
     _validate_bam_kwargs(discrete, retain_X)
@@ -921,30 +969,38 @@ function bam(f::FormulaTerm, data;
     end
 
     resp = f.lhs isa Term ? f.lhs.sym : nothing
-    data, _, weights, offset = _na_prepare(data, resp, _model_covariates(f),
-        na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, resp, _model_covariates(f),
+        na_action; weights = weights, offset = offset
+    )
     na_action === :fail && _validate_model_columns(data, _model_covariates(f))
 
-    y, X, X_para, smooths, n_parametric = setup_gam(f, data; family = family,
-        knots = knots)
-    return _fit_bam(y, X, X_para, smooths, n_parametric, f, data, family, link,
+    y, X, X_para, smooths, n_parametric = setup_gam(
+        f, data; family = family,
+        knots = knots
+    )
+    return _fit_bam(
+        y, X, X_para, smooths, n_parametric, f, data, family, link,
         method, weights, offset, select, control, bam_ctrl, discrete,
-        _resolve_retain_X(retain_X, discrete))
+        _resolve_retain_X(retain_X, discrete)
+    )
 end
 
-function bam(gf::GamFormula, data;
-    retain_X = nothing,
-    family::UnivariateDistribution = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    select::Bool = false,
-    discrete = false,
-    control::GamControl = gam_control(),
-    bam_ctrl::BamControl = bam_control(),
-    knots = nothing)
+function bam(
+        gf::GamFormula, data;
+        retain_X = nothing,
+        family::UnivariateDistribution = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        select::Bool = false,
+        discrete = false,
+        control::GamControl = gam_control(),
+        bam_ctrl::BamControl = bam_control(),
+        knots = nothing
+    )
 
     _bam_check_method(method)
     _validate_bam_kwargs(discrete, retain_X)
@@ -953,8 +1009,10 @@ function bam(gf::GamFormula, data;
         link = GLM.canonicallink(family)
     end
 
-    data, _, weights, offset = _na_prepare(data, gf.response,
-        _model_covariates(gf), na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, gf.response,
+        _model_covariates(gf), na_action; weights = weights, offset = offset
+    )
     _validate_response_in_data(gf.response, data)
     na_action === :fail && _validate_model_columns(data, _model_covariates(gf))
 
@@ -970,12 +1028,16 @@ function bam(gf::GamFormula, data;
         # `build_X = false` skips the `n x p` assembly entirely: the design is
         # built from `X_para` plus the per-smooth bases, and `model_matrix(m)`
         # reassembles bitwise on demand.
-        setup_gam_discrete(gf, data, discrete === true ? 1000 : Int(discrete);
-            family = family, build_X = keep_X, knots = knots)
+        setup_gam_discrete(
+            gf, data, discrete === true ? 1000 : Int(discrete);
+            family = family, build_X = keep_X, knots = knots
+        )
     end
     f = term(gf.response) ~ term(1)
-    return _fit_bam(y, X, X_para, smooths, n_parametric, f, data, family, link,
-        method, weights, offset, select, control, bam_ctrl, discrete, keep_X)
+    return _fit_bam(
+        y, X, X_para, smooths, n_parametric, f, data, family, link,
+        method, weights, offset, select, control, bam_ctrl, discrete, keep_X
+    )
 end
 
 """
@@ -989,21 +1051,30 @@ informative, neither telling the user what the keyword accepts.
 """
 function _validate_bam_kwargs(discrete, retain_X)
     if !(discrete isa Bool)
-        discrete isa Integer || throw(ArgumentError(
-            "discrete = $(repr(discrete)): `discrete` must be `false` (dense, " *
-            "the default), `true` (bin covariates onto up to 1000 distinct " *
-            "values, as mgcv's `bam(discrete=TRUE)`), or an integer giving " *
-            "the grid size directly."))
-        discrete >= 2 || throw(ArgumentError(
-            "discrete = $discrete: an integer `discrete` is the binning grid " *
-            "size and must be at least 2. Use `discrete = true` for the " *
-            "default grid of 1000."))
+        discrete isa Integer || throw(
+            ArgumentError(
+                "discrete = $(repr(discrete)): `discrete` must be `false` (dense, " *
+                    "the default), `true` (bin covariates onto up to 1000 distinct " *
+                    "values, as mgcv's `bam(discrete=TRUE)`), or an integer giving " *
+                    "the grid size directly."
+            )
+        )
+        discrete >= 2 || throw(
+            ArgumentError(
+                "discrete = $discrete: an integer `discrete` is the binning grid " *
+                    "size and must be at least 2. Use `discrete = true` for the " *
+                    "default grid of 1000."
+            )
+        )
     end
-    retain_X === nothing || retain_X isa Bool || throw(ArgumentError(
-        "retain_X = $(repr(retain_X)): `retain_X` must be `true`, `false`, " *
-        "or left unset (which keeps X for dense fits and drops it under " *
-        "`discrete`, matching mgcv). `model_matrix(m)` reassembles X on " *
-        "demand either way."))
+    retain_X === nothing || retain_X isa Bool || throw(
+        ArgumentError(
+            "retain_X = $(repr(retain_X)): `retain_X` must be `true`, `false`, " *
+                "or left unset (which keeps X for dense fits and drops it under " *
+                "`discrete`, matching mgcv). `model_matrix(m)` reassembles X on " *
+                "demand either way."
+        )
+    )
     return nothing
 end
 
@@ -1025,9 +1096,11 @@ restores the pre-existing behaviour at the pre-existing cost.
 _resolve_retain_X(retain_X::Bool, discrete) = retain_X
 _resolve_retain_X(::Nothing, discrete) = discrete === false
 
-function _fit_bam(y, X, X_para, smooths, n_parametric, f, data,
-    family, link, method, weights, offset, select, control, bam_ctrl,
-    discrete = false, retain_X::Bool = true)
+function _fit_bam(
+        y, X, X_para, smooths, n_parametric, f, data,
+        family, link, method, weights, offset, select, control, bam_ctrl,
+        discrete = false, retain_X::Bool = true
+    )
     # Construct the design once for the whole fit: `DenseDesign` memoises the
     # O(n·p) intercept scan, so the outer loop's inner P-IRLS solves inherit it
     # rather than repeating it. Under `discrete`, 1-D smooths are replaced by
@@ -1048,19 +1121,27 @@ function _fit_bam(y, X, X_para, smooths, n_parametric, f, data,
     n, p = nrows(D), ncols(D)
 
     wts = weights === nothing ? ones(n) : Float64.(weights)
-    length(wts) == n || throw(DimensionMismatch(
-        "weights length $(length(wts)) ≠ data length $n"))
+    length(wts) == n || throw(
+        DimensionMismatch(
+            "weights length $(length(wts)) ≠ data length $n"
+        )
+    )
 
     off = offset === nothing ? zeros(n) : Float64.(offset)
-    length(off) == n || throw(DimensionMismatch(
-        "offset length $(length(off)) ≠ data length $n"))
+    length(off) == n || throw(
+        DimensionMismatch(
+            "offset length $(length(off)) ≠ data length $n"
+        )
+    )
 
     penalty = setup_penalties(smooths, n_parametric; select = select)
 
     # Use BAM outer iteration with chunked accumulation
-    log_sp, result = outer_iteration_bam(D, y, smooths, penalty, family, link;
+    log_sp, result = outer_iteration_bam(
+        D, y, smooths, penalty, family, link;
         method = method, weights = wts, offset = off, control = control,
-        chunk_size = bam_ctrl.chunk_size)
+        chunk_size = bam_ctrl.chunk_size
+    )
 
     # Post-processing — use the R factor from pirls result to avoid O(n) passes
     edf_per_smooth = smooth_edf(result.edf_vec, smooths)

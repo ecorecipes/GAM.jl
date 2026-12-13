@@ -15,11 +15,14 @@ built by other routes.)
 function _check_sp_fx(sp, fx::Bool, call::String, vars)
     (fx && sp !== nothing) || return nothing
     varlist = join(string.(vars), ", ")
-    throw(ArgumentError(
-        "$call($varlist, sp=$sp, fx=true): sp= and fx=true are incompatible. " *
-        "fx=true leaves the smooth unpenalized, so the smoothing parameter " *
-        "would be ignored. Drop sp= to keep the term unpenalized, or drop " *
-        "fx=true to fit at the given smoothing parameter."))
+    throw(
+        ArgumentError(
+            "$call($varlist, sp=$sp, fx=true): sp= and fx=true are incompatible. " *
+                "fx=true leaves the smooth unpenalized, so the smoothing parameter " *
+                "would be ignored. Drop sp= to keep the term unpenalized, or drop " *
+                "fx=true to fit at the given smoothing parameter."
+        )
+    )
 end
 
 """
@@ -47,26 +50,41 @@ function _normalize_sp(sp, call::String, vars)
     varlist = join(string.(vars), ", ")
 
     if sp isa AbstractVector
-        isempty(sp) && throw(ArgumentError(
-            "$call($varlist, sp=$sp): sp= must not be empty. Pass a scalar to " *
-            "fix every penalty at one value, or one entry per penalty."))
-        all(x -> x isa Real, sp) || throw(ArgumentError(
-            "$call($varlist, sp=$sp): sp= must contain real numbers."))
+        isempty(sp) && throw(
+            ArgumentError(
+                "$call($varlist, sp=$sp): sp= must not be empty. Pass a scalar to " *
+                    "fix every penalty at one value, or one entry per penalty."
+            )
+        )
+        all(x -> x isa Real, sp) || throw(
+            ArgumentError(
+                "$call($varlist, sp=$sp): sp= must contain real numbers."
+            )
+        )
         vals = Float64[Float64(x) for x in sp]
         for (i, v) in enumerate(vals)
-            (isfinite(v) && v > 0) || throw(ArgumentError(
-                "$call($varlist, sp=$sp): sp= entries must be finite and " *
-                "positive, got $v at index $i."))
+            (isfinite(v) && v > 0) || throw(
+                ArgumentError(
+                    "$call($varlist, sp=$sp): sp= entries must be finite and " *
+                        "positive, got $v at index $i."
+                )
+            )
         end
         return vals
     end
 
-    sp isa Real || throw(ArgumentError(
-        "$call($varlist, sp=$sp): sp= must be a positive number, or a vector " *
-        "of them with one entry per penalty, got $(typeof(sp))."))
+    sp isa Real || throw(
+        ArgumentError(
+            "$call($varlist, sp=$sp): sp= must be a positive number, or a vector " *
+                "of them with one entry per penalty, got $(typeof(sp))."
+        )
+    )
     v = Float64(sp)
-    (isfinite(v) && v > 0) || throw(ArgumentError(
-        "$call($varlist, sp=$sp): sp= must be finite and positive, got $v."))
+    (isfinite(v) && v > 0) || throw(
+        ArgumentError(
+            "$call($varlist, sp=$sp): sp= must be finite and positive, got $v."
+        )
+    )
     return v
 end
 
@@ -79,19 +97,22 @@ Reject an invalid `xt[:units]` on an `sos` term at construction time.
 other accepted value is `:radians`. A typo such as `:radian` or `:deg` would
 otherwise fall through to the default and silently rescale the fit by 57×.
 """
-function _check_sos_units(bs::Symbol, xt::Dict{Symbol,Any}, vars)
+function _check_sos_units(bs::Symbol, xt::Dict{Symbol, Any}, vars)
     bs === :sos || return nothing
     haskey(xt, :units) || return nothing
     u = xt[:units]
     u = u isa AbstractString ? Symbol(u) : u
-    u === :degrees || u === :radians || throw(ArgumentError(
-        "s($(join(string.(vars), ", ")), bs=:sos, xt=Dict(:units => $(repr(xt[:units])))): " *
-        "xt[:units] must be :degrees (the default, matching mgcv) or :radians."))
+    u === :degrees || u === :radians || throw(
+        ArgumentError(
+            "s($(join(string.(vars), ", ")), bs=:sos, xt=Dict(:units => $(repr(xt[:units])))): " *
+                "xt[:units] must be :degrees (the default, matching mgcv) or :radians."
+        )
+    )
     return nothing
 end
 
-function _normalize_xt(xt; pc=nothing)
-    xt_norm = Dict{Symbol,Any}()
+function _normalize_xt(xt; pc = nothing)
+    xt_norm = Dict{Symbol, Any}()
     if xt === nothing
         # no-op
     elseif xt isa AbstractDict
@@ -120,7 +141,7 @@ end
 
 function _normalize_tensor_xt(xt, d::Int)
     if xt === nothing
-        return [Dict{Symbol,Any}() for _ in 1:d]
+        return [Dict{Symbol, Any}() for _ in 1:d]
     elseif xt isa AbstractVector && length(xt) == d
         return [_normalize_xt(xti) for xti in xt]
     else
@@ -148,18 +169,24 @@ asymmetry rather than a blanket rule — hence spelling it out.
 function _normalize_m(m, fname::String)
     m === nothing && return nothing
     if m isa AbstractVector
-        throw(ArgumentError(
-            "$fname(...; m = $(m)): `m` must be a scalar in GAM.jl, not a " *
-            "vector. mgcv writes some orders as a vector. For `bs=\"bs\"`, " *
-            "`m = c(spline_order, penalty_order)`, GAM.jl takes the penalty " *
-            "order alone, so mgcv's `m = c(3, 2)` is `m = 2` here. For " *
-            "`bs=:ds` (Duchon), which genuinely needs both orders, the second " *
-            "goes in `xt`: mgcv's `m = c(2, 0.5)` is " *
-            "`m = 2, xt = Dict(:s => 0.5)`. (`sp` does accept a vector; `m` " *
-            "does not.)"))
+        throw(
+            ArgumentError(
+                "$fname(...; m = $(m)): `m` must be a scalar in GAM.jl, not a " *
+                    "vector. mgcv writes some orders as a vector. For `bs=\"bs\"`, " *
+                    "`m = c(spline_order, penalty_order)`, GAM.jl takes the penalty " *
+                    "order alone, so mgcv's `m = c(3, 2)` is `m = 2` here. For " *
+                    "`bs=:ds` (Duchon), which genuinely needs both orders, the second " *
+                    "goes in `xt`: mgcv's `m = c(2, 0.5)` is " *
+                    "`m = 2, xt = Dict(:s => 0.5)`. (`sp` does accept a vector; `m` " *
+                    "does not.)"
+            )
+        )
     end
-    m isa Real || throw(ArgumentError(
-        "$fname(...; m = $(m)): `m` must be an integer, got $(typeof(m))"))
+    m isa Real || throw(
+        ArgumentError(
+            "$fname(...; m = $(m)): `m` must be an integer, got $(typeof(m))"
+        )
+    )
     return Int(m)
 end
 
@@ -204,9 +231,11 @@ s(:x, by=:group)           # varying coefficient by group
 s(:x, fx=true, k=5)        # unpenalized with 5 basis functions
 ```
 """
-function s(vars::Symbol...; bs::Symbol = :tp, k::Int = -1, by = nothing,
-    id = nothing, sp = nothing, fx::Bool = false, m = nothing,
-    xt = nothing, pc = nothing)
+function s(
+        vars::Symbol...; bs::Symbol = :tp, k::Int = -1, by = nothing,
+        id = nothing, sp = nothing, fx::Bool = false, m = nothing,
+        xt = nothing, pc = nothing
+    )
     length(vars) >= 1 || throw(ArgumentError("s() requires at least one variable"))
     _check_sp_fx(sp, fx, "s", vars)
 
@@ -241,8 +270,10 @@ function s(vars::Symbol...; bs::Symbol = :tp, k::Int = -1, by = nothing,
 
     label = _smooth_label(vars, by_sym, bs)
 
-    return SmoothSpec{typeof(basis)}(collect(vars), basis, k, by_sym, id_sym, sp_val,
-        fx, m_val, label, xt_norm)
+    return SmoothSpec{typeof(basis)}(
+        collect(vars), basis, k, by_sym, id_sym, sp_val,
+        fx, m_val, label, xt_norm
+    )
 end
 
 # Overload to accept Term objects from @formula context
@@ -282,9 +313,11 @@ te(:x1, :x2, k=[4, 7])    # unequal marginal dimensions
 te(:x1, :x2, bs=:ps)      # P-spline margins
 ```
 """
-function te(vars::Symbol...; k::Union{Int,AbstractVector{<:Integer}}=-1, bs::Union{Symbol,Vector{Symbol}}=:cr,
-            by=nothing, id=nothing, sp=nothing, fx::Bool=false, m=nothing,
-            xt=nothing, pc=nothing)
+function te(
+        vars::Symbol...; k::Union{Int, AbstractVector{<:Integer}} = -1, bs::Union{Symbol, Vector{Symbol}} = :cr,
+        by = nothing, id = nothing, sp = nothing, fx::Bool = false, m = nothing,
+        xt = nothing, pc = nothing
+    )
     length(vars) >= 2 || throw(ArgumentError("te() requires at least 2 variables"))
     _check_sp_fx(sp, fx, "te", vars)
     d = length(vars)
@@ -311,16 +344,22 @@ function te(vars::Symbol...; k::Union{Int,AbstractVector{<:Integer}}=-1, bs::Uni
     for i in 1:d
         basis_i = resolve_basis_type(bs_vec[i])
         label_i = "s($(vars[i]),bs=$(bs_vec[i]))"
-        push!(marginals, SmoothSpec([vars[i]], basis_i, k_marginal[i],
-                                    nothing, id_sym, sp_marg, fx, m_val, label_i, xt_vec[i]))
+        push!(
+            marginals, SmoothSpec(
+                [vars[i]], basis_i, k_marginal[i],
+                nothing, id_sym, sp_marg, fx, m_val, label_i, xt_vec[i]
+            )
+        )
     end
 
     label = _te_label(vars, by_sym, false)
     total_k = prod(k_marginal)
     # Store as SmoothSpec{TensorProduct} with marginals accessible via _tensor_marginals
-    spec = SmoothSpec(collect(vars), TensorProduct(), total_k,
-                      by_sym, id_sym, sp_val, fx, m_val, label,
-                      _normalize_xt(nothing; pc = pc))
+    spec = SmoothSpec(
+        collect(vars), TensorProduct(), total_k,
+        by_sym, id_sym, sp_val, fx, m_val, label,
+        _normalize_xt(nothing; pc = pc)
+    )
     _register_marginals(spec, marginals)
     return spec
 end
@@ -347,9 +386,11 @@ m = gam(@formula(y ~ s(x) + s(z) + ti(x, z, k = 5)), df)
 ti(:x, :z, k = [4, 7])        # per-marginal basis dimensions
 ```
 """
-function ti(vars::Symbol...; k::Union{Int,AbstractVector{<:Integer}}=-1, bs::Union{Symbol,Vector{Symbol}}=:cr,
-            by=nothing, id=nothing, sp=nothing, fx::Bool=false, m=nothing,
-            xt=nothing, pc=nothing)
+function ti(
+        vars::Symbol...; k::Union{Int, AbstractVector{<:Integer}} = -1, bs::Union{Symbol, Vector{Symbol}} = :cr,
+        by = nothing, id = nothing, sp = nothing, fx::Bool = false, m = nothing,
+        xt = nothing, pc = nothing
+    )
     length(vars) >= 2 || throw(ArgumentError("ti() requires at least 2 variables"))
     _check_sp_fx(sp, fx, "ti", vars)
     d = length(vars)
@@ -372,15 +413,21 @@ function ti(vars::Symbol...; k::Union{Int,AbstractVector{<:Integer}}=-1, bs::Uni
     for i in 1:d
         basis_i = resolve_basis_type(bs_vec[i])
         label_i = "s($(vars[i]),bs=$(bs_vec[i]))"
-        push!(marginals, SmoothSpec([vars[i]], basis_i, k_marginal[i],
-                                    nothing, id_sym, sp_marg, fx, m_val, label_i, xt_vec[i]))
+        push!(
+            marginals, SmoothSpec(
+                [vars[i]], basis_i, k_marginal[i],
+                nothing, id_sym, sp_marg, fx, m_val, label_i, xt_vec[i]
+            )
+        )
     end
 
     label = _te_label(vars, by_sym, true)
     total_k = prod(k_marginal)
-    spec = SmoothSpec(collect(vars), TensorInteraction(), total_k,
-                      by_sym, id_sym, sp_val, fx, m_val, label,
-                      _normalize_xt(nothing; pc = pc))
+    spec = SmoothSpec(
+        collect(vars), TensorInteraction(), total_k,
+        by_sym, id_sym, sp_val, fx, m_val, label,
+        _normalize_xt(nothing; pc = pc)
+    )
     _register_marginals(spec, marginals)
     return spec
 end
@@ -423,16 +470,25 @@ A vector gives the marginal dimensions directly (`k = [4, 7]` ≙ mgcv's
 """
 function _tensor_marginal_k(k, d::Int)
     if k isa AbstractVector
-        length(k) == d || throw(ArgumentError(
-            "k vector has length $(length(k)) but there are $d variables"))
-        all(>=(3), k) || throw(ArgumentError(
-            "each marginal k must be >= 3, got $(collect(k))"))
+        length(k) == d || throw(
+            ArgumentError(
+                "k vector has length $(length(k)) but there are $d variables"
+            )
+        )
+        all(>=(3), k) || throw(
+            ArgumentError(
+                "each marginal k must be >= 3, got $(collect(k))"
+            )
+        )
         return collect(Int, k)
     end
     k == -1 && return fill(5, d)
-    k >= 3 || throw(ArgumentError(
-        "marginal k must be >= 3, got $k (a scalar k is the per-marginal " *
-        "basis dimension, as in mgcv; use a vector for unequal margins)"))
+    k >= 3 || throw(
+        ArgumentError(
+            "marginal k must be >= 3, got $k (a scalar k is the per-marginal " *
+                "basis dimension, as in mgcv; use a vector for unequal margins)"
+        )
+    )
     return fill(Int(k), d)
 end
 
@@ -500,9 +556,11 @@ t2(:x1, :x2, k=8)         # 8 basis functions per margin, as in mgcv
 t2(:x1, :x2, bs=:ps)      # P-spline margins
 ```
 """
-function t2(vars::Symbol...; k::Union{Int,AbstractVector{<:Integer}}=-1, bs::Union{Symbol,Vector{Symbol}}=:cr,
-            by=nothing, id=nothing, sp=nothing, fx::Bool=false, m=nothing,
-            xt=nothing, pc=nothing)
+function t2(
+        vars::Symbol...; k::Union{Int, AbstractVector{<:Integer}} = -1, bs::Union{Symbol, Vector{Symbol}} = :cr,
+        by = nothing, id = nothing, sp = nothing, fx::Bool = false, m = nothing,
+        xt = nothing, pc = nothing
+    )
     length(vars) >= 2 || throw(ArgumentError("t2() requires at least 2 variables"))
     _check_sp_fx(sp, fx, "t2", vars)
     d = length(vars)
@@ -525,15 +583,21 @@ function t2(vars::Symbol...; k::Union{Int,AbstractVector{<:Integer}}=-1, bs::Uni
     for i in 1:d
         basis_i = resolve_basis_type(bs_vec[i])
         label_i = "s($(vars[i]),bs=$(bs_vec[i]))"
-        push!(marginals, SmoothSpec([vars[i]], basis_i, k_marginal[i],
-                                    nothing, id_sym, sp_marg, fx, m_val, label_i, xt_vec[i]))
+        push!(
+            marginals, SmoothSpec(
+                [vars[i]], basis_i, k_marginal[i],
+                nothing, id_sym, sp_marg, fx, m_val, label_i, xt_vec[i]
+            )
+        )
     end
 
     label = _t2_label(vars, by_sym)
     total_k = prod(k_marginal)
-    spec = SmoothSpec(collect(vars), T2TensorProduct(), total_k,
-                      by_sym, id_sym, sp_val, fx, m_val, label,
-                      _normalize_xt(nothing; pc = pc))
+    spec = SmoothSpec(
+        collect(vars), T2TensorProduct(), total_k,
+        by_sym, id_sym, sp_val, fx, m_val, label,
+        _normalize_xt(nothing; pc = pc)
+    )
     _register_marginals(spec, marginals)
     return spec
 end
@@ -558,8 +622,10 @@ end
 Cubic regression spline smooth term. Equivalent to `s(vars...; bs=:cr, ...)`.
 Usable in `@formula`: `@formula(y ~ cr(x, 20))`.
 """
-function cr(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function cr(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :cr, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -568,8 +634,10 @@ end
 
 Thin plate regression spline smooth term. Equivalent to `s(vars...; bs=:tp, ...)`.
 """
-function tp(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function tp(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :tp, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -578,8 +646,10 @@ end
 
 Thin plate regression spline with shrinkage. Equivalent to `s(vars...; bs=:ts, ...)`.
 """
-function ts(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function ts(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :ts, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -588,8 +658,10 @@ end
 
 Cubic regression spline with shrinkage. Equivalent to `s(vars...; bs=:cs, ...)`.
 """
-function cs(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function cs(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :cs, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -598,8 +670,10 @@ end
 
 Cyclic cubic regression spline. Equivalent to `s(vars...; bs=:cc, ...)`.
 """
-function cc(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function cc(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :cc, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -608,8 +682,10 @@ end
 
 P-spline smooth term. Equivalent to `s(vars...; bs=:ps, ...)`.
 """
-function ps(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function ps(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :ps, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -618,8 +694,10 @@ end
 
 Cyclic P-spline smooth term. Equivalent to `s(vars...; bs=:cps, ...)`.
 """
-function cps(vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
-    sp = nothing, fx::Bool = false, m = nothing)
+function cps(
+        vars::Symbol...; k::Int = -1, by = nothing, id = nothing,
+        sp = nothing, fx::Bool = false, m = nothing
+    )
     return s(vars...; bs = :cps, k = k, by = by, id = id, sp = sp, fx = fx, m = m)
 end
 
@@ -628,8 +706,10 @@ for fname in (:cr, :tp, :ts, :cs, :cc, :ps, :cps)
     @eval function $fname(vars::Union{Symbol, StatsModels.AbstractTerm}...; kwargs...)
         syms = map(vars) do v
             v isa Symbol ? v :
-            (v isa Term ? v.sym :
-             throw(ArgumentError("expected Symbol or Term, got $(typeof(v))")))
+                (
+                    v isa Term ? v.sym :
+                    throw(ArgumentError("expected Symbol or Term, got $(typeof(v))"))
+                )
         end
         return $fname(syms...; kwargs...)
     end
@@ -637,5 +717,5 @@ end
 
 # Register aliases so _is_smooth_function recognizes them
 function _register_smooth_aliases()
-    push!(_SMOOTH_ALIASES, cr, tp, ts, cs, cc, ps, cps, s_nest)
+    return push!(_SMOOTH_ALIASES, cr, tp, ts, cs, cc, ps, cps, s_nest)
 end

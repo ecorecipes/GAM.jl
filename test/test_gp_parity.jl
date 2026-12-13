@@ -24,7 +24,7 @@
         (3, 0.000986257393143823, 7.6115158776),
         (4, 4.27855169159946e-5, 6.6106271533),
         (5, 1.85397728208035e-6, 5.8526601437),
-        (-3, 0.00121562363280307, 8.1334217050),
+        (-3, 0.00121562363280307, 8.133421705),
     ]
 
     fit_fixed_sp(spec) = gam(GAM.GamFormula(:y, Symbol[], true, [spec]), df)
@@ -36,13 +36,13 @@
         # mgcv: gp.defn = c(3, 0.990049751243781, 1) — type 3 is the default,
         # and rho is the largest pairwise distance among the KNOTS.
         @test c.gptype == 3
-        @test c.rho ≈ 0.990049751243781 atol = 1e-12
+        @test c.rho ≈ 0.990049751243781 atol = 1.0e-12
         @test c.kappa == 1.0
         @test c.stationary == false
         # `shift` is a per-covariate vector (mgcv's `colMeans(x)`) since GP
         # smooths gained multi-dimensional support; for a 1-D term it holds a
         # single mean.
-        @test c.shift[1] ≈ 0.5 atol = 1e-12
+        @test c.shift[1] ≈ 0.5 atol = 1.0e-12
         @test length(c.shift) == 1
         # Knots are all unique covariate values (n < max.knots = 2000).
         @test length(c.knots) == n
@@ -65,25 +65,28 @@
         for (m, sp_r, edf_r) in mgcv_ref
             mf = fit_fixed_sp(GAM.s(:x; bs = :gp, k = 10, m = m, sp = sp_r))
             edf_j = sum(GAM.edf(mf)) + 1
-            @test edf_j ≈ edf_r atol = 1e-4
+            @test edf_j ≈ edf_r atol = 1.0e-4
         end
     end
 
     @testset "free fit selects essentially mgcv's sp" begin
         # Default m = 3, as in mgcv.
         mfree = gam(@formula(y ~ s(x, bs = :gp, k = 10)), df)
-        @test sum(GAM.edf(mfree)) + 1 ≈ 7.6115158776 atol = 1e-3
-        @test exp(mfree.sp[1]) / 0.000986257393143823 ≈ 1.0 atol = 1e-3
+        @test sum(GAM.edf(mfree)) + 1 ≈ 7.6115158776 atol = 1.0e-3
+        @test exp(mfree.sp[1]) / 0.000986257393143823 ≈ 1.0 atol = 1.0e-3
     end
 
     @testset "xt[:rho] override matches mgcv m = c(3, rho)" begin
-        spec = GAM.s(:x; bs = :gp, k = 10, m = 3,
-                     xt = Dict{Symbol, Any}(:rho => 0.5), sp = 0.00567495830558465)
+        spec = GAM.s(
+            :x; bs = :gp, k = 10, m = 3,
+            xt = Dict{Symbol, Any}(:rho => 0.5), sp = 0.00567495830558465
+        )
         mf = fit_fixed_sp(spec)
-        @test sum(GAM.edf(mf)) + 1 ≈ 7.6989025228 atol = 1e-4
+        @test sum(GAM.edf(mf)) + 1 ≈ 7.6989025228 atol = 1.0e-4
         sm = GAM.smooth_construct(
             GAM.s(:x; bs = :gp, k = 10, m = 3, xt = Dict{Symbol, Any}(:rho => 0.5)),
-            (x = x,))
+            (x = x,)
+        )
         @test sm.predict_cache.rho == 0.5
     end
 
@@ -94,23 +97,27 @@
         for m in (1, 2, 3, 4, 5, -3)
             sm = GAM.smooth_construct(GAM.s(:x; bs = :gp, k = 10, m = m), (x = x,))
             Xp = GAM.predict_matrix(sm, (x = x,))
-            @test Xp ≈ sm.X atol = 1e-10
+            @test Xp ≈ sm.X atol = 1.0e-10
         end
         m3 = gam(@formula(y ~ s(x, bs = :gp, k = 10)), df)
-        @test predict(m3, df) ≈ fitted(m3) atol = 1e-8
+        @test predict(m3, df) ≈ fitted(m3) atol = 1.0e-8
         # Genuinely new data stays finite and is centred by the fit-time shift.
         newd = DataFrame(x = collect(range(0.02, 0.98; length = 37)))
         @test all(isfinite, predict(m3, newd))
     end
 
     @testset "legacy named correlation functions still work" begin
-        for cf in (:matern32, :matern52, :exponential, :gaussian, :sqexp,
-                   :power_exp, :mgcv_m32)
-            spec = GAM.s(:x; bs = :gp, k = 10,
-                         xt = Dict{Symbol, Any}(:corfun => cf))
+        for cf in (
+                :matern32, :matern52, :exponential, :gaussian, :sqexp,
+                :power_exp, :mgcv_m32,
+            )
+            spec = GAM.s(
+                :x; bs = :gp, k = 10,
+                xt = Dict{Symbol, Any}(:corfun => cf)
+            )
             m = gam(GAM.GamFormula(:y, Symbol[], true, [spec]), df)
             @test m.converged
-            @test predict(m, df) ≈ fitted(m) atol = 1e-8
+            @test predict(m, df) ≈ fitted(m) atol = 1.0e-8
             @test m.smooths[1].predict_cache.corfun === cf
         end
     end
@@ -121,7 +128,8 @@
         yb = sin.(2π .* xb)
         smc = GAM.smooth_construct(
             GAM.s(:x; bs = :gp, k = 10, xt = Dict{Symbol, Any}(:max_knots => 50)),
-            (x = xb,))
+            (x = xb,)
+        )
         @test length(smc.predict_cache.knots) <= 50
         # Uncapped, every unique value is a knot.
         smu = GAM.smooth_construct(GAM.s(:x; bs = :gp, k = 10), (x = xb,))
@@ -131,16 +139,22 @@
     @testset "argument validation" begin
         # |m| outside mgcv's 1..5
         @test_throws ArgumentError GAM.smooth_construct(
-            GAM.s(:x; bs = :gp, k = 10, m = 6), (x = x,))
+            GAM.s(:x; bs = :gp, k = 10, m = 6), (x = x,)
+        )
         # kappa outside (0, 2]
         @test_throws ArgumentError GAM.smooth_construct(
-            GAM.s(:x; bs = :gp, k = 10, m = 2,
-                  xt = Dict{Symbol, Any}(:kappa => 3.0)), (x = x,))
+            GAM.s(
+                :x; bs = :gp, k = 10, m = 2,
+                xt = Dict{Symbol, Any}(:kappa => 3.0)
+            ), (x = x,)
+        )
         # k below the null-space dimension + 1
         @test_throws ArgumentError GAM.smooth_construct(
-            GAM.s(:x; bs = :gp, k = 2, m = 3), (x = x,))
+            GAM.s(:x; bs = :gp, k = 2, m = 3), (x = x,)
+        )
         # fewer unique covariate values than k, as mgcv errors
         @test_throws ArgumentError GAM.smooth_construct(
-            GAM.s(:x; bs = :gp, k = 10), (x = repeat([0.1, 0.2, 0.3], 20),))
+            GAM.s(:x; bs = :gp, k = 10), (x = repeat([0.1, 0.2, 0.3], 20),)
+        )
     end
 end

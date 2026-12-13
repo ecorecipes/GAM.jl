@@ -48,8 +48,11 @@ function _functionterm_to_smoothspec(ft::StatsModels.FunctionTerm)
         end
     end
 
-    isempty(var_syms) && throw(ArgumentError(
-        "Smooth term $(ft.exorig) requires at least one variable"))
+    isempty(var_syms) && throw(
+        ArgumentError(
+            "Smooth term $(ft.exorig) requires at least one variable"
+        )
+    )
 
     return ft.f(var_syms...; k = k_val)
 end
@@ -91,8 +94,10 @@ end
 
 # Disambiguation vs StatsModels' apply_schema(::AbstractTerm, ::FullRank, ::Type)
 # (the untyped-sch method above is otherwise ambiguous with it for SmoothTerm)
-function StatsModels.apply_schema(t::SmoothTerm, sch::StatsModels.FullRank,
-    ::Type{<:Any})
+function StatsModels.apply_schema(
+        t::SmoothTerm, sch::StatsModels.FullRank,
+        ::Type{<:Any}
+    )
     return AppliedSmoothTerm(t.spec, nothing)
 end
 
@@ -101,9 +106,10 @@ end
 # work seamlessly for smooth terms created by @formula(y ~ s(x, 10)).
 for _smooth_f in (s, te, ti, t2, cr, tp, ts, cs, cc, ps, cps)
     @eval function StatsModels.apply_schema(
-        ft::StatsModels.FunctionTerm{typeof($_smooth_f)},
-        sch::StatsModels.Schema,
-        Mod::Type)
+            ft::StatsModels.FunctionTerm{typeof($_smooth_f)},
+            sch::StatsModels.Schema,
+            Mod::Type
+        )
         spec = _functionterm_to_smoothspec(ft)
         return AppliedSmoothTerm(spec, nothing)
     end
@@ -157,8 +163,11 @@ function GamFormula(f::FormulaTerm)
         elseif pt isa Term
             push!(parametric, pt.sym)
         else
-            throw(ArgumentError(
-                "Cannot convert parametric term $(pt) to GamFormula; use `@formulak` or plain variable terms"))
+            throw(
+                ArgumentError(
+                    "Cannot convert parametric term $(pt) to GamFormula; use `@formulak` or plain variable terms"
+                )
+            )
         end
     end
     specs = SmoothSpec[st.spec for st in smooth_terms]
@@ -177,7 +186,7 @@ function Base.show(io::IO, gf::GamFormula)
         push!(parts, sp.label)
     end
     rhs = isempty(parts) ? "1" : join(parts, " + ")
-    print(io, gf.response, " ~ ", rhs)
+    return print(io, gf.response, " ~ ", rhs)
 end
 
 function _formulak_expr(ex)
@@ -194,12 +203,16 @@ function _formulak_expr(ex)
 
     _parse_gam_rhs!(rhs, parametric, smooth_calls, has_intercept)
 
-    return esc(quote
-        $GamFormula($response,
-            Symbol[$(parametric.args...)],
-            $(has_intercept[]),
-            $SmoothSpec[$(smooth_calls.args...)])
-    end)
+    return esc(
+        quote
+            $GamFormula(
+                $response,
+                Symbol[$(parametric.args...)],
+                $(has_intercept[]),
+                $SmoothSpec[$(smooth_calls.args...)]
+            )
+        end
+    )
 end
 
 function _has_keyword_smooth_syntax(ex)
@@ -207,8 +220,10 @@ function _has_keyword_smooth_syntax(ex)
         if ex.head == :call
             fname = ex.args[1]
             if fname isa Symbol && fname in _RAW_SMOOTH_FUNCTION_NAMES
-                any(arg -> arg isa Expr && (arg.head == :parameters || arg.head == :kw),
-                    ex.args[2:end]) && return true
+                any(
+                    arg -> arg isa Expr && (arg.head == :parameters || arg.head == :kw),
+                    ex.args[2:end]
+                ) && return true
             end
         end
         return any(_has_keyword_smooth_syntax, ex.args)
@@ -273,7 +288,7 @@ macro formula(ex)
 end
 
 function _parse_gam_rhs!(ex, parametric, smooth_calls, has_intercept)
-    if ex isa Symbol
+    return if ex isa Symbol
         push!(parametric.args, QuoteNode(ex))
     elseif ex isa Integer
         if ex == 1
@@ -286,8 +301,10 @@ function _parse_gam_rhs!(ex, parametric, smooth_calls, has_intercept)
             fname = ex.args[1]
             if fname == :+
                 for i in 2:length(ex.args)
-                    _parse_gam_rhs!(ex.args[i], parametric, smooth_calls,
-                        has_intercept)
+                    _parse_gam_rhs!(
+                        ex.args[i], parametric, smooth_calls,
+                        has_intercept
+                    )
                 end
             elseif fname isa Symbol && fname in _RAW_SMOOTH_FUNCTION_NAMES
                 # Extract cr(x, 15) / s(x, k=15, bs=:cr) → GAM.cr(:x; k=15) / GAM.s(:x; ...)
@@ -390,7 +407,8 @@ function _apply_parametric_schema(para_terms::AbstractVector{<:StatsModels.Abstr
     return StatsModels.AbstractTerm[
         pt isa Term ?
             StatsModels.apply_schema(pt, sch, StatsModels.StatisticalModel) : pt
-        for pt in para_terms]
+            for pt in para_terms
+    ]
 end
 
 function _term_names(pt)
@@ -479,15 +497,17 @@ function _parametric_term_groups(f::FormulaTerm, data)
         nms = _term_names(pt)
         append!(colnames, nms)
         label = pt isa Union{Term, ContinuousTerm, StatsModels.CategoricalTerm} ?
-                string(pt.sym) : (length(nms) == 1 ? nms[1] : string(pt))
+            string(pt.sym) : (length(nms) == 1 ? nms[1] : string(pt))
         push!(groups, (label, (col + 1):(col + length(nms))))
         col += length(nms)
     end
     return colnames, groups
 end
 
-function _build_parametric_matrix(gf::GamFormula, t;
-    ref_levels::Union{Nothing, Dict{Symbol, Vector}} = nothing)
+function _build_parametric_matrix(
+        gf::GamFormula, t;
+        ref_levels::Union{Nothing, Dict{Symbol, Vector}} = nothing
+    )
     n = _table_nrows(t)
     X_para = gf.has_intercept ? ones(n, 1) : Matrix{Float64}(undef, n, 0)
     para_names = gf.has_intercept ? String["(Intercept)"] : String[]
@@ -504,7 +524,7 @@ function _build_parametric_matrix(gf::GamFormula, t;
             # Use ref_levels (the training levels) when supplied so prediction
             # data with a subset of levels still produces the right columns.
             levels = ref_levels !== nothing && haskey(ref_levels, sym) ?
-                     ref_levels[sym] : sort!(unique(collect(col)))
+                ref_levels[sym] : sort!(unique(collect(col)))
             # A level absent from the training data matches none of the dummy
             # columns. Silently returning the reference level's prediction (as
             # this did before) is wrong; mgcv warns and contributes nothing for
@@ -516,11 +536,11 @@ function _build_parametric_matrix(gf::GamFormula, t;
                 new_levels = setdiff(unique(collect(col)), levels)
                 if !isempty(new_levels)
                     @warn "Parametric term :$sym has level(s) " *
-                          join(repr.(sort!(new_levels; by = string)), ", ") *
-                          " that were not present when the model was fitted; " *
-                          "these rows contribute nothing for this term " *
-                          "(mgcv behaves the same way). Known levels: " *
-                          join(repr.(levels), ", ") * "."
+                        join(repr.(sort!(new_levels; by = string)), ", ") *
+                        " that were not present when the model was fitted; " *
+                        "these rows contribute nothing for this term " *
+                        "(mgcv behaves the same way). Known levels: " *
+                        join(repr.(levels), ", ") * "."
                     unseen_rows = [c in new_levels for c in col]
                 end
             end
@@ -628,9 +648,11 @@ function _build_smooth_call(ex::Expr)
     if isempty(kw_args)
         return Expr(:call, qualified_fname, pos_args...)
     else
-        return Expr(:call, qualified_fname,
+        return Expr(
+            :call, qualified_fname,
             Expr(:parameters, kw_args...),
-            pos_args...)
+            pos_args...
+        )
     end
 end
 
@@ -666,17 +688,25 @@ function _knots_for(spec::SmoothSpec, knots)
     v = spec.term_vars[1]
     haskey(knots, v) || return nothing
     kv = Float64.(collect(knots[v]))
-    length(kv) >= 2 || throw(ArgumentError(
-        "knots for :$v must have at least 2 entries, got $(length(kv))"))
-    issorted(kv) || throw(ArgumentError(
-        "knots for :$v must be sorted in increasing order"))
+    length(kv) >= 2 || throw(
+        ArgumentError(
+            "knots for :$v must have at least 2 entries, got $(length(kv))"
+        )
+    )
+    issorted(kv) || throw(
+        ArgumentError(
+            "knots for :$v must be sorted in increasing order"
+        )
+    )
     return kv
 end
 
-function setup_gam(gf::GamFormula, data;
-    family::UnivariateDistribution = Normal(),
-    contrasts::AbstractDict{Symbol} = Dict{Symbol, Any}(),
-    knots = nothing)
+function setup_gam(
+        gf::GamFormula, data;
+        family::UnivariateDistribution = Normal(),
+        contrasts::AbstractDict{Symbol} = Dict{Symbol, Any}(),
+        knots = nothing
+    )
 
     t = Tables.columntable(data)
 
@@ -709,7 +739,7 @@ function setup_gam(gf::GamFormula, data;
     # Build full model matrix: [parametric | smooth1 | smooth2 | ...]
     X_smooth_parts = [sm.X for sm in smooths]
     X_full = isempty(X_smooth_parts) ? X_para :
-             hcat(X_para, X_smooth_parts...)
+        hcat(X_para, X_smooth_parts...)
 
     return y, X_full, X_para, smooths, n_parametric
 end
@@ -751,9 +781,11 @@ rows.
 Falls back to `setup_gam` wholesale when smooths share a covariate, since side
 constraints need the `n`-row blocks.
 """
-function setup_gam_discrete(gf::GamFormula, data, m_grid::Int;
-    family::UnivariateDistribution = Normal(), build_X::Bool = true,
-    knots = nothing)
+function setup_gam_discrete(
+        gf::GamFormula, data, m_grid::Int;
+        family::UnivariateDistribution = Normal(), build_X::Bool = true,
+        knots = nothing
+    )
 
     _smooths_share_variables(gf.smooth_specs) &&
         return setup_gam(gf, data; family = family, knots = knots)
@@ -795,7 +827,7 @@ function setup_gam_discrete(gf::GamFormula, data, m_grid::Int;
     # (random effect).
     p = n_parametric + sum(size(sm.X, 2) for sm in smooths; init = 0)
     X_full = build_X ? Matrix{Float64}(undef, n, p) :
-             Matrix{Float64}(undef, 0, 0)
+        Matrix{Float64}(undef, 0, 0)
     build_X && (@inbounds X_full[:, 1:n_parametric] .= X_para)
     c = n_parametric
     for (sm, k) in zip(smooths, idx)
@@ -834,10 +866,12 @@ function setup_gam_discrete(gf::GamFormula, data, m_grid::Int;
 end
 
 # Legacy: setup_gam from FormulaTerm (for @formula without smooth terms)
-function setup_gam(f::FormulaTerm, data;
-    family::UnivariateDistribution = Normal(),
-    contrasts::AbstractDict{Symbol} = Dict{Symbol, Any}(),
-    knots = nothing)
+function setup_gam(
+        f::FormulaTerm, data;
+        family::UnivariateDistribution = Normal(),
+        contrasts::AbstractDict{Symbol} = Dict{Symbol, Any}(),
+        knots = nothing
+    )
 
     t = Tables.columntable(data)
     resp_col = f.lhs isa Term ? f.lhs.sym : error("LHS must be a single term")
@@ -869,7 +903,7 @@ function setup_gam(f::FormulaTerm, data;
 
     X_smooth_parts = [sm.X for sm in smooths]
     X_full = isempty(X_smooth_parts) ? X_para :
-             hcat(X_para, X_smooth_parts...)
+        hcat(X_para, X_smooth_parts...)
 
     return y, X_full, X_para, smooths, n_parametric
 end

@@ -71,16 +71,25 @@
             b_wide = GAM.PenaltyBlock(wide, width, 1, width)
 
             for lsp in (zeros(L), randn(L), fill(-3.0, L))
-                sn = GAM.total_penalty(GAM.PenaltySetup([b_narrow], copy(lsp),
-                        falses(L)), lsp, width)
-                sw = GAM.total_penalty(GAM.PenaltySetup([b_wide], copy(lsp),
-                        falses(L)), lsp, width)
+                sn = GAM.total_penalty(
+                    GAM.PenaltySetup(
+                        [b_narrow], copy(lsp),
+                        falses(L)
+                    ), lsp, width
+                )
+                sw = GAM.total_penalty(
+                    GAM.PenaltySetup(
+                        [b_wide], copy(lsp),
+                        falses(L)
+                    ), lsp, width
+                )
                 @test sn == sw                       # elementwise, not approx
             end
 
             # And at equal smoothing parameters it is exactly the Kronecker form.
             st = GAM.total_penalty(
-                GAM.PenaltySetup([b_narrow], zeros(L), falses(L)), zeros(L), width)
+                GAM.PenaltySetup([b_narrow], zeros(L), falses(L)), zeros(L), width
+            )
             @test st ≈ kron(Matrix{Float64}(I, L, L), S_k)
         end
     end
@@ -89,8 +98,10 @@
         k, L = 4, 3
         S_k = Matrix{Float64}(I, k, k) .+ 0.5
         width = k * L
-        b = GAM.PenaltyBlock([copy(S_k) for _ in 1:L], width, 1, width,
-            [(l - 1) * k for l in 1:L])
+        b = GAM.PenaltyBlock(
+            [copy(S_k) for _ in 1:L], width, 1, width,
+            [(l - 1) * k for l in 1:L]
+        )
         setup = GAM.PenaltySetup([b], zeros(L), falses(L))
         lsp = [0.3, -1.2, 2.0]
 
@@ -106,10 +117,14 @@
         k, L, p = 3, 2, 12
         S_k = Matrix{Float64}(I, k, k)
         start = 5
-        b = GAM.PenaltyBlock([copy(S_k) for _ in 1:L], k * L, start,
-            start + k * L - 1, [0, k])
-        St = GAM.total_penalty(GAM.PenaltySetup([b], zeros(L), falses(L)),
-            zeros(L), p)
+        b = GAM.PenaltyBlock(
+            [copy(S_k) for _ in 1:L], k * L, start,
+            start + k * L - 1, [0, k]
+        )
+        St = GAM.total_penalty(
+            GAM.PenaltySetup([b], zeros(L), falses(L)),
+            zeros(L), p
+        )
         expect = zeros(p, p)
         expect[start:(start + k * L - 1), start:(start + k * L - 1)] .=
             kron(Matrix{Float64}(I, L, L), S_k)
@@ -130,8 +145,10 @@
 
         # And it actually constructs at that size, which the dense form
         # would need 225 MiB to do.
-        b = GAM.PenaltyBlock([copy(S_k) for _ in 1:L], width, 1, width,
-            [(l - 1) * k for l in 1:L])
+        b = GAM.PenaltyBlock(
+            [copy(S_k) for _ in 1:L], width, 1, width,
+            [(l - 1) * k for l in 1:L]
+        )
         @test length(b.S) == L
         @test size(b.S[1]) == (k, k)
     end
@@ -158,13 +175,17 @@ end
         w = k * L
         narrow = [Matrix{Float64}(Sk) for _ in 1:L]
         offs = [(l - 1) * k for l in 1:L]
-        wide = [begin
-                    Z = zeros(w, w)
-                    Z[((l - 1) * k + 1):(l * k), ((l - 1) * k + 1):(l * k)] .= Sk
-                    Z
-                end for l in 1:L]
-        (GAM.PenaltyBlock(narrow, k * L, 1, w, offs),
-         GAM.PenaltyBlock(wide, k * L, 1, w), w)
+        wide = [
+            begin
+                Z = zeros(w, w)
+                Z[((l - 1) * k + 1):(l * k), ((l - 1) * k + 1):(l * k)] .= Sk
+                Z
+            end for l in 1:L
+        ]
+        (
+            GAM.PenaltyBlock(narrow, k * L, 1, w, offs),
+            GAM.PenaltyBlock(wide, k * L, 1, w), w,
+        )
     end
 
     @testset "disjoint narrow block matches the materialised form" begin
@@ -181,29 +202,29 @@ end
         # These three were the silent ones.
         Yn = GAM._penalty_range_basis(pn, w)
         Yw = GAM._penalty_range_basis(pw, w)
-        @test Yn * Yn' ≈ Yw * Yw' rtol = 1e-10
-        @test GAM._log_penalty_det(pn, lsp) ≈ GAM._log_penalty_det(pw, lsp) rtol = 1e-10
+        @test Yn * Yn' ≈ Yw * Yw' rtol = 1.0e-10
+        @test GAM._log_penalty_det(pn, lsp) ≈ GAM._log_penalty_det(pw, lsp) rtol = 1.0e-10
         @test GAM._block_logdet_derivs(bn, lsp) ≈
-              GAM._block_logdet_derivs(bw, lsp) rtol = 1e-10
+            GAM._block_logdet_derivs(bw, lsp) rtol = 1.0e-10
 
         # For pairwise-disjoint sub-penalties the derivative is exactly the
         # rank of each, with no dependence on any smoothing parameter.
-        @test GAM._block_logdet_derivs(bn, lsp) ≈ fill(3.0, 4) rtol = 1e-10
+        @test GAM._block_logdet_derivs(bn, lsp) ≈ fill(3.0, 4) rtol = 1.0e-10
         @test GAM._block_logdet_derivs(bn, [5.0, -3.0, 0.0, 1.0]) ≈
-              GAM._block_logdet_derivs(bn, lsp) rtol = 1e-10
+            GAM._block_logdet_derivs(bn, lsp) rtol = 1.0e-10
 
         # ... and the log-determinant is separable.
         @test GAM._log_penalty_det(pn, lsp) ≈
-              sum(3 * lsp[l] for l in 1:4) + 4 * logdet(Matrix(bn.S[1])) rtol = 1e-10
+            sum(3 * lsp[l] for l in 1:4) + 4 * logdet(Matrix(bn.S[1])) rtol = 1.0e-10
 
         # Single-penalty helpers.
         on = zeros(w); ow = zeros(w)
         GAM._accumulate_penalty_j!(on, pn, lsp, 2, beta)
         GAM._accumulate_penalty_j!(ow, pw, lsp, 2, beta)
-        @test on ≈ ow rtol = 1e-10
+        @test on ≈ ow rtol = 1.0e-10
         @test GAM._penalty_block_j(pn, lsp, 3, w) ≈
-              GAM._penalty_block_j(pw, lsp, 3, w) rtol = 1e-10
-        @test GAM._bSb_j(pn, lsp, 2, beta) ≈ GAM._bSb_j(pw, lsp, 2, beta) rtol = 1e-10
+            GAM._penalty_block_j(pw, lsp, 3, w) rtol = 1.0e-10
+        @test GAM._bSb_j(pn, lsp, 2, beta) ≈ GAM._bSb_j(pw, lsp, 2, beta) rtol = 1.0e-10
     end
 
     @testset "mixed widths (the select=true shape)" begin
@@ -215,14 +236,18 @@ end
         w = k * L
         rng = StableRNG(99)
         B = randn(rng, k, k); Sk = B'B + 0.5I
-        C = randn(rng, w, w); Snull = C'C .* 1e-3 + 1e-4I
+        C = randn(rng, w, w); Snull = C'C .* 1.0e-3 + 1.0e-4I
         mixed = vcat([Matrix{Float64}(Sk) for _ in 1:L], [Matrix{Float64}(Snull)])
         moffs = vcat([(l - 1) * k for l in 1:L], [0])
-        wide = vcat([begin
-                         Z = zeros(w, w)
-                         Z[((l - 1) * k + 1):(l * k), ((l - 1) * k + 1):(l * k)] .= Sk
-                         Z
-                     end for l in 1:L], [Matrix{Float64}(Snull)])
+        wide = vcat(
+            [
+                begin
+                    Z = zeros(w, w)
+                    Z[((l - 1) * k + 1):(l * k), ((l - 1) * k + 1):(l * k)] .= Sk
+                    Z
+                end for l in 1:L
+            ], [Matrix{Float64}(Snull)]
+        )
         bm = GAM.PenaltyBlock(mixed, k * L, 1, w, moffs)
         bw = GAM.PenaltyBlock(wide, k * L, 1, w)
         pm = GAM.PenaltySetup([bm], zeros(L + 1), falses(L + 1))
@@ -231,9 +256,9 @@ end
 
         @test !GAM._penalties_disjoint(bm)   # the wide one overlaps all others
         @test GAM.total_penalty(pm, lsp, w) == GAM.total_penalty(pw, lsp, w)
-        @test GAM._log_penalty_det(pm, lsp) ≈ GAM._log_penalty_det(pw, lsp) rtol = 1e-10
+        @test GAM._log_penalty_det(pm, lsp) ≈ GAM._log_penalty_det(pw, lsp) rtol = 1.0e-10
         Ym = GAM._penalty_range_basis(pm, w); Yw = GAM._penalty_range_basis(pw, w)
-        @test Ym * Ym' ≈ Yw * Yw' rtol = 1e-10
+        @test Ym * Ym' ≈ Yw * Yw' rtol = 1.0e-10
     end
 
     @testset "block not starting at index 1" begin
@@ -244,11 +269,13 @@ end
         rng = StableRNG(77)
         B = randn(rng, k, k); Sk = B'B + 0.4I
         narrow = [Matrix{Float64}(Sk) for _ in 1:L]
-        wide = [begin
-                    Z = zeros(w, w)
-                    Z[((l - 1) * k + 1):(l * k), ((l - 1) * k + 1):(l * k)] .= Sk
-                    Z
-                end for l in 1:L]
+        wide = [
+            begin
+                Z = zeros(w, w)
+                Z[((l - 1) * k + 1):(l * k), ((l - 1) * k + 1):(l * k)] .= Sk
+                Z
+            end for l in 1:L
+        ]
         bn = GAM.PenaltyBlock(narrow, k * L, np + 1, np + w, [(l - 1) * k for l in 1:L])
         bw = GAM.PenaltyBlock(wide, k * L, np + 1, np + w)
         pn = GAM.PenaltySetup([bn], zeros(L), falses(L))
@@ -257,10 +284,10 @@ end
         beta = randn(StableRNG(6), p)
 
         @test GAM.total_penalty(pn, lsp, p) == GAM.total_penalty(pw, lsp, p)
-        @test GAM._log_penalty_det(pn, lsp) ≈ GAM._log_penalty_det(pw, lsp) rtol = 1e-10
+        @test GAM._log_penalty_det(pn, lsp) ≈ GAM._log_penalty_det(pw, lsp) rtol = 1.0e-10
         @test GAM._penalty_block_j(pn, lsp, 2, p) ≈
-              GAM._penalty_block_j(pw, lsp, 2, p) rtol = 1e-10
-        @test GAM._bSb_j(pn, lsp, 3, beta) ≈ GAM._bSb_j(pw, lsp, 3, beta) rtol = 1e-10
+            GAM._penalty_block_j(pw, lsp, 2, p) rtol = 1.0e-10
+        @test GAM._bSb_j(pn, lsp, 3, beta) ≈ GAM._bSb_j(pw, lsp, 3, beta) rtol = 1.0e-10
         # The penalty must land at the right absolute columns, not at 1:w.
         St = GAM.total_penalty(pn, lsp, p)
         @test all(iszero, St[1:np, :])
@@ -309,14 +336,18 @@ end
         w = k * L
         narrow = [Matrix{Float64}(Sk) for _ in 1:L]
         offs = [(l - 1) * k for l in 1:L]
-        wide = [begin
-                    Z = zeros(w, w)
-                    r = ((l - 1) * k + 1):(l * k)
-                    Z[r, r] .= Sk
-                    Z
-                end for l in 1:L]
-        (GAM.PenaltyBlock(narrow, k * L, 1, w, offs),
-         GAM.PenaltyBlock(wide, k * L, 1, w), w)
+        wide = [
+            begin
+                Z = zeros(w, w)
+                r = ((l - 1) * k + 1):(l * k)
+                Z[r, r] .= Sk
+                Z
+            end for l in 1:L
+        ]
+        (
+            GAM.PenaltyBlock(narrow, k * L, 1, w, offs),
+            GAM.PenaltyBlock(wide, k * L, 1, w), w,
+        )
     end
 
     @testset "_efs_sp_update accepts a narrow block" begin
@@ -336,7 +367,7 @@ end
         upd_n = GAM._efs_sp_update(lsp, beta, Ainv, pn, 1.0, 1.0)
         upd_w = GAM._efs_sp_update(lsp, beta, Ainv, pw, 1.0, 1.0)
         # Not merely "does not throw" — it must agree with the ground truth.
-        @test upd_n ≈ upd_w rtol = 1e-10
+        @test upd_n ≈ upd_w rtol = 1.0e-10
         @test length(upd_n) == L
         @test all(isfinite, upd_n)
     end
@@ -363,15 +394,17 @@ end
             beta = Ach \ (X' * y)
             mu = X * beta
             dev = sum(abs2, y .- mu)
-            GAM._reml_gradient(X, wv, Matrix(St), Ach, beta, mu, y, pen, lsp,
-                dev, 1.0, n, w, :REML, 1.0, Normal(), IdentityLink(), wv)
+            GAM._reml_gradient(
+                X, wv, Matrix(St), Ach, beta, mu, y, pen, lsp,
+                dev, 1.0, n, w, :REML, 1.0, Normal(), IdentityLink(), wv
+            )
         end
 
         # Raised `DimensionMismatch` before the fix: `dS[idx, idx] .= λ .* Si`
         # used a block-width `idx` against a narrow `Si`.
         gn = _grad(pn)
         gw = _grad(pw)
-        @test gn ≈ gw rtol = 1e-8
+        @test gn ≈ gw rtol = 1.0e-8
         @test all(isfinite, gn)
         @test length(gn) == L
     end
@@ -393,7 +426,7 @@ end
         # Compare the projectors: an orthonormal basis is defined up to
         # rotation within the range, the subspace is not.
         @test size(got) == size(ref)
-        @test got * got' ≈ ref * ref' atol = 1e-10
+        @test got * got' ≈ ref * ref' atol = 1.0e-10
 
         # Equal-sized components at offset 0 must be untouched by the change.
         eq = [Matrix{Float64}(S3), Matrix{Float64}(A'A + 0.25I)]
@@ -420,8 +453,10 @@ end
     L = 4
 
     @testset "storage is narrow and the block inherits the offsets" begin
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 8, bs = :ps, by = :f)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 8, bs = :ps, by = :f)]
+        )
         m = gam(gf, dfn)
         sm = m.smooths[1]
         k_eff = size(sm.S[1], 1)
@@ -448,8 +483,10 @@ end
     end
 
     @testset "select=true mixes narrow by-penalties with a wide null penalty" begin
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 8, bs = :ps, by = :f)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 8, bs = :ps, by = :f)]
+        )
         m = gam(gf, dfn; select = true)
         blk = m.penalty.blocks[1]
         widths = unique(size.(blk.S, 1))
@@ -461,8 +498,10 @@ end
     end
 
     @testset "vector sp= still validates against the penalty count" begin
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 8, bs = :ps, by = :f, sp = [1.0, 2.0])])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 8, bs = :ps, by = :f, sp = [1.0, 2.0])]
+        )
         @test_throws ArgumentError gam(gf, dfn)
     end
 
@@ -506,8 +545,10 @@ end
         @test smooths[2].null_dim == smooths_w[2].null_dim
         @test smooths[2].rank == smooths_w[2].rank
         @test length(smooths[2].S) == length(smooths_w[2].S)
-        @test all(smooths[2].S[i] == smooths_w[2].S[i]
-                  for i in eachindex(smooths[2].S))
+        @test all(
+            smooths[2].S[i] == smooths_w[2].S[i]
+                for i in eachindex(smooths[2].S)
+        )
     end
 
     @testset "smooth2random: narrow storage yields L per-level components" begin
@@ -521,8 +562,10 @@ end
         # A manually WIDENED copy has erased the offsets, is indistinguishable
         # from overlapping penalties, and legitimately stays on the lumped
         # tensor path — asserted below so the information loss is explicit.
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 6, bs = :ps, by = :f)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 6, bs = :ps, by = :f)]
+        )
         m = gam(gf, dfn)
         sm = m.smooths[1]
         @test !isempty(sm.S_offsets)                 # narrow going in
@@ -546,7 +589,7 @@ end
             ks = size(sm.S[l], 1)
             Xl = sm.X[:, (off + 1):(off + ks)]
             ref = Xl * pinv(sm.S[l]) * Xl'
-            @test maximum(abs.(Z * Z' .- ref)) < 1e-8 * max(maximum(abs.(ref)), 1.0)
+            @test maximum(abs.(Z * Z' .- ref)) < 1.0e-8 * max(maximum(abs.(ref)), 1.0)
         end
 
         # The narrow form's fixed space is the direct sum of the per-level
@@ -569,7 +612,7 @@ end
             rhs = rhs .+ Z * bc[(off + 1):(off + size(Z, 2))]
             off += size(Z, 2)
         end
-        @test maximum(abs.(lhs .- rhs)) < 1e-10
+        @test maximum(abs.(lhs .- rhs)) < 1.0e-10
     end
 end
 
@@ -587,7 +630,7 @@ end
         f = string.(rand(rng_sb, ["a", "b", "c"], n_sb)),
     )
     df_sb.y = 2.0 .* df_sb.x .+ 0.3 .* (df_sb.f .== "b") .+
-              0.15 .* randn(rng_sb, n_sb)
+        0.15 .* randn(rng_sb, n_sb)
 
     spec = GAM.s(:x; k = 8, bs = :mpi, by = :f)
     sm = smooth_construct(spec, Tables.columntable(df_sb))

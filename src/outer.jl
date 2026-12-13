@@ -22,7 +22,7 @@ using ForwardDiff
 # updates, oversmoothing) when the response lives on a tiny scale like 1e-8;
 # a relative floor keeps fits invariant to rescaling y.
 _scale_floor(y::AbstractVector{<:Real}) =
-    1e-10 * max(sum(abs2, y .- (sum(y) / length(y))) / max(length(y) - 1, 1), eps())
+    1.0e-10 * max(sum(abs2, y .- (sum(y) / length(y))) / max(length(y) - 1, 1), eps())
 
 # Score-based stopping of the smoothing-parameter iteration.
 #
@@ -49,7 +49,7 @@ _scale_floor(y::AbstractVector{<:Real}) =
 # approach their limit geometrically: at 1e-8 a quantile fit of a straight line
 # walked to the log-λ clamp, where P-IRLS no longer converged; at 1e-6 it stops
 # as before.
-const OUTER_EDF_TOL = 1e-6
+const OUTER_EDF_TOL = 1.0e-6
 const OUTER_FLAT_GRACE = 30
 
 mutable struct _FlatScore
@@ -69,7 +69,7 @@ function _flat_score_stop!(state::_FlatScore, flat::Bool, edf::Float64)
     state.first_flat == 0 && return false
     state.iteration - state.first_flat >= OUTER_FLAT_GRACE && return true
     return flat && isfinite(previous) &&
-           abs(edf - previous) < OUTER_EDF_TOL * (1.0 + abs(edf))
+        abs(edf - previous) < OUTER_EDF_TOL * (1.0 + abs(edf))
 end
 
 """
@@ -81,24 +81,28 @@ Uses the Extended Fellner-Schall (EFS) method for robust convergence.
 Returns `(log_sp, result, outer_converged, outer_iterations)` — callers that
 destructure only the first two values keep working.
 """
-function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution, link::GLM.Link;
-    method::Symbol = :REML,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    control::GamControl = gam_control(),
-    nei::Union{NeighbourhoodStructure, Nothing} = nothing)
+function outer_iteration(
+        X::Matrix{Float64}, y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution, link::GLM.Link;
+        method::Symbol = :REML,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        control::GamControl = gam_control(),
+        nei::Union{NeighbourhoodStructure, Nothing} = nothing
+    )
 
     n, p = size(X)
     n_sp = length(penalty.sp)
 
     if n_sp == 0 || all(penalty.fixed)
         S_total = total_penalty(penalty, penalty.sp, p)
-        result = pirls(X, y, S_total, family, link;
-            weights = weights, offset = offset, start = start, control = control)
+        result = pirls(
+            X, y, S_total, family, link;
+            weights = weights, offset = offset, start = start, control = control
+        )
         return penalty.sp, result, true, 0
     end
 
@@ -106,12 +110,17 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
     # refits); the EFS/Newton machinery below targets REML/ML.
     if method == :GCV || method == :UBRE || method == :NCV
         if method == :UBRE && _needs_scale_estimate(family)
-            throw(ArgumentError(
-                ":UBRE assumes a known scale parameter; use :GCV or :REML " *
-                "for $(typeof(family).name.name) models"))
+            throw(
+                ArgumentError(
+                    ":UBRE assumes a known scale parameter; use :GCV or :REML " *
+                        "for $(typeof(family).name.name) models"
+                )
+            )
         end
-        return _outer_iteration_criterion(X, y, penalty, family, link,
-            method, weights, offset, start, control; nei = nei)
+        return _outer_iteration_criterion(
+            X, y, penalty, family, link,
+            method, weights, offset, start, control; nei = nei
+        )
     end
 
     log_sp = copy(penalty.sp)
@@ -123,7 +132,7 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
     # The cached Gaussian fast path does not carry an offset; route offset
     # fits through the general P-IRLS, which handles it.
     is_gaussian_identity = family isa Normal && link isa GLM.IdentityLink &&
-                           !has_offset
+        !has_offset
     XtWX_cached = nothing
     Xty_cached = nothing
     Xw_buf = similar(X)  # pre-allocate buffer
@@ -173,13 +182,17 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
 
         if is_gaussian_identity
             # Direct solve — no IRLS iteration, no O(np²) recompute
-            result = pirls_gaussian(X, y, S_total, XtWX_cached, Xty_cached;
-                weights = weights)
+            result = pirls_gaussian(
+                X, y, S_total, XtWX_cached, Xty_cached;
+                weights = weights
+            )
         else
             beta_start = prev_result === nothing ? start : prev_result.coefficients
-            result = pirls(X, y, S_total, family, link;
+            result = pirls(
+                X, y, S_total, family, link;
                 weights = weights, offset = offset, start = beta_start,
-                control = control)
+                control = control
+            )
         end
 
         if !result.converged && control.trace
@@ -197,9 +210,11 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
         # optimizer targets the same criterion `reml_score` reports. See
         # `_efs_criterion_scale`.
         edf_total = sum(result.edf_vec)
-        scale_est = _efs_criterion_scale(family, y, weights, dev, beta,
+        scale_est = _efs_criterion_scale(
+            family, y, weights, dev, beta,
             S_total, result.pearson, edf_total, n, p, penalty, method,
-            control.gamma)
+            control.gamma
+        )
 
         # Smoothing parameter update
         if XtWX_cached !== nothing
@@ -229,7 +244,8 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
             try
                 nsp, nmc, nsc = _newton_sp_update(
                     log_sp, X, beta, w, dev, penalty, family, method,
-                    scale_est, n, p, edf_total, y, weights, control)
+                    scale_est, n, p, edf_total, y, weights, control
+                )
                 if all(isfinite, nsp) && isfinite(nmc)
                     log_sp_new, max_change = nsp, nmc
                     # Score-based convergence, the same backstop the EFS branch
@@ -239,27 +255,31 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
                     # a smoothing parameter on a flat ridge at λ ~ 1e7, where
                     # log λ keeps moving and the objective does not.
                     if outer_iter > 1 && isfinite(nsc)
-                        _flat_score_stop!(flat_score, nsc < control.epsilon,
-                            edf_total) && (max_change = 0.0)
+                        _flat_score_stop!(
+                            flat_score, nsc < control.epsilon,
+                            edf_total
+                        ) && (max_change = 0.0)
                     end
                     newton_ok = true
                 else
                     newton_unavailable = true
                     @warn "sp_optimizer = :newton produced a non-finite step " *
-                          "for this model; falling back to :efs (Extended " *
-                          "Fellner-Schall) for the remaining iterations." maxlog = 1
+                        "for this model; falling back to :efs (Extended " *
+                        "Fellner-Schall) for the remaining iterations." maxlog = 1
                 end
             catch err
                 newton_unavailable = true
                 @warn "sp_optimizer = :newton is unavailable for this model " *
-                      "($(typeof(err))); falling back to :efs (Extended " *
-                      "Fellner-Schall) for the remaining iterations." maxlog = 1
+                    "($(typeof(err))); falling back to :efs (Extended " *
+                    "Fellner-Schall) for the remaining iterations." maxlog = 1
             end
         end
         if !newton_ok
             # EFS update (default) — Wood & Fasiolo (2017)
-            log_sp_new = _efs_sp_update(log_sp, beta, Ainv, penalty,
-                scale_est, efs_mult)
+            log_sp_new = _efs_sp_update(
+                log_sp, beta, Ainv, penalty,
+                scale_est, efs_mult
+            )
             max_change = maximum(abs.(log_sp_new .- log_sp))
 
             # Step halving: verify REML improves, halve mult if not.
@@ -272,22 +292,30 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
                 end
 
                 ls = _log_saturated_likelihood(family, y, weights, scale_est)
-                reml_old = _conditional_reml(log_sp, XtWX_cur_buf, beta, dev,
+                reml_old = _conditional_reml(
+                    log_sp, XtWX_cur_buf, beta, dev,
                     penalty, scale_est, n, p, edf_total, method,
-                    control.gamma, ls)
-                reml_new = _conditional_reml(log_sp_new, XtWX_cur_buf, beta, dev,
+                    control.gamma, ls
+                )
+                reml_new = _conditional_reml(
+                    log_sp_new, XtWX_cur_buf, beta, dev,
                     penalty, scale_est, n, p, edf_total, method,
-                    control.gamma, ls)
+                    control.gamma, ls
+                )
 
                 if reml_new > reml_old + control.epsilon * abs(reml_old)
                     # REML worsened — reduce step via mult
                     for _halve in 1:4
                         efs_mult *= 0.5
-                        log_sp_new = _efs_sp_update(log_sp, beta, Ainv, penalty,
-                            scale_est, efs_mult)
-                        reml_new = _conditional_reml(log_sp_new, XtWX_cur_buf,
+                        log_sp_new = _efs_sp_update(
+                            log_sp, beta, Ainv, penalty,
+                            scale_est, efs_mult
+                        )
+                        reml_new = _conditional_reml(
+                            log_sp_new, XtWX_cur_buf,
                             beta, dev, penalty, scale_est, n, p, edf_total,
-                            method, control.gamma, ls)
+                            method, control.gamma, ls
+                        )
                         reml_new <= reml_old + control.epsilon * abs(reml_old) &&
                             break
                     end
@@ -302,17 +330,19 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
                 # parameters still wander along a flat ridge — sp-change alone
                 # can limit-cycle with the step multiplier.
                 flat = abs(reml_new - reml_old) <
-                       control.epsilon * (abs(reml_old) + 0.1)
+                    control.epsilon * (abs(reml_old) + 0.1)
                 _flat_score_stop!(flat_score, flat, edf_total) &&
                     (max_change = 0.0)
             end
         end
 
         if control.trace
-            println("Outer iter $outer_iter: " *
+            println(
+                "Outer iter $outer_iter: " *
                     "sp=[$(join([@sprintf("%.4f", exp(s)) for s in log_sp_new], ", "))]" *
-                    ", edf=$(round(edf_total; digits=2))" *
-                    ", max_change=$(@sprintf("%.6f", max_change))")
+                    ", edf=$(round(edf_total; digits = 2))" *
+                    ", max_change=$(@sprintf("%.6f", max_change))"
+            )
         end
 
         log_sp .= log_sp_new
@@ -332,13 +362,17 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
     penalty.sp .= log_sp
     total_penalty!(S_total, penalty, log_sp, p)
     if is_gaussian_identity
-        final_result = pirls_gaussian(X, y, S_total, XtWX_cached, Xty_cached;
-            weights = weights)
+        final_result = pirls_gaussian(
+            X, y, S_total, XtWX_cached, Xty_cached;
+            weights = weights
+        )
     else
-        final_result = pirls(X, y, S_total, family, link;
+        final_result = pirls(
+            X, y, S_total, family, link;
             weights = weights, offset = offset,
             start = prev_result === nothing ? start : prev_result.coefficients,
-            control = control)
+            control = control
+        )
     end
 
     # A fit whose score went flat before `outer_maxit` ran out has converged in the
@@ -361,15 +395,17 @@ trial smoothing parameters (mgcv-style outer optimization), so the criterion
 genuinely depends on `log_sp`. Nelder–Mead avoids needing criterion
 derivatives through the P-IRLS fixed point.
 """
-function _outer_iteration_criterion(X::Matrix{Float64}, y::Vector{Float64},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution, link::GLM.Link,
-    method::Symbol,
-    weights::Vector{Float64},
-    offset::Vector{Float64},
-    start::Union{Vector{Float64}, Nothing},
-    control::GamControl;
-    nei::Union{NeighbourhoodStructure, Nothing} = nothing)
+function _outer_iteration_criterion(
+        X::Matrix{Float64}, y::Vector{Float64},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution, link::GLM.Link,
+        method::Symbol,
+        weights::Vector{Float64},
+        offset::Vector{Float64},
+        start::Union{Vector{Float64}, Nothing},
+        control::GamControl;
+        nei::Union{NeighbourhoodStructure, Nothing} = nothing
+    )
 
     n, p = size(X)
     gamma = control.gamma
@@ -383,7 +419,7 @@ function _outer_iteration_criterion(X::Matrix{Float64}, y::Vector{Float64},
 
     has_offset = any(!=(0.0), offset)
     is_gaussian_identity = family isa Normal && link isa GLM.IdentityLink &&
-                           !has_offset
+        !has_offset
     XtWX_cached = nothing
     Xty_cached = nothing
     if is_gaussian_identity
@@ -401,24 +437,32 @@ function _outer_iteration_criterion(X::Matrix{Float64}, y::Vector{Float64},
         lsp[free_idx] .= clamp.(log_sp_free, -LOG_SP_BOUND, LOG_SP_BOUND)
         total_penalty!(S_total, penalty, lsp, p)
         result = if is_gaussian_identity
-            pirls_gaussian(X, y, S_total, XtWX_cached, Xty_cached;
-                weights = weights)
+            pirls_gaussian(
+                X, y, S_total, XtWX_cached, Xty_cached;
+                weights = weights
+            )
         else
-            pirls(X, y, S_total, family, link;
+            pirls(
+                X, y, S_total, family, link;
                 weights = weights, offset = offset, start = prev_coef[],
-                control = control)
+                control = control
+            )
         end
         edf = sum(result.edf_vec)
         dev = result.deviance
         score = if method == :GCV
-            n * dev / max(n - gamma * edf, 1e-3)^2
+            n * dev / max(n - gamma * edf, 1.0e-3)^2
         elseif method == :NCV
             # Neighbourhood cross validation: deviance of the held-out points
             # at their cross-validated means. Unlike GCV/UBRE this does not
             # read off `edf`; it needs the fit itself, because each fold is a
             # Newton step away from it (see src/ncv.jl).
-            first(ncv_score(X, y, result.coefficients, result.linear_predictor,
-                family, link, S_total, weights, offset, nei_use; gamma = gamma))
+            first(
+                ncv_score(
+                    X, y, result.coefficients, result.linear_predictor,
+                    family, link, S_total, weights, offset, nei_use; gamma = gamma
+                )
+            )
         else  # :UBRE with known scale σ² = 1
             dev / n + 2 * gamma * edf / n - 1.0
         end
@@ -438,16 +482,22 @@ function _outer_iteration_criterion(X::Matrix{Float64}, y::Vector{Float64},
         lsp[free_idx] .= clamp.(log_sp_free, -LOG_SP_BOUND, LOG_SP_BOUND)
         total_penalty!(S_total, penalty, lsp, p)
         result = if is_gaussian_identity
-            pirls_gaussian(X, y, S_total, XtWX_cached, Xty_cached;
-                weights = weights)
+            pirls_gaussian(
+                X, y, S_total, XtWX_cached, Xty_cached;
+                weights = weights
+            )
         else
-            pirls(X, y, S_total, family, link;
+            pirls(
+                X, y, S_total, family, link;
                 weights = weights, offset = offset, start = prev_coef[],
-                control = control)
+                control = control
+            )
         end
-        score, grad_all, _ = ncv_score_grad(X, y, result.coefficients,
+        score, grad_all, _ = ncv_score_grad(
+            X, y, result.coefficients,
             result.linear_predictor, family, link, penalty, lsp, S_total,
-            weights, offset, nei_use; gamma = gamma)
+            weights, offset, nei_use; gamma = gamma
+        )
         if score < best_score[]
             best_score[] = score
             best_sp[] = copy(lsp)
@@ -457,26 +507,36 @@ function _outer_iteration_criterion(X::Matrix{Float64}, y::Vector{Float64},
     end
 
     if method == :NCV
-        _bfgs_sp!(crit_grad, clamp.(penalty.sp[free_idx], -12.0, 12.0);
-            maxit = 100, gtol = 1e-7)
+        _bfgs_sp!(
+            crit_grad, clamp.(penalty.sp[free_idx], -12.0, 12.0);
+            maxit = 100, gtol = 1.0e-7
+        )
     else
-        _nelder_mead!(crit, clamp.(penalty.sp[free_idx], -12.0, 12.0);
-            maxit = 200 * n_sp, ftol = 1e-9)
+        _nelder_mead!(
+            crit, clamp.(penalty.sp[free_idx], -12.0, 12.0);
+            maxit = 200 * n_sp, ftol = 1.0e-9
+        )
     end
 
     penalty.sp .= best_sp[]
     total_penalty!(S_total, penalty, penalty.sp, p)
     final_result = if is_gaussian_identity
-        pirls_gaussian(X, y, S_total, XtWX_cached, Xty_cached;
-            weights = weights)
+        pirls_gaussian(
+            X, y, S_total, XtWX_cached, Xty_cached;
+            weights = weights
+        )
     else
-        pirls(X, y, S_total, family, link;
+        pirls(
+            X, y, S_total, family, link;
             weights = weights, offset = offset, start = prev_coef[],
-            control = control)
+            control = control
+        )
     end
     if control.trace
-        println("$(method) optimization: score=$(best_score[]), " *
-                "sp=[$(join([@sprintf("%.4f", exp(s)) for s in penalty.sp], ", "))]")
+        println(
+            "$(method) optimization: score=$(best_score[]), " *
+                "sp=[$(join([@sprintf("%.4f", exp(s)) for s in penalty.sp], ", "))]"
+        )
     end
     return copy(penalty.sp), final_result, isfinite(best_score[]), 0
 end
@@ -488,8 +548,10 @@ Minimal Nelder–Mead simplex minimizer (no derivative information).
 Returns the best point found. Used for direct GCV/UBRE optimization, where
 each evaluation involves a P-IRLS refit, so the dimension is small.
 """
-function _nelder_mead!(f, x0::Vector{Float64};
-    maxit::Int = 500, ftol::Float64 = 1e-9, step::Float64 = 1.0)
+function _nelder_mead!(
+        f, x0::Vector{Float64};
+        maxit::Int = 500, ftol::Float64 = 1.0e-9, step::Float64 = 1.0
+    )
 
     n = length(x0)
     n == 0 && return x0
@@ -551,9 +613,11 @@ end
 Compute the EFS smoothing parameter update (Wood & Fasiolo 2017, eq. 5).
 Returns new `log_sp` vector. `mult` scales the step in log-space (1.0 = full).
 """
-function _efs_sp_update(log_sp::Vector{Float64}, beta::Vector{Float64},
-    Ainv::Matrix{Float64}, penalty::PenaltySetup,
-    scale_est::Float64, mult::Float64)
+function _efs_sp_update(
+        log_sp::Vector{Float64}, beta::Vector{Float64},
+        Ainv::Matrix{Float64}, penalty::PenaltySetup,
+        scale_est::Float64, mult::Float64
+    )
 
     log_sp_new = copy(log_sp)
     sp_idx = 1
@@ -596,18 +660,23 @@ function _efs_sp_update(log_sp::Vector{Float64}, beta::Vector{Float64},
                 # β̂ (numerically) in the null space of Sⱼ: the REML optimum
                 # sends λⱼ → ∞; take a bounded step toward the upper limit
                 # (mgcv's efsud pushes to the boundary) instead of freezing.
-                log_sp_new[sp_idx] = clamp(log_sp[sp_idx] + 5.0 * mult,
-                    -LOG_SP_BOUND, LOG_SP_BOUND)
+                log_sp_new[sp_idx] = clamp(
+                    log_sp[sp_idx] + 5.0 * mult,
+                    -LOG_SP_BOUND, LOG_SP_BOUND
+                )
             elseif a > 0
                 r = scale_est * a / bSb
                 log_sp_new[sp_idx] = clamp(
-                    log_sp[sp_idx] + log(max(r, 1e-15)) * mult, -LOG_SP_BOUND, LOG_SP_BOUND)
+                    log_sp[sp_idx] + log(max(r, 1.0e-15)) * mult, -LOG_SP_BOUND, LOG_SP_BOUND
+                )
             else
                 # a ≤ 0: the update target is on the λⱼ → 0 boundary; take a
                 # bounded downward step (the step-acceptance check in the
                 # caller rejects it if the criterion worsens).
-                log_sp_new[sp_idx] = clamp(log_sp[sp_idx] - 5.0 * mult,
-                    -LOG_SP_BOUND, LOG_SP_BOUND)
+                log_sp_new[sp_idx] = clamp(
+                    log_sp[sp_idx] - 5.0 * mult,
+                    -LOG_SP_BOUND, LOG_SP_BOUND
+                )
             end
 
             sp_idx += 1
@@ -651,12 +720,14 @@ end
 Compute the REML score at given `log_sp`, using current PIRLS result for β, w.
 Used for EFS step halving when XtWX is not cached.
 """
-function _efs_reml_score(X::Matrix{Float64}, y::Vector{Float64},
-    log_sp::Vector{Float64}, penalty::PenaltySetup,
-    family::UnivariateDistribution, link::GLM.Link,
-    weights::Vector{Float64}, pirls_result::PirlsResult,
-    method::Symbol, scale_est::Float64, gamma::Float64,
-    n::Int, p::Int)
+function _efs_reml_score(
+        X::Matrix{Float64}, y::Vector{Float64},
+        log_sp::Vector{Float64}, penalty::PenaltySetup,
+        family::UnivariateDistribution, link::GLM.Link,
+        weights::Vector{Float64}, pirls_result::PirlsResult,
+        method::Symbol, scale_est::Float64, gamma::Float64,
+        n::Int, p::Int
+    )
 
     beta = pirls_result.coefficients
     w = pirls_result.working_weights
@@ -666,8 +737,10 @@ function _efs_reml_score(X::Matrix{Float64}, y::Vector{Float64},
     XtWX = X' * Diagonal(w) * X
     ls = _log_saturated_likelihood(family, y, weights, scale_est)
 
-    return _conditional_reml(log_sp, XtWX, beta, dev, penalty,
-        scale_est, n, p, edf_total, method, gamma, ls)
+    return _conditional_reml(
+        log_sp, XtWX, beta, dev, penalty,
+        scale_est, n, p, edf_total, method, gamma, ls
+    )
 end
 
 # ============================================================================
@@ -681,34 +754,41 @@ end
 Outer iteration for extended families. Uses EFS updates with
 `pirls_extended` and periodic extra-parameter estimation.
 """
-function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth},
-    penalty::PenaltySetup,
-    family::ExtendedFamily, link::GLM.Link;
-    method::Symbol = :REML,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    control::GamControl = gam_control(),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    Ain = nothing,
-    bin = nothing,
-    Aeq = nothing,
-    beq = nothing)
+function outer_iteration(
+        X::Matrix{Float64}, y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth},
+        penalty::PenaltySetup,
+        family::ExtendedFamily, link::GLM.Link;
+        method::Symbol = :REML,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        control::GamControl = gam_control(),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing
+    )
 
     n, p = size(X)
     n_sp = length(penalty.sp)
 
     if method == :GCV || method == :UBRE || method == :NCV
-        throw(ArgumentError(
-            "Extended families support method = :REML or :ML only " *
-            "(got :$method)"))
+        throw(
+            ArgumentError(
+                "Extended families support method = :REML or :ML only " *
+                    "(got :$method)"
+            )
+        )
     end
 
     if n_sp == 0 || all(penalty.fixed)
         S_total = total_penalty(penalty, penalty.sp, p)
-        result = pirls_extended(X, y, S_total, family, link;
+        result = pirls_extended(
+            X, y, S_total, family, link;
             weights = weights, offset = offset, start = start, control = control,
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq)
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq
+        )
         # With no free smoothing parameters there is no outer EFS loop to
         # alternate with, so converge the family's extra parameter (NB θ,
         # Tweedie p, Beta φ) here by alternating refits — pirls_extended's
@@ -719,12 +799,14 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
             # cycle alternates β̂ and θ̂ until θ̂ is stationary across cycles.
             for _ in 1:10
                 theta_old = _extra_param_value(family)
-                result = pirls_extended(X, y, S_total, family, link;
+                result = pirls_extended(
+                    X, y, S_total, family, link;
                     weights = weights, offset = offset,
                     start = result.coefficients, control = control,
-                    Ain = Ain, bin = bin, Aeq = Aeq, beq = beq)
+                    Ain = Ain, bin = bin, Aeq = Aeq, beq = beq
+                )
                 abs(_extra_param_value(family) - theta_old) <=
-                    1e-4 * (abs(theta_old) + 1e-8) && break
+                    1.0e-4 * (abs(theta_old) + 1.0e-8) && break
             end
         end
         return penalty.sp, result, true, 0
@@ -748,9 +830,11 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
         total_penalty!(S_total, penalty, log_sp, p)
 
         pirls_start = prev_result === nothing ? start : prev_result.coefficients
-        result = pirls_extended(X, y, S_total, family, link;
+        result = pirls_extended(
+            X, y, S_total, family, link;
             weights = weights, offset = offset, start = pirls_start, control = control,
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq)
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq
+        )
 
         if !result.converged && control.trace
             @warn "P-IRLS did not converge at outer iteration $outer_iter"
@@ -762,8 +846,10 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
         dev = result.deviance
         edf_total = sum(result.edf_vec)
         if _needs_scale_estimate(family)
-            scale_est = max(result.pearson / max(n - edf_total, 1.0),
-                _scale_floor(y))
+            scale_est = max(
+                result.pearson / max(n - edf_total, 1.0),
+                _scale_floor(y)
+            )
         else
             scale_est = 1.0
         end
@@ -780,8 +866,10 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
         Ainv = Ainv_buf
 
         # EFS update
-        log_sp_new = _efs_sp_update(log_sp, beta, Ainv, penalty,
-            scale_est, efs_mult)
+        log_sp_new = _efs_sp_update(
+            log_sp, beta, Ainv, penalty,
+            scale_est, efs_mult
+        )
         max_change = maximum(abs.(log_sp_new .- log_sp))
 
         # Step halving via the conditional REML criterion (β, W held fixed),
@@ -792,21 +880,29 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
             @inbounds for j in 1:p, k in 1:p
                 XtWX_cur_buf[j, k] = A_buf[j, k] - S_total[j, k]
             end
-            reml_old = _conditional_reml(log_sp, XtWX_cur_buf, beta, dev,
+            reml_old = _conditional_reml(
+                log_sp, XtWX_cur_buf, beta, dev,
                 penalty, scale_est, n, p, edf_total, method,
-                control.gamma, 0.0)
-            reml_new = _conditional_reml(log_sp_new, XtWX_cur_buf, beta, dev,
+                control.gamma, 0.0
+            )
+            reml_new = _conditional_reml(
+                log_sp_new, XtWX_cur_buf, beta, dev,
                 penalty, scale_est, n, p, edf_total, method,
-                control.gamma, 0.0)
+                control.gamma, 0.0
+            )
 
             if reml_new > reml_old + control.epsilon * abs(reml_old)
                 for _halve in 1:4
                     efs_mult *= 0.5
-                    log_sp_new = _efs_sp_update(log_sp, beta, Ainv, penalty,
-                        scale_est, efs_mult)
-                    reml_new = _conditional_reml(log_sp_new, XtWX_cur_buf,
+                    log_sp_new = _efs_sp_update(
+                        log_sp, beta, Ainv, penalty,
+                        scale_est, efs_mult
+                    )
+                    reml_new = _conditional_reml(
+                        log_sp_new, XtWX_cur_buf,
                         beta, dev, penalty, scale_est, n, p, edf_total,
-                        method, control.gamma, 0.0)
+                        method, control.gamma, 0.0
+                    )
                     reml_new <= reml_old + control.epsilon * abs(reml_old) &&
                         break
                 end
@@ -817,15 +913,17 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
 
             # Score-based convergence, matching the standard-family path.
             flat = abs(reml_new - reml_old) <
-                   control.epsilon * (abs(reml_old) + 0.1)
+                control.epsilon * (abs(reml_old) + 0.1)
             _flat_score_stop!(flat_score, flat, edf_total) && (max_change = 0.0)
         end
 
         if control.trace
-            println("Outer iter $outer_iter: " *
+            println(
+                "Outer iter $outer_iter: " *
                     "sp=[$(join([@sprintf("%.4f", exp(s)) for s in log_sp_new], ", "))]" *
-                    ", edf=$(round(edf_total; digits=2))" *
-                    ", max_change=$(@sprintf("%.6f", max_change))")
+                    ", edf=$(round(edf_total; digits = 2))" *
+                    ", max_change=$(@sprintf("%.6f", max_change))"
+            )
         end
 
         log_sp .= log_sp_new
@@ -840,7 +938,7 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
 
         # Convergence: SP change small OR deviance change negligible (stable fit)
         sp_converged = max_change < control.epsilon * 10
-        dev_converged = outer_iter > 3 && max_change < 1e-4 &&
+        dev_converged = outer_iter > 3 && max_change < 1.0e-4 &&
             prev_dev_change < control.epsilon * abs(dev)
         if sp_converged || dev_converged
             outer_converged = true
@@ -854,11 +952,13 @@ function outer_iteration(X::Matrix{Float64}, y::Vector{Float64},
     # Final P-IRLS with converged parameters
     penalty.sp .= log_sp
     total_penalty!(S_total, penalty, log_sp, p)
-    final_result = pirls_extended(X, y, S_total, family, link;
+    final_result = pirls_extended(
+        X, y, S_total, family, link;
         weights = weights, offset = offset,
         start = prev_result === nothing ? start : prev_result.coefficients,
         control = control,
-        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq)
+        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq
+    )
 
     # A fit whose score went flat before `outer_maxit` ran out has converged in the
     # criterion, which is what the first flat step used to report.
@@ -884,7 +984,7 @@ function _protected_cholesky_any(A::AbstractMatrix)
         e isa LinearAlgebra.PosDefException || rethrow()
     end
     p = size(A, 1)
-    ridge = max(tr(A) / p, one(eltype(A))) * 1e-10
+    ridge = max(tr(A) / p, one(eltype(A))) * 1.0e-10
     for _ in 1:8
         try
             return cholesky(Symmetric(A + ridge * I))
@@ -906,11 +1006,13 @@ function differentiable via ForwardDiff w.r.t. `log_sp`.
 
 `ls` is the precomputed log saturated likelihood (constant w.r.t. log_sp).
 """
-function _conditional_reml(log_sp::AbstractVector, XtWX::Matrix{Float64},
-    beta::Vector{Float64}, dev::Float64,
-    penalty::PenaltySetup, scale_est::Float64,
-    n::Int, p::Int, edf_total::Float64,
-    method::Symbol, gamma::Float64, ls::Float64)
+function _conditional_reml(
+        log_sp::AbstractVector, XtWX::Matrix{Float64},
+        beta::Vector{Float64}, dev::Float64,
+        penalty::PenaltySetup, scale_est::Float64,
+        n::Int, p::Int, edf_total::Float64,
+        method::Symbol, gamma::Float64, ls::Float64
+    )
 
     T = eltype(log_sp)
     S_total = total_penalty(penalty, log_sp, p)
@@ -951,11 +1053,11 @@ function _conditional_reml(log_sp::AbstractVector, XtWX::Matrix{Float64},
     # REML/ML score (ls is constant w.r.t. log_sp, precomputed by caller)
     if method == :REML
         return (Dp / (2 * scale_est) - ls) / gamma +
-               T(0.5) * log_det_A - T(0.5) * log_det_S -
-               T(0.5) * Mp * (log(T(2π) * scale_est) - log(T(gamma)))
+            T(0.5) * log_det_A - T(0.5) * log_det_S -
+            T(0.5) * Mp * (log(T(2π) * scale_est) - log(T(gamma)))
     else  # :ML
         return (Dp / (2 * scale_est) - ls) / gamma +
-               T(0.5) * log_det_A - T(0.5) * log_det_S
+            T(0.5) * log_det_A - T(0.5) * log_det_S
     end
 end
 
@@ -968,14 +1070,16 @@ Returns `(log_sp_new, max_change, score_change)`, where `score_change` is how
 much the *conditional* score moved over the accepted step — the caller needs it
 to recognise a flat ridge, see `outer_iteration`.
 """
-function _newton_sp_update(log_sp::Vector{Float64},
-    X::Matrix{Float64}, beta::Vector{Float64},
-    w::Vector{Float64}, dev::Float64,
-    penalty::PenaltySetup,
-    family, method::Symbol, scale_est::Float64,
-    n::Int, p::Int, edf_total::Float64,
-    y::Vector{Float64},
-    weights::Vector{Float64}, control::GamControl)
+function _newton_sp_update(
+        log_sp::Vector{Float64},
+        X::Matrix{Float64}, beta::Vector{Float64},
+        w::Vector{Float64}, dev::Float64,
+        penalty::PenaltySetup,
+        family, method::Symbol, scale_est::Float64,
+        n::Int, p::Int, edf_total::Float64,
+        y::Vector{Float64},
+        weights::Vector{Float64}, control::GamControl
+    )
 
     n_sp = length(log_sp)
     gamma = control.gamma
@@ -992,8 +1096,10 @@ function _newton_sp_update(log_sp::Vector{Float64},
         _log_saturated_likelihood(family, y, weights, scale_est)
 
     # Compute gradient and Hessian via ForwardDiff
-    reml_fn = lsp -> _conditional_reml(lsp, XtWX, beta, dev, penalty,
-        scale_est, n, p, edf_total, method, gamma, ls)
+    reml_fn = lsp -> _conditional_reml(
+        lsp, XtWX, beta, dev, penalty,
+        scale_est, n, p, edf_total, method, gamma, ls
+    )
 
     grad = ForwardDiff.gradient(reml_fn, log_sp)
     hess = ForwardDiff.hessian(reml_fn, log_sp)
@@ -1002,7 +1108,7 @@ function _newton_sp_update(log_sp::Vector{Float64},
     # (same approach as mgcv's fast.REML.fit Newton step)
     eh = eigen(Symmetric(hess[free, free]))
     ev = copy(eh.values)
-    min_ev = maximum(abs.(ev)) * 1e-6
+    min_ev = maximum(abs.(ev)) * 1.0e-6
     @inbounds for i in eachindex(ev)
         ev[i] = max(abs(ev[i]), min_ev)
     end
@@ -1013,8 +1119,10 @@ function _newton_sp_update(log_sp::Vector{Float64},
     step .= clamp.(step, -5.0, 5.0)
 
     # Bounds constrain optimization, not user-fixed values.
-    log_sp_new = ifelse.(penalty.fixed, log_sp,
-        clamp.(log_sp .+ step, -LOG_SP_BOUND, LOG_SP_BOUND))
+    log_sp_new = ifelse.(
+        penalty.fixed, log_sp,
+        clamp.(log_sp .+ step, -LOG_SP_BOUND, LOG_SP_BOUND)
+    )
 
     # Step halving if score increases
     cur_score = reml_fn(log_sp)
@@ -1022,8 +1130,10 @@ function _newton_sp_update(log_sp::Vector{Float64},
     for _ in 1:30
         trial_score <= cur_score && break
         step .*= 0.5
-        log_sp_new .= ifelse.(penalty.fixed, log_sp,
-            clamp.(log_sp .+ step, -LOG_SP_BOUND, LOG_SP_BOUND))
+        log_sp_new .= ifelse.(
+            penalty.fixed, log_sp,
+            clamp.(log_sp .+ step, -LOG_SP_BOUND, LOG_SP_BOUND)
+        )
         trial_score = reml_fn(log_sp_new)
     end
 
@@ -1032,7 +1142,7 @@ function _newton_sp_update(log_sp::Vector{Float64},
     # the same conditional score the EFS branch compares, so the two optimizers
     # apply the identical convergence rule.
     score_change = abs(trial_score - cur_score) /
-                   (abs(cur_score) + 0.1)
+        (abs(cur_score) + 0.1)
     return log_sp_new, max_change, score_change
 end
 
@@ -1053,8 +1163,10 @@ This exists because NCV's criterion is expensive (a P-IRLS refit plus an
 `O(p²)` solve per fold per evaluation), so halving the number of evaluations
 is worth more here than the simplicity of a simplex method.
 """
-function _bfgs_sp!(fg, x0::Vector{Float64};
-    maxit::Int = 100, gtol::Float64 = 1e-7, ftol::Float64 = 1e-10)
+function _bfgs_sp!(
+        fg, x0::Vector{Float64};
+        maxit::Int = 100, gtol::Float64 = 1.0e-7, ftol::Float64 = 1.0e-10
+    )
 
     n = length(x0)
     n == 0 && return (x0, first(fg(x0)), true)
@@ -1099,7 +1211,7 @@ function _bfgs_sp!(fg, x0::Vector{Float64};
         for _ in 1:25
             xt = x .+ step .* pdir
             ft, gt = fg(xt)
-            if isfinite(ft) && ft <= f + 1e-4 * step * gp && all(isfinite, gt)
+            if isfinite(ft) && ft <= f + 1.0e-4 * step * gp && all(isfinite, gt)
                 fnew, gnew = ft, gt
                 x .= xt
                 found = true
@@ -1112,13 +1224,15 @@ function _bfgs_sp!(fg, x0::Vector{Float64};
         s = step .* pdir
         yv = gnew .- g
         sy = dot(s, yv)
-        if sy > 1e-12
+        if sy > 1.0e-12
             rho = 1.0 / sy
             Hy = Hinv * yv
             yHy = dot(yv, Hy)
             for i in 1:n, j in 1:n
-                Hinv[i, j] += rho * ((1.0 + rho * yHy) * s[i] * s[j] -
-                                     (Hy[i] * s[j] + s[i] * Hy[j]))
+                Hinv[i, j] += rho * (
+                    (1.0 + rho * yHy) * s[i] * s[j] -
+                        (Hy[i] * s[j] + s[i] * Hy[j])
+                )
             end
         end
 

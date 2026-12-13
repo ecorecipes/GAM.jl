@@ -29,7 +29,7 @@ const fp_rng = MersenneTwister(456)
         x = collect(range(0.1, 5.0; length = n))
         data = (x = x,)
 
-        spec = s(:x, bs = :fp, k = 10, fx = true, xt = Dict{Symbol,Any}(:degree => 1))
+        spec = s(:x, bs = :fp, k = 10, fx = true, xt = Dict{Symbol, Any}(:degree => 1))
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth
@@ -43,8 +43,10 @@ const fp_rng = MersenneTwister(456)
         data = (x = x,)
 
         # Provide response hint for power selection
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 1, :y => y))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 1, :y => y)
+        )
         sm = smooth_construct(spec, data)
 
         powers = sm.predict_cache.powers
@@ -58,8 +60,10 @@ const fp_rng = MersenneTwister(456)
         y = 2.0 .* x .+ 0.5 .* x .^ 2 .+ 0.1 .* randn(fp_rng, n)
         data = (x = x,)
 
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 2, :y => y))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 2, :y => y)
+        )
         sm = smooth_construct(spec, data)
 
         powers = sm.predict_cache.powers
@@ -75,8 +79,10 @@ const fp_rng = MersenneTwister(456)
         y = 3.0 .* log.(x) .+ 0.01 .* randn(fp_rng, n)
         data = (x = x,)
 
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 1, :y => y))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 1, :y => y)
+        )
         sm = smooth_construct(spec, data)
 
         powers = sm.predict_cache.powers
@@ -89,8 +95,10 @@ const fp_rng = MersenneTwister(456)
         x = collect(range(0.5, 5.0; length = n))
         data = (x = x,)
 
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 2))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 2)
+        )
         sm = smooth_construct(spec, data)
 
         # Predict at new points
@@ -130,8 +138,10 @@ const fp_rng = MersenneTwister(456)
         data = (x = x,)
 
         custom_powers = [1.0, 2.0, 3.0]
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 1, :powers => custom_powers, :y => y))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 1, :powers => custom_powers, :y => y)
+        )
         sm = smooth_construct(spec, data)
 
         powers = sm.predict_cache.powers
@@ -144,8 +154,10 @@ const fp_rng = MersenneTwister(456)
         y = 2.0 .* sqrt.(x) .+ 0.3 .* randn(fp_rng, n)
         data = (x = x, y = y)
 
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 1, :y => y))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 1, :y => y)
+        )
         sm = smooth_construct(spec, data)
 
         # Simple regression with FP basis
@@ -166,8 +178,10 @@ const fp_rng = MersenneTwister(456)
         y = x .* log.(x) .+ 0.01 .* randn(fp_rng, n)
         data = (x = x,)
 
-        spec = s(:x, bs = :fp, k = 10, fx = true,
-            xt = Dict{Symbol,Any}(:degree => 2, :y => y))
+        spec = s(
+            :x, bs = :fp, k = 10, fx = true,
+            xt = Dict{Symbol, Any}(:degree => 2, :y => y)
+        )
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth

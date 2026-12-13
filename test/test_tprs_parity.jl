@@ -19,14 +19,18 @@
 # runtests.jl; everything here is R-free.
 
 @testset "TPRS parity" begin
-    tpf(k; bs = :tp, sp = nothing) = GAM.GamFormula(:y, Symbol[], true,
-        GAM.SmoothSpec[GAM.s(:x; k = k, bs = bs, sp = sp)])
+    tpf(k; bs = :tp, sp = nothing) = GAM.GamFormula(
+        :y, Symbol[], true,
+        GAM.SmoothSpec[GAM.s(:x; k = k, bs = bs, sp = sp)]
+    )
 
     # Deterministic data — no RNG, so these are exactly reproducible.
     mkdata(n; shift = 0.0) = begin
         xb = collect((1:n) ./ (n + 1))
-        DataFrame(x = xb .+ shift,
-            y = sin.(2π .* xb) .+ 0.3 .* sin.(37 .* (1:n)))
+        DataFrame(
+            x = xb .+ shift,
+            y = sin.(2π .* xb) .+ 0.3 .* sin.(37 .* (1:n))
+        )
     end
 
     @testset "translation invariance" begin
@@ -36,9 +40,9 @@
         m0 = gam(tpf(10), mkdata(200))
         for δ in (100.0, -37.5, 1.0e4)
             mδ = gam(tpf(10), mkdata(200; shift = δ))
-            @test exp(mδ.sp[1]) ≈ exp(m0.sp[1]) rtol = 1e-8
-            @test sum(GAM.edf(mδ)) ≈ sum(GAM.edf(m0)) rtol = 1e-8
-            @test deviance(mδ) ≈ deviance(m0) rtol = 1e-8
+            @test exp(mδ.sp[1]) ≈ exp(m0.sp[1]) rtol = 1.0e-8
+            @test sum(GAM.edf(mδ)) ≈ sum(GAM.edf(m0)) rtol = 1.0e-8
+            @test deviance(mδ) ≈ deviance(m0) rtol = 1.0e-8
         end
     end
 
@@ -48,7 +52,7 @@
         # distances would be right but the null-space polynomials wrong.
         df = mkdata(150; shift = 250.0)
         m = gam(tpf(10), df)
-        @test predict(m, df; type = :response) ≈ fitted(m) atol = 1e-9
+        @test predict(m, df; type = :response) ≈ fitted(m) atol = 1.0e-9
     end
 
     @testset "knot rule follows mgcv's max.knots" begin
@@ -73,8 +77,8 @@
         # come back in the units the user supplied.
         df = mkdata(300; shift = 500.0)
         sm = smooth_construct(GAM.s(:x; k = 10, bs = :tp), df)
-        @test minimum(sm.knots) ≈ minimum(df.x) atol = 1e-9
-        @test maximum(sm.knots) ≈ maximum(df.x) atol = 1e-9
+        @test minimum(sm.knots) ≈ minimum(df.x) atol = 1.0e-9
+        @test maximum(sm.knots) ≈ maximum(df.x) atol = 1.0e-9
     end
 
     @testset "Lanczos agrees with the dense eigensolver" begin
@@ -93,12 +97,12 @@
         # 1.5e-9). They are deliberately tight: the trailing eigenpair is the
         # least converged, and a regression there would silently perturb the
         # last basis column rather than fail loudly.
-        @test vl ≈ vd rtol = 1e-9
+        @test vl ≈ vd rtol = 1.0e-9
         # Eigenvectors are only defined up to sign, so compare the projectors.
-        @test Ul * Ul' ≈ Ud * Ud' atol = 1e-7
-        @test Ul' * Ul ≈ I atol = 1e-9        # orthonormal
+        @test Ul * Ul' ≈ Ud * Ud' atol = 1.0e-7
+        @test Ul' * Ul ≈ I atol = 1.0e-9        # orthonormal
         for j in 1:k                           # genuine eigenpairs
-            @test E * Ul[:, j] ≈ vl[j] .* Ul[:, j] atol = 1e-9
+            @test E * Ul[:, j] ≈ vl[j] .* Ul[:, j] atol = 1.0e-9
         end
     end
 
@@ -110,8 +114,8 @@
         df = mkdata(200)
         mfree = gam(tpf(10), df)
         mfix = gam(tpf(10; sp = exp(mfree.sp[1])), df)
-        @test sum(GAM.edf(mfix)) ≈ sum(GAM.edf(mfree)) rtol = 1e-6
-        @test deviance(mfix) ≈ deviance(mfree) rtol = 1e-6
+        @test sum(GAM.edf(mfix)) ≈ sum(GAM.edf(mfree)) rtol = 1.0e-6
+        @test deviance(mfix) ≈ deviance(mfree) rtol = 1.0e-6
     end
 
     # Not TPRS, but this file is where the basis-parameterization invariants
@@ -125,14 +129,18 @@
             merge!(sp.xt, xt)
             GAM.GamFormula(:y, Symbol[], true, GAM.SmoothSpec[sp])
         end
-        df = DataFrame(x = collect(range(0, 1; length = 150)),
-            y = sin.(2π .* range(0, 1; length = 150)))
-        for xt in (Dict{Symbol, Any}(),
-                   Dict{Symbol, Any}(:corfun => :mgcv_m32),
-                   Dict{Symbol, Any}(:corfun => :matern52),
-                   Dict{Symbol, Any}(:corfun => :mgcv_m32, :scale => 2.0))
+        df = DataFrame(
+            x = collect(range(0, 1; length = 150)),
+            y = sin.(2π .* range(0, 1; length = 150))
+        )
+        for xt in (
+                Dict{Symbol, Any}(),
+                Dict{Symbol, Any}(:corfun => :mgcv_m32),
+                Dict{Symbol, Any}(:corfun => :matern52),
+                Dict{Symbol, Any}(:corfun => :mgcv_m32, :scale => 2.0),
+            )
             m = gam(gpf(; xt = xt), df)
-            @test predict(m, df; type = :response) ≈ fitted(m) atol = 1e-8
+            @test predict(m, df; type = :response) ≈ fitted(m) atol = 1.0e-8
         end
         # GAM.jl's default is now mgcv's √3-free type 3, so it must agree with
         # `:mgcv_m32` exactly and differ from the √3-carrying `:matern32`.
@@ -159,9 +167,13 @@
         # Default IS mgcv's type 3, elementwise.
         @test maximum(abs.(c_std.X .- c_mgcv.X)) == 0.0
         # …and the √3-carrying Matérn is a genuinely different basis.
-        @test maximum(abs.(c_std.X .- c_m32.X)) > 1e-3
-        @test maximum(abs.(GAM.penalty_matrices(c_std)[1] .-
-                           GAM.penalty_matrices(c_m32)[1])) > 1e-3
+        @test maximum(abs.(c_std.X .- c_m32.X)) > 1.0e-3
+        @test maximum(
+            abs.(
+                GAM.penalty_matrices(c_std)[1] .-
+                    GAM.penalty_matrices(c_m32)[1]
+            )
+        ) > 1.0e-3
     end
 
     @testset "bs=:ds is a real Duchon basis, not a tp alias" begin
@@ -173,7 +185,7 @@
         m_ds = @test_logs min_level = Base.CoreLogging.Warn gam(tpf(10; bs = :ds), d)
         m_tp = gam(tpf(10; bs = :tp), d)
         @test size(GAM.model_matrix(m_ds)) == size(GAM.model_matrix(m_tp))
-        @test maximum(abs.(GAM.model_matrix(m_ds) .- GAM.model_matrix(m_tp))) > 1e-3
+        @test maximum(abs.(GAM.model_matrix(m_ds) .- GAM.model_matrix(m_tp))) > 1.0e-3
     end
 
     # ── mgcv parameterization: what makes `sp` transferable ──────────────────
@@ -197,19 +209,19 @@
             Uhh = GAM._mgcv_qt(A)
             Q = Matrix{Float64}(I, Ac, Ac)
             GAM._hq_mult_right!(Q, Uhh)
-            @test maximum(abs.(Q' * Q - I)) < 1e-12          # orthogonal
+            @test maximum(abs.(Q' * Q - I)) < 1.0e-12          # orthogonal
             AQ = A * Q
-            @test maximum(abs.(AQ[:, 1:(Ac - Ar)])) < 1e-11  # null block
+            @test maximum(abs.(AQ[:, 1:(Ac - Ar)])) < 1.0e-11  # null block
             # reverse lower triangular: entries with (i-1)+(j-1) < Ar-1 vanish
             Tb = AQ[:, (Ac - Ar + 1):Ac]
             for i in 1:Ar, j in 1:Ar
-                (i - 1) + (j - 1) < Ar - 1 && @test abs(Tb[i, j]) < 1e-11
+                (i - 1) + (j - 1) < Ar - 1 && @test abs(Tb[i, j]) < 1.0e-11
             end
             # _mgcv_null_space returns exactly that leading block
             Z = GAM._mgcv_null_space(A, Ac, Ar)
             @test size(Z) == (Ac, Ac - Ar)
-            @test maximum(abs.(A * Z)) < 1e-11
-            @test maximum(abs.(Z' * Z - I)) < 1e-12
+            @test maximum(abs.(A * Z)) < 1.0e-11
+            @test maximum(abs.(Z' * Z - I)) < 1.0e-12
         end
     end
 
@@ -245,7 +257,7 @@
         @test length(unique(e)) == 6
         # d=3, m=2: constant plus the three linear terms, in coordinate order
         @test GAM._tps_monomial_exponents(3, 2) ==
-              [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]
+            [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]
     end
 
     @testset "penalty normalisation is stable across the basis" begin
@@ -254,13 +266,15 @@
         # reproducible run to run.
         function maS(df; k = 10, d1 = true)
             spec = d1 ? GAM.s(:x; k = k) : GAM.s(:x, :z; k = k)
-            sm = GAM._construct_tprs(spec, Tables.columntable(df), nothing;
-                absorb_cons = false)
+            sm = GAM._construct_tprs(
+                spec, Tables.columntable(df), nothing;
+                absorb_cons = false
+            )
             return opnorm(sm.S[1], 1) / opnorm(sm.X, Inf)^2
         end
         base = maS(mkdata(200))
-        @test maS(mkdata(200; shift = 100.0)) ≈ base rtol = 1e-10
-        @test maS(mkdata(200; shift = -37.5)) ≈ base rtol = 1e-10
+        @test maS(mkdata(200; shift = 100.0)) ≈ base rtol = 1.0e-10
+        @test maS(mkdata(200; shift = -37.5)) ≈ base rtol = 1.0e-10
         @test base > 0
     end
 
@@ -294,17 +308,17 @@
             # `==` here failed under `Pkg.test()`'s --check-bounds=yes, which
             # changes the reduction order. 1e-12 is still ~4000x tighter than
             # any difference that could matter downstream.
-            @test full.predict_cache.shift ≈ red.predict_cache.shift rtol = 1e-12
+            @test full.predict_cache.shift ≈ red.predict_cache.shift rtol = 1.0e-12
 
             # The reduced basis, row-selected back to the full data, is the
             # full basis. The residual ~1e-12 is the Nystrom-vs-data-as-knots
             # branch difference, not the weighting.
-            @test maximum(abs.(full.X .- red.X[rows, :])) < 1e-10
-            @test maximum(abs.(full.S[1] .- red.S[1])) < 1e-8
+            @test maximum(abs.(full.X .- red.X[rows, :])) < 1.0e-10
+            @test maximum(abs.(full.S[1] .- red.S[1])) < 1.0e-8
 
             # Control: without the weights this is wrong by ~1e-2, so the
             # assertions above cannot pass by accident.
-            @test maximum(abs.(full.X .- unweighted.X[rows, :])) > 1e-4
+            @test maximum(abs.(full.X .- unweighted.X[rows, :])) > 1.0e-4
         end
     end
 

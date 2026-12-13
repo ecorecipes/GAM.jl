@@ -14,8 +14,10 @@ using LinearAlgebra
 # ============================================================================
 
 """Compute global deviance = 2 * NLL from linear predictors."""
-function _global_deviance(family::MultiParameterFamily, y::AbstractVector,
-                          η_list::Vector{<:AbstractVector})
+function _global_deviance(
+        family::MultiParameterFamily, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     return 2.0 * nll_total(family, y, η_list)
 end
 
@@ -29,9 +31,11 @@ end
 Fill the full derivative matrix (gradient + Hessian in η-space).
 Returns the same `derivs` matrix for reuse.
 """
-function _param_derivs_eta!(family::MultiParameterFamily, y::AbstractVector,
-                            η_list::Vector{<:AbstractVector},
-                            derivs::Matrix{Float64})
+function _param_derivs_eta!(
+        family::MultiParameterFamily, y::AbstractVector,
+        η_list::Vector{<:AbstractVector},
+        derivs::Matrix{Float64}
+    )
     nll_derivs!(family, derivs, y, η_list)
     return derivs
 end
@@ -40,10 +44,12 @@ end
 # Helper: parameter-scale working responses for local smooth updates
 # ============================================================================
 
-@inline function _set_param_working_pair!(wk::Vector{Float64}, zk::Vector{Float64},
-                                          i::Int, η::Float64, score::Float64,
-                                          d2ldp2::Float64, dpdη::Float64)
-    w = clamp(-d2ldp2 * dpdη^2, 1e-10, 1e10)
+@inline function _set_param_working_pair!(
+        wk::Vector{Float64}, zk::Vector{Float64},
+        i::Int, η::Float64, score::Float64,
+        d2ldp2::Float64, dpdη::Float64
+    )
+    w = clamp(-d2ldp2 * dpdη^2, 1.0e-10, 1.0e10)
     wk[i] = w
     zk[i] = η + score * dpdη / w
     return nothing
@@ -59,11 +65,13 @@ end
 @inline _link_dinv(link::GLM.Link, η::Float64) =
     ForwardDiff.derivative(t -> _apply_link_inv(link, t), η)
 
-function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
-                                     family::DistFamily{<:Normal},
-                                     y::AbstractVector,
-                                     η_list::Vector{<:AbstractVector},
-                                     k::Int)
+function _local_ml_working_response!(
+        wk::Vector{Float64}, zk::Vector{Float64},
+        family::DistFamily{<:Normal},
+        y::AbstractVector,
+        η_list::Vector{<:AbstractVector},
+        k::Int
+    )
     if !(family.links[1] isa IdentityLink && family.links[2] isa LogLink)
         return _local_ml_working_response_ad!(wk, zk, family, y, η_list, k)
     end
@@ -87,11 +95,13 @@ function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
     return nothing
 end
 
-function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
-                                     family::GammaLocationScale,
-                                     y::AbstractVector,
-                                     η_list::Vector{<:AbstractVector},
-                                     k::Int)
+function _local_ml_working_response!(
+        wk::Vector{Float64}, zk::Vector{Float64},
+        family::GammaLocationScale,
+        y::AbstractVector,
+        η_list::Vector{<:AbstractVector},
+        k::Int
+    )
     if !(family.links[1] isa LogLink && family.links[2] isa LogLink)
         return _local_ml_working_response_ad!(wk, zk, family, y, η_list, k)
     end
@@ -99,7 +109,7 @@ function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
     η_mu = η_list[1]
     η_sigma = η_list[2]
     @inbounds for i in eachindex(y)
-        yi = max(y[i], 1e-300)
+        yi = max(y[i], 1.0e-300)
         μ = exp(η_mu[i])
         σ = exp(η_sigma[i])
         if k == 1
@@ -109,7 +119,7 @@ function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
         else
             invσ2 = inv(σ^2)
             score = (2.0 / σ^3) *
-                    ((yi / μ) - log(yi) + log(μ) + log(σ^2) - 1.0 + digamma(invσ2))
+                ((yi / μ) - log(yi) + log(μ) + log(σ^2) - 1.0 + digamma(invσ2))
             d2ldp2 = (4.0 / σ^4) - (4.0 / σ^6) * trigamma(invσ2)
             _set_param_working_pair!(wk, zk, i, η_sigma[i], score, d2ldp2, σ)
         end
@@ -117,11 +127,13 @@ function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
     return nothing
 end
 
-function _local_ml_working_response_ad!(wk::Vector{Float64}, zk::Vector{Float64},
-                                        family::MultiParameterFamily,
-                                        y::AbstractVector,
-                                        η_list::Vector{<:AbstractVector},
-                                        k::Int)
+function _local_ml_working_response_ad!(
+        wk::Vector{Float64}, zk::Vector{Float64},
+        family::MultiParameterFamily,
+        y::AbstractVector,
+        η_list::Vector{<:AbstractVector},
+        k::Int
+    )
     links = getfield(family, :links)
     K = length(η_list)
 
@@ -142,18 +154,20 @@ function _local_ml_working_response_ad!(wk::Vector{Float64}, zk::Vector{Float64}
 
         grad_p = ForwardDiff.derivative(nll_of_pk, pk)
         hess_p = ForwardDiff.derivative(x -> ForwardDiff.derivative(nll_of_pk, x), pk)
-        w = clamp(hess_p * dpdη^2, 1e-10, 1e10)
+        w = clamp(hess_p * dpdη^2, 1.0e-10, 1.0e10)
         wk[i] = w
         zk[i] = ηk - grad_p * dpdη / w
     end
     return nothing
 end
 
-function _local_ml_working_response!(wk::Vector{Float64}, zk::Vector{Float64},
-                                     family::MultiParameterFamily,
-                                     y::AbstractVector,
-                                     η_list::Vector{<:AbstractVector},
-                                     k::Int)
+function _local_ml_working_response!(
+        wk::Vector{Float64}, zk::Vector{Float64},
+        family::MultiParameterFamily,
+        y::AbstractVector,
+        η_list::Vector{<:AbstractVector},
+        k::Int
+    )
     return _local_ml_working_response_ad!(wk, zk, family, y, η_list, k)
 end
 
@@ -167,13 +181,15 @@ end
 Solve penalized weighted least squares: (X'WX + S)β = X'Wz
 where W = diag(wk).
 """
-function _penalized_wls(Xk::Matrix{Float64}, wk::Vector{Float64},
-                        zk::Vector{Float64}, Sk::Matrix{Float64};
-                        Ain = nothing,
-                        bin = nothing,
-                        Aeq = nothing,
-                        beq = nothing,
-                        warm_start = nothing)
+function _penalized_wls(
+        Xk::Matrix{Float64}, wk::Vector{Float64},
+        zk::Vector{Float64}, Sk::Matrix{Float64};
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        warm_start = nothing
+    )
     pk = size(Xk, 2)
 
     # X'WX: form (sqrt(w) .* X)' * (sqrt(w) .* X) + S
@@ -204,9 +220,11 @@ function _penalized_wls(Xk::Matrix{Float64}, wk::Vector{Float64},
 
     has_constraints = (Ain !== nothing && size(Ain, 1) > 0) || (Aeq !== nothing && size(Aeq, 1) > 0)
     if has_constraints
-        return _solve_constrained_qp(XtWX, XtWz, Ain, bin, Aeq, beq;
+        return _solve_constrained_qp(
+            XtWX, XtWz, Ain, bin, Aeq, beq;
             warm_start = warm_start,
-            eps_abs = 1e-8, eps_rel = 1e-8)
+            eps_abs = 1.0e-8, eps_rel = 1.0e-8
+        )
     end
 
     F = _safe_cholesky(Symmetric(XtWX))
@@ -215,17 +233,19 @@ function _penalized_wls(Xk::Matrix{Float64}, wk::Vector{Float64},
     else
         # Fallback with diagonal perturbation
         for i in 1:pk
-            XtWX[i, i] += 1e-6
+            XtWX[i, i] += 1.0e-6
         end
         return Symmetric(XtWX) \ XtWz
     end
 end
 
-function _accept_gamlss_param_step!(family::MultiParameterFamily, y::AbstractVector,
-                                    η_list::Vector{<:AbstractVector}, β_k::Vector{Float64},
-                                    k::Int, η_target::Vector{Float64}, β_target::Vector{Float64},
-                                    base_dev::Float64, step::Float64,
-                                    gamlss_ctrl::GamlssControl)
+function _accept_gamlss_param_step!(
+        family::MultiParameterFamily, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}, β_k::Vector{Float64},
+        k::Int, η_target::Vector{Float64}, β_target::Vector{Float64},
+        base_dev::Float64, step::Float64,
+        gamlss_ctrl::GamlssControl
+    )
     η_old_k = copy(η_list[k])
     β_old_k = copy(β_k)
     dev_cand = base_dev
@@ -239,12 +259,13 @@ function _accept_gamlss_param_step!(family::MultiParameterFamily, y::AbstractVec
         end
 
         step *= 0.5
-        if step < 1e-10
+        if step < 1.0e-10
             copyto!(η_list[k], η_old_k)
             copyto!(β_k, β_old_k)
             return 0.0, base_dev, false
         end
     end
+    return
 end
 
 """
@@ -254,8 +275,10 @@ Like `_penalized_wls` but also returns effective degrees of freedom
 and weighted RSS = Σw(z - Xβ)².
 Uses SVD of augmented system [√W·X; √λ·D] like R gamlss pb().
 """
-function _penalized_wls_with_edf(Xk::Matrix{Float64}, wk::Vector{Float64},
-                                  zk::Vector{Float64}, Sk::Matrix{Float64})
+function _penalized_wls_with_edf(
+        Xk::Matrix{Float64}, wk::Vector{Float64},
+        zk::Vector{Float64}, Sk::Matrix{Float64}
+    )
     n = size(Xk, 1)
     pk = size(Xk, 2)
 
@@ -271,7 +294,7 @@ function _penalized_wls_with_edf(Xk::Matrix{Float64}, wk::Vector{Float64},
     # Augmented system: [R; √S] via SVD
     # Need square-root of Sk: use Cholesky or eigendecomposition
     eig = eigen(Symmetric(Sk))
-    pos = eig.values .> 1e-10 * max(maximum(abs, eig.values), 1e-20)
+    pos = eig.values .> 1.0e-10 * max(maximum(abs, eig.values), 1.0e-20)
     if any(pos)
         sqrtS = eig.vectors[:, pos] * Diagonal(sqrt.(eig.values[pos]))
         RD = vcat(R, Matrix(sqrtS'))
@@ -280,7 +303,7 @@ function _penalized_wls_with_edf(Xk::Matrix{Float64}, wk::Vector{Float64},
     end
 
     svdRD = svd(RD)
-    rank = count(s -> s > max(maximum(svdRD.S), 1e-20) * sqrt(eps()), svdRD.S)
+    rank = count(s -> s > max(maximum(svdRD.S), 1.0e-20) * sqrt(eps()), svdRD.S)
     U1 = svdRD.U[1:pk, 1:rank]
     y1 = U1' * Qy
     β_new = svdRD.V[:, 1:rank] * (y1 ./ svdRD.S[1:rank])
@@ -308,8 +331,10 @@ end
 Build per-parameter penalty matrices from the global penalty list Sl and log_sp.
 Returns S_k for each parameter k, sized p_k × p_k.
 """
-function _per_param_penalties(Sl::Vector{Matrix{Float64}}, log_sp::Vector{Float64},
-                              param_offsets::Vector{Int}, K::Int)
+function _per_param_penalties(
+        Sl::Vector{Matrix{Float64}}, log_sp::Vector{Float64},
+        param_offsets::Vector{Int}, K::Int
+    )
     S_list = Matrix{Float64}[]
     for k in 1:K
         s = param_offsets[k] + 1
@@ -335,10 +360,12 @@ end
 Update smoothing parameters for a single parameter k using EFS,
 after a penalized WLS solve.
 """
-function _efs_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
-                            β_k::Vector{Float64}, Xk::Matrix{Float64},
-                            wk::Vector{Float64}, Sk::Matrix{Float64},
-                            param_offsets::Vector{Int}, k::Int)
+function _efs_update_param!(
+        log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
+        β_k::Vector{Float64}, Xk::Matrix{Float64},
+        wk::Vector{Float64}, Sk::Matrix{Float64},
+        param_offsets::Vector{Int}, k::Int
+    )
     s = param_offsets[k] + 1
     e = param_offsets[k + 1]
     pk = e - s + 1
@@ -378,9 +405,10 @@ function _efs_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}}
         a = max(0.0, ldet_derivs[j] / λ - trAS)
         if a > 0 && bSb > eps()
             r = a / bSb
-            log_sp[j] = clamp(log_sp[j] + log(max(r, 1e-15)), -LOG_SP_BOUND, LOG_SP_BOUND)
+            log_sp[j] = clamp(log_sp[j] + log(max(r, 1.0e-15)), -LOG_SP_BOUND, LOG_SP_BOUND)
         end
     end
+    return
 end
 
 # ============================================================================
@@ -398,12 +426,14 @@ Local ML smoothing parameter update (R gamlss pb() style):
 _local_ml_penalty_order(sm::ConstructedSmooth) =
     max(sm.spec.m === nothing ? sm.null_dim : sm.spec.m, 0)
 
-function _local_ml_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
-                                  β_k::Vector{Float64}, Xk::Matrix{Float64},
-                                  wk::Vector{Float64}, zk::Vector{Float64},
-                                  smooths_k::Vector{ConstructedSmooth},
-                                  param_offsets::Vector{Int}, k::Int;
-                                  max_iter::Int=50, tol::Float64=1e-7)
+function _local_ml_update_param!(
+        log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
+        β_k::Vector{Float64}, Xk::Matrix{Float64},
+        wk::Vector{Float64}, zk::Vector{Float64},
+        smooths_k::Vector{ConstructedSmooth},
+        param_offsets::Vector{Int}, k::Int;
+        max_iter::Int = 50, tol::Float64 = 1.0e-7
+    )
     s = param_offsets[k] + 1
     e = param_offsets[k + 1]
     pk = e - s + 1
@@ -468,6 +498,7 @@ function _local_ml_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Floa
             end
         end
     end
+    return
 end
 
 """
@@ -476,11 +507,13 @@ end
 Local GAIC smoothing parameter update: minimize RSS + gaic_k * edf
 over λ using golden section search (R gamlss pb() style).
 """
-function _local_gaic_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
-                                    Xk::Matrix{Float64}, wk::Vector{Float64},
-                                    zk::Vector{Float64},
-                                    param_offsets::Vector{Int}, k::Int,
-                                    gaic_k::Float64)
+function _local_gaic_update_param!(
+        log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
+        Xk::Matrix{Float64}, wk::Vector{Float64},
+        zk::Vector{Float64},
+        param_offsets::Vector{Int}, k::Int,
+        gaic_k::Float64
+    )
     s = param_offsets[k] + 1
     e = param_offsets[k + 1]
     pk = e - s + 1
@@ -511,8 +544,9 @@ function _local_gaic_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Fl
         end
 
         # Golden section search on [-7, 7] (log scale)
-        log_sp[idx] = _golden_section_min(gaic_obj, -7.0, 7.0, 1e-4)
+        log_sp[idx] = _golden_section_min(gaic_obj, -7.0, 7.0, 1.0e-4)
     end
+    return
 end
 
 """
@@ -520,11 +554,13 @@ end
 
 Local GCV: minimize n*RSS/(n - gaic_k*edf)^2.
 """
-function _local_gcv_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
-                                   Xk::Matrix{Float64}, wk::Vector{Float64},
-                                   zk::Vector{Float64},
-                                   param_offsets::Vector{Int}, k::Int,
-                                   gaic_k::Float64)
+function _local_gcv_update_param!(
+        log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
+        Xk::Matrix{Float64}, wk::Vector{Float64},
+        zk::Vector{Float64},
+        param_offsets::Vector{Int}, k::Int,
+        gaic_k::Float64
+    )
     s = param_offsets[k] + 1
     e = param_offsets[k + 1]
     pk = e - s + 1
@@ -555,8 +591,9 @@ function _local_gcv_update_param!(log_sp::Vector{Float64}, Sl::Vector{Matrix{Flo
             return n * rss / (denom * denom)
         end
 
-        log_sp[idx] = _golden_section_min(gcv_obj, -7.0, 7.0, 1e-4)
+        log_sp[idx] = _golden_section_min(gcv_obj, -7.0, 7.0, 1.0e-4)
     end
+    return
 end
 
 """Golden section minimization on [a,b] with tolerance tol."""
@@ -582,18 +619,22 @@ end
 """
 Dispatch SP update based on method in GamlssControl.
 """
-function _sp_update_param!(gamlss_ctrl::GamlssControl,
-                            log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
-                            β_k::Vector{Float64}, Xk::Matrix{Float64},
-                            wk::Vector{Float64}, zk::Vector{Float64},
-                            Sk::Matrix{Float64}, smooths_k::Vector{ConstructedSmooth},
-                            param_offsets::Vector{Int}, k::Int)
+function _sp_update_param!(
+        gamlss_ctrl::GamlssControl,
+        log_sp::Vector{Float64}, Sl::Vector{Matrix{Float64}},
+        β_k::Vector{Float64}, Xk::Matrix{Float64},
+        wk::Vector{Float64}, zk::Vector{Float64},
+        Sk::Matrix{Float64}, smooths_k::Vector{ConstructedSmooth},
+        param_offsets::Vector{Int}, k::Int
+    )
     m = gamlss_ctrl.sp_method
-    if m == :efs
+    return if m == :efs
         _efs_update_param!(log_sp, Sl, β_k, Xk, wk, Sk, param_offsets, k)
     elseif m == :local_ml
-        _local_ml_update_param!(log_sp, Sl, β_k, Xk, wk, zk, smooths_k, param_offsets, k;
-            max_iter = 1)
+        _local_ml_update_param!(
+            log_sp, Sl, β_k, Xk, wk, zk, smooths_k, param_offsets, k;
+            max_iter = 1
+        )
     elseif m == :local_gaic
         _local_gaic_update_param!(log_sp, Sl, Xk, wk, zk, param_offsets, k, gamlss_ctrl.gaic_k)
     elseif m == :local_gcv
@@ -618,17 +659,19 @@ For each outer iteration, cycles through parameters k=1..K:
 4. Update η_k = X_k β_k with step halving if deviance increases
 5. Optionally update smoothing parameters via EFS per-parameter
 """
-function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
-                    X_list::Vector{Matrix{Float64}},
-                    smooths_list::Vector{Vector{ConstructedSmooth}},
-                    Sl::Vector{Matrix{Float64}},
-                    β_init::Vector{Float64}, log_sp::Vector{Float64},
-                    param_offsets::Vector{Int},
-                    ctrl::MPFitControl, gamlss_ctrl::GamlssControl,
-                    nsp::Int, Mp::Int, p::Int, n::Int;
-                    Ain_list, bin_list, Aeq_list, beq_list,
-                    sp_fixed::Bool=false,
-                    off_list = nothing)
+function gamlss_rs!(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}},
+        smooths_list::Vector{Vector{ConstructedSmooth}},
+        Sl::Vector{Matrix{Float64}},
+        β_init::Vector{Float64}, log_sp::Vector{Float64},
+        param_offsets::Vector{Int},
+        ctrl::MPFitControl, gamlss_ctrl::GamlssControl,
+        nsp::Int, Mp::Int, p::Int, n::Int;
+        Ain_list, bin_list, Aeq_list, beq_list,
+        sp_fixed::Bool = false,
+        off_list = nothing
+    )
     K = nparams(family)
     ncols = deriv_ncols(K)
     derivs = Matrix{Float64}(undef, n, ncols)
@@ -691,7 +734,7 @@ function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
                 # Use |h| for non-log-concave points (rather than clamping a
                 # negative curvature to 1e-10, which would produce a near-zero
                 # weight paired with an enormous pseudo-observation)
-                w = clamp(abs(h), 1e-10, 1e10)
+                w = clamp(abs(h), 1.0e-10, 1.0e10)
                 wk[i] = w
                 # Working response: Newton step in η-space
                 zk[i] = η_list[k][i] - g / w
@@ -704,9 +747,11 @@ function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
             beq_k = beq_list[k]
             feasible_k = _is_feasible(β_list[k], Ain_k, bin_k, Aeq_k, beq_k)
             zk_model = off_list === nothing ? zk : zk .- off_list[k]
-            β_new = _penalized_wls(X_list[k], wk, zk_model, S_list[k];
+            β_new = _penalized_wls(
+                X_list[k], wk, zk_model, S_list[k];
                 Ain = Ain_k, bin = bin_k, Aeq = Aeq_k, beq = beq_k,
-                warm_start = β_list[k])
+                warm_start = β_list[k]
+            )
             η_new = X_list[k] * β_new
             off_list === nothing || (η_new .+= off_list[k])
 
@@ -715,7 +760,8 @@ function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
             dev_base = dev
             if gamlss_ctrl.autostep && feasible_k
                 step, dev, _ = _accept_gamlss_param_step!(
-                    family, y, η_list, β_list[k], k, η_new, β_new, dev_base, step, gamlss_ctrl)
+                    family, y, η_list, β_list[k], k, η_new, β_new, dev_base, step, gamlss_ctrl
+                )
             else
                 η_old_k = copy(η_list[k])
                 β_old_k = copy(β_list[k])
@@ -730,8 +776,10 @@ function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
                     _local_ml_working_response!(wk, zk, family, y, η_list, k)
                 end
                 zk_sp = off_list === nothing ? zk : zk .- off_list[k]
-                _sp_update_param!(gamlss_ctrl, log_sp, Sl, β_list[k], X_list[k],
-                                   wk, zk_sp, S_list[k], smooths_list[k], param_offsets, k)
+                _sp_update_param!(
+                    gamlss_ctrl, log_sp, Sl, β_list[k], X_list[k],
+                    wk, zk_sp, S_list[k], smooths_list[k], param_offsets, k
+                )
                 S_list = _per_param_penalties(Sl, log_sp, param_offsets, K)
             end
         end
@@ -739,7 +787,7 @@ function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
         dev = _global_deviance(family, y, η_list)
 
         if gamlss_ctrl.trace
-            @info "RS outer $outer: deviance = $(round(dev, digits=4)), Δdev = $(round(dev_old - dev, sigdigits=3))"
+            @info "RS outer $outer: deviance = $(round(dev, digits = 4)), Δdev = $(round(dev_old - dev, sigdigits = 3))"
         end
 
         # RELATIVE, not absolute. `c_crit` defaults to 1e-4, which on a
@@ -758,7 +806,7 @@ function gamlss_rs!(family::MultiParameterFamily, y::AbstractVector,
         # Smoothing parameters frozen for three consecutive cycles: further
         # iteration is a no-op, so stop rather than exhausting `n_cyc`.
         sp_stalled = isempty(log_sp) ? 0 :
-            (maximum(abs, log_sp .- log_sp_prev) < 1e-6 ? sp_stalled + 1 : 0)
+            (maximum(abs, log_sp .- log_sp_prev) < 1.0e-6 ? sp_stalled + 1 : 0)
         copyto!(log_sp_prev, log_sp)
         if sp_stalled >= 3
             converged = true
@@ -789,17 +837,19 @@ CG algorithm for GAMLSS: like RS but with cross-derivative corrections.
 Uses 2 initial RS-style iterations to stabilize, then switches to full CG
 with cross-term adjustments from the Hessian off-diagonals.
 """
-function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
-                    X_list::Vector{Matrix{Float64}},
-                    smooths_list::Vector{Vector{ConstructedSmooth}},
-                    Sl::Vector{Matrix{Float64}},
-                    β_init::Vector{Float64}, log_sp::Vector{Float64},
-                    param_offsets::Vector{Int},
-                    ctrl::MPFitControl, gamlss_ctrl::GamlssControl,
-                    nsp::Int, Mp::Int, p::Int, n::Int;
-                    Ain_list, bin_list, Aeq_list, beq_list,
-                    sp_fixed::Bool=false,
-                    off_list = nothing)
+function gamlss_cg!(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}},
+        smooths_list::Vector{Vector{ConstructedSmooth}},
+        Sl::Vector{Matrix{Float64}},
+        β_init::Vector{Float64}, log_sp::Vector{Float64},
+        param_offsets::Vector{Int},
+        ctrl::MPFitControl, gamlss_ctrl::GamlssControl,
+        nsp::Int, Mp::Int, p::Int, n::Int;
+        Ain_list, bin_list, Aeq_list, beq_list,
+        sp_fixed::Bool = false,
+        off_list = nothing
+    )
     K = nparams(family)
     ncols = deriv_ncols(K)
     derivs = Matrix{Float64}(undef, n, ncols)
@@ -865,7 +915,7 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
 
                     @inbounds for i in 1:n
                         # |h| guards non-log-concave points (see RS loop above)
-                        h = clamp(abs(derivs[i, hk_col]), 1e-10, 1e10)
+                        h = clamp(abs(derivs[i, hk_col]), 1.0e-10, 1.0e10)
                         g = derivs[i, gk_col]
                         w = h
                         z = η_start[k][i] - g / w
@@ -894,9 +944,11 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
                     beq_k = beq_list[k]
                     feasible_k = _is_feasible(β_list[k], Ain_k, bin_k, Aeq_k, beq_k)
                     zk_model = off_list === nothing ? zk : zk .- off_list[k]
-                    β_new = _penalized_wls(X_list[k], wk, zk_model, S_list[k];
+                    β_new = _penalized_wls(
+                        X_list[k], wk, zk_model, S_list[k];
                         Ain = Ain_k, bin = bin_k, Aeq = Aeq_k, beq = beq_k,
-                        warm_start = β_list[k])
+                        warm_start = β_list[k]
+                    )
                     if any(!isfinite, β_new)
                         continue
                     end
@@ -909,7 +961,8 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
                     if gamlss_ctrl.autostep && feasible_k
                         step, dev_inner_cur, _ = _accept_gamlss_param_step!(
                             family, y, η_list, β_list[k], k, η_new, β_new,
-                            dev_base, step, gamlss_ctrl)
+                            dev_base, step, gamlss_ctrl
+                        )
                     else
                         η_old_k = copy(η_list[k])
                         β_old_k = copy(β_list[k])
@@ -933,7 +986,7 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
 
                 @inbounds for i in 1:n
                     # |h| guards non-log-concave points (see RS loop above)
-                    h = clamp(abs(derivs[i, hk_col]), 1e-10, 1e10)
+                    h = clamp(abs(derivs[i, hk_col]), 1.0e-10, 1.0e10)
                     g = derivs[i, gk_col]
                     wk[i] = h
                     zk[i] = η_list[k][i] - g / h
@@ -945,9 +998,11 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
                 beq_k = beq_list[k]
                 feasible_k = _is_feasible(β_list[k], Ain_k, bin_k, Aeq_k, beq_k)
                 zk_model = off_list === nothing ? zk : zk .- off_list[k]
-                β_new = _penalized_wls(X_list[k], wk, zk_model, S_list[k];
+                β_new = _penalized_wls(
+                    X_list[k], wk, zk_model, S_list[k];
                     Ain = Ain_k, bin = bin_k, Aeq = Aeq_k, beq = beq_k,
-                    warm_start = β_list[k])
+                    warm_start = β_list[k]
+                )
                 η_new = X_list[k] * β_new
                 off_list === nothing || (η_new .+= off_list[k])
 
@@ -956,7 +1011,8 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
                 if gamlss_ctrl.autostep && feasible_k
                     step, dev, _ = _accept_gamlss_param_step!(
                         family, y, η_list, β_list[k], k, η_new, β_new,
-                        dev_base, step, gamlss_ctrl)
+                        dev_base, step, gamlss_ctrl
+                    )
                 else
                     η_old_k = copy(η_list[k])
                     β_old_k = copy(β_list[k])
@@ -977,14 +1033,16 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
                     gk_col = grad_col(k)
                     hk_col = hess_col(K, k, k)
                     @inbounds for i in 1:n
-                        h = clamp(derivs[i, hk_col], 1e-10, 1e10)
+                        h = clamp(derivs[i, hk_col], 1.0e-10, 1.0e10)
                         wk[i] = h
                         zk[i] = η_list[k][i] - derivs[i, gk_col] / h
                     end
                 end
                 zk_sp = off_list === nothing ? zk : zk .- off_list[k]
-                _sp_update_param!(gamlss_ctrl, log_sp, Sl, β_list[k], X_list[k],
-                                   wk, zk_sp, S_list[k], smooths_list[k], param_offsets, k)
+                _sp_update_param!(
+                    gamlss_ctrl, log_sp, Sl, β_list[k], X_list[k],
+                    wk, zk_sp, S_list[k], smooths_list[k], param_offsets, k
+                )
             end
             S_list = _per_param_penalties(Sl, log_sp, param_offsets, K)
         end
@@ -993,7 +1051,7 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
 
         if gamlss_ctrl.trace
             mode_str = use_cross ? "CG" : "RS"
-            @info "$mode_str outer $outer: deviance = $(round(dev, digits=4)), Δdev = $(round(dev_old - dev, sigdigits=3))"
+            @info "$mode_str outer $outer: deviance = $(round(dev, digits = 4)), Δdev = $(round(dev_old - dev, sigdigits = 3))"
         end
 
         if !isfinite(dev)
@@ -1016,7 +1074,7 @@ function gamlss_cg!(family::MultiParameterFamily, y::AbstractVector,
         # Smoothing parameters frozen for three consecutive cycles: further
         # iteration is a no-op, so stop rather than exhausting `n_cyc`.
         sp_stalled = isempty(log_sp) ? 0 :
-            (maximum(abs, log_sp .- log_sp_prev) < 1e-6 ? sp_stalled + 1 : 0)
+            (maximum(abs, log_sp .- log_sp_prev) < 1.0e-6 ? sp_stalled + 1 : 0)
         copyto!(log_sp_prev, log_sp)
         if sp_stalled >= 3
             converged = true
@@ -1042,17 +1100,19 @@ end
 Internal function to fit GAMLSS using RS or CG solver, called from _gamlss_fit.
 Handles EFS initialization, solver dispatch, and result packaging.
 """
-function _gamlss_fit_rscg(method::Symbol, formulas, family::MultiParameterFamily,
-                          y::AbstractVector, X_list::Vector{Matrix{Float64}},
-                          smooths_list::Vector{Vector{ConstructedSmooth}},
-                          Sl::Vector{Matrix{Float64}},
-                          β_init::Vector{Float64}, log_sp::Vector{Float64},
-                          param_offsets::Vector{Int},
-                          ctrl::MPFitControl, gamlss_ctrl::GamlssControl,
-                          nsp::Int, Mp::Int, p::Int, n::Int,
-                          sp_fixed_input,
-                          Ain_list, bin_list, Aeq_list, beq_list;
-                          off_list = nothing)
+function _gamlss_fit_rscg(
+        method::Symbol, formulas, family::MultiParameterFamily,
+        y::AbstractVector, X_list::Vector{Matrix{Float64}},
+        smooths_list::Vector{Vector{ConstructedSmooth}},
+        Sl::Vector{Matrix{Float64}},
+        β_init::Vector{Float64}, log_sp::Vector{Float64},
+        param_offsets::Vector{Int},
+        ctrl::MPFitControl, gamlss_ctrl::GamlssControl,
+        nsp::Int, Mp::Int, p::Int, n::Int,
+        sp_fixed_input,
+        Ain_list, bin_list, Aeq_list, beq_list;
+        off_list = nothing
+    )
     K = nparams(family)
     sp_fixed = sp_fixed_input !== nothing || nsp == 0
 
@@ -1062,13 +1122,15 @@ function _gamlss_fit_rscg(method::Symbol, formulas, family::MultiParameterFamily
             family, y, X_list, smooths_list, Sl, β_init, log_sp,
             param_offsets, ctrl, gamlss_ctrl, nsp, Mp, p, n;
             Ain_list = Ain_list, bin_list = bin_list, Aeq_list = Aeq_list, beq_list = beq_list,
-            sp_fixed=sp_fixed, off_list=off_list)
+            sp_fixed = sp_fixed, off_list = off_list
+        )
     else  # :cg
         β_opt, log_sp, η_fit, dev, conv, iterations = gamlss_cg!(
             family, y, X_list, smooths_list, Sl, β_init, log_sp,
             param_offsets, ctrl, gamlss_ctrl, nsp, Mp, p, n;
             Ain_list = Ain_list, bin_list = bin_list, Aeq_list = Aeq_list, beq_list = beq_list,
-            sp_fixed=sp_fixed, off_list=off_list)
+            sp_fixed = sp_fixed, off_list = off_list
+        )
     end
 
     # Build final penalty for covariance computation
@@ -1079,15 +1141,19 @@ function _gamlss_fit_rscg(method::Symbol, formulas, family::MultiParameterFamily
         end
     end
 
-    Vp, Ve, H0 = mp_covariance(family, y, X_list, β_opt, S, param_offsets;
-                               off_list = off_list)
+    Vp, Ve, H0 = mp_covariance(
+        family, y, X_list, β_opt, S, param_offsets;
+        off_list = off_list
+    )
     edf = diag(Vp * H0)
     nll_val = nll_total(family, y, η_fit)
 
     # REML = -LAML (the honest Laplace-approximate criterion; previously this
     # field stored dev/2, which is not a REML score)
-    laml = mp_laml(family, y, X_list, β_opt, S, Sl, log_sp, param_offsets;
-                   Mp=Mp, off_list=off_list)
+    laml = mp_laml(
+        family, y, X_list, β_opt, S, Sl, log_sp, param_offsets;
+        Mp = Mp, off_list = off_list
+    )
     reml_val = -laml
 
     idpars = Vector{Int}(undef, p)
@@ -1100,5 +1166,6 @@ function _gamlss_fit_rscg(method::Symbol, formulas, family::MultiParameterFamily
     return MultiParameterModel(
         family, β_opt, η_fit, X_list, smooths_list, log_sp,
         edf, Vp, Ve, nll_val, reml_val, laml, y, n, conv, iterations, idpars, param_offsets, formulas,
-        off_list)
+        off_list
+    )
 end

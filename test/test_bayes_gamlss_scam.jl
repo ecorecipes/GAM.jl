@@ -79,8 +79,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         df = DataFrame(x = collect(x), y = y)
 
         # Single formula gets replicated for both μ and σ
-        m = gamlss(@formulak(y ~ s(x)), df, Normal();
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m = gamlss(
+            @formulak(y ~ s(x)), df, Normal();
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
         @test m isa BayesGamModel
         @test nobs(m) == n
         @test length(coef(m)) > 0
@@ -90,8 +92,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         x = range(0.1, 3; length = n)
         mu_g = exp.(0.5 .+ 0.3 .* x)
         sigma_g = fill(0.3, n)
-        y_g = [rand(rng, Gamma(1 / sigma_g[i]^2, mu_g[i] * sigma_g[i]^2))
-               for i in 1:n]
+        y_g = [
+            rand(rng, Gamma(1 / sigma_g[i]^2, mu_g[i] * sigma_g[i]^2))
+                for i in 1:n
+        ]
         df = DataFrame(x = collect(x), y = y_g)
 
         m = gamlss(
@@ -113,8 +117,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         x = range(0, 1; length = n)
         mu_b = 0.3 .+ 0.4 .* x
         phi_b = fill(20.0, n)
-        y_b = [rand(rng, Beta(mu_b[i] * phi_b[i], (1 - mu_b[i]) * phi_b[i]))
-               for i in 1:n]
+        y_b = [
+            rand(rng, Beta(mu_b[i] * phi_b[i], (1 - mu_b[i]) * phi_b[i]))
+                for i in 1:n
+        ]
         df = DataFrame(x = collect(x), y = y_b)
 
         m = gamlss(
@@ -133,8 +139,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         y = y_true .+ 0.1 .* randn(rng, n)
         df = DataFrame(x = x, y = y)
 
-        m = scam(@formulak(y ~ s(x, bs = :mpi, k = 8)), df;
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m = scam(
+            @formulak(y ~ s(x, bs = :mpi, k = 8)), df;
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
         @test m isa BayesGamModel
         @test nobs(m) == n
 
@@ -161,8 +169,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         y = 3.0 .- 2 .* x .+ 0.1 .* randn(rng, n)
         df = DataFrame(x = x, y = y)
 
-        m = scam(@formulak(y ~ s(x, bs = :mpd, k = 8)), df;
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m = scam(
+            @formulak(y ~ s(x, bs = :mpd, k = 8)), df;
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
         @test m isa BayesGamModel
         @test nobs(m) == n
     end
@@ -172,8 +182,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         y = x .^ 2 .+ 0.1 .* randn(rng, n)
         df = DataFrame(x = x, y = y)
 
-        m = scam(@formulak(y ~ s(x, bs = :cx, k = 8)), df;
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m = scam(
+            @formulak(y ~ s(x, bs = :cx, k = 8)), df;
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
         @test m isa BayesGamModel
         @test nobs(m) == n
     end
@@ -184,15 +196,19 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         df = DataFrame(x = collect(x), y = y)
 
         # @formula with Bayesian dispatch
-        m = gam(@formula(y ~ s(x)), df;
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m = gam(
+            @formula(y ~ s(x)), df;
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
         @test m isa BayesGamModel
         @test nobs(m) == n
         @test length(coef(m)) >= 1
 
         # @formula with basis alias
-        m2 = gam(@formula(y ~ cr(x)), df;
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m2 = gam(
+            @formula(y ~ cr(x)), df;
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
         @test m2 isa BayesGamModel
     end
 
@@ -201,8 +217,10 @@ using StatsAPI: nobs, coef, coeftable, confint, vcov
         y = sin.(x) .+ 0.3 .* randn(rng, n)
         df = DataFrame(x = collect(x), y = y)
 
-        m = gam(@formula(y ~ s(x)), df;
-            priors = PriorSpec(), nsamples = 300, nchains = 1)
+        m = gam(
+            @formula(y ~ s(x)), df;
+            priors = PriorSpec(), nsamples = 300, nchains = 1
+        )
 
         ps = posterior_samples(m)
         @test ps isa Matrix{Float64}

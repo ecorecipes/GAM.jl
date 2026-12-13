@@ -53,8 +53,10 @@ R"suppressMessages(library(mgcv))"
         X_R = rcopy(R"X_R")
         S_R = rcopy(R"S_R")
 
-        sm = GAM._construct_duchon(GAM.s(:x; k = 12, bs = :ds), (x = x,),
-                                   nothing; absorb_cons = false)
+        sm = GAM._construct_duchon(
+            GAM.s(:x; k = 12, bs = :ds), (x = x,),
+            nothing; absorb_cons = false
+        )
 
         @test size(sm.X) == size(X_R)
         @test size(sm.S[1]) == size(S_R)
@@ -74,22 +76,30 @@ R"suppressMessages(library(mgcv))"
         # residual elementwise difference here is 2.7e-9 (X) and 4.7e-9 (S).
         # A smaller problem (n = 50, k = 10) agrees to 5.5e-14, because the
         # spectrum is better separated and Lanczos converges further.
-        @test maximum(abs.(abs.(sm.X) .- abs.(X_R))) < 1e-6
-        @test maximum(abs.(abs.(sm.S[1]) .- abs.(S_R))) < 1e-6
+        @test maximum(abs.(abs.(sm.X) .- abs.(X_R))) < 1.0e-6
+        @test maximum(abs.(abs.(sm.S[1]) .- abs.(S_R))) < 1.0e-6
 
         # Eigenvalues are both sign-invariant AND the part slanczos gets
         # essentially exactly, so they are held far tighter.
-        @test maximum(abs.(sort(eigvals(Symmetric(sm.S[1]))) .-
-                           sort(eigvals(Symmetric(S_R))))) < 1e-10
+        @test maximum(
+            abs.(
+                sort(eigvals(Symmetric(sm.S[1]))) .-
+                    sort(eigvals(Symmetric(S_R)))
+            )
+        ) < 1.0e-10
 
         # And the sign pattern really is the only difference: recovering it
         # from one column makes the two bases identical.
         nb = size(sm.X, 2)
-        sgn = [sign(sm.X[argmax(abs.(view(sm.X, :, j))), j] *
-                    X_R[argmax(abs.(view(sm.X, :, j))), j]) for j in 1:nb]
+        sgn = [
+            sign(
+                sm.X[argmax(abs.(view(sm.X, :, j))), j] *
+                    X_R[argmax(abs.(view(sm.X, :, j))), j]
+            ) for j in 1:nb
+        ]
         D = Diagonal(sgn)
-        @test maximum(abs.(sm.X * D .- X_R)) < 1e-6
-        @test maximum(abs.(D * sm.S[1] * D .- S_R)) < 1e-6
+        @test maximum(abs.(sm.X * D .- X_R)) < 1.0e-6
+        @test maximum(abs.(D * sm.S[1] * D .- S_R)) < 1.0e-6
     end
 
     # ------------------------------------------------------------------
@@ -104,10 +114,12 @@ R"suppressMessages(library(mgcv))"
         smtp <- smoothCon(s(x, bs = "tp", k = 12), data = d1)[[1]]
         Sscale_tp <- smtp$S.scale
         """
-        sm = GAM._construct_duchon(GAM.s(:x; k = 12, bs = :ds), (x = x,),
-                                   nothing; absorb_cons = false)
+        sm = GAM._construct_duchon(
+            GAM.s(:x; k = 12, bs = :ds), (x = x,),
+            nothing; absorb_cons = false
+        )
         scale_jl = opnorm(sm.X, Inf)^2 / opnorm(sm.S[1], 1)
-        @test isapprox(1 / scale_jl, rcopy(R"Sscale_R"); rtol = 1e-8)
+        @test isapprox(1 / scale_jl, rcopy(R"Sscale_R"); rtol = 1.0e-8)
 
         # It must NOT be the thin-plate value: that is exactly what the old
         # stub reported, and the two differ by more than an order of magnitude.
@@ -125,13 +137,15 @@ R"suppressMessages(library(mgcv))"
             edf_R <- sum(summary(mR)$s.table[, "edf"])
             dev_R <- deviance(mR); fit_R <- as.numeric(fitted(mR))
             """
-            gf = GAM.GamFormula(:y, Symbol[], true,
-                [GAM.s(:x; k = 12, bs = :ds, sp = spv)])
+            gf = GAM.GamFormula(
+                :y, Symbol[], true,
+                [GAM.s(:x; k = 12, bs = :ds, sp = spv)]
+            )
             m = gam(gf, df)
 
-            @test isapprox(sum(edf(m)), rcopy(R"edf_R"); atol = 1e-6)
-            @test isapprox(deviance(m), rcopy(R"dev_R"); rtol = 1e-7)
-            @test maximum(abs.(fitted(m) .- rcopy(R"fit_R"))) < 1e-6
+            @test isapprox(sum(edf(m)), rcopy(R"edf_R"); atol = 1.0e-6)
+            @test isapprox(deviance(m), rcopy(R"dev_R"); rtol = 1.0e-7)
+            @test maximum(abs.(fitted(m) .- rcopy(R"fit_R"))) < 1.0e-6
         end
     end
 
@@ -165,28 +179,38 @@ R"suppressMessages(library(mgcv))"
             null2_R <- smR2$null.space.dim; Ssc2_R <- smR2$S.scale
             porder_R <- smR2$p.order
             """
-            gf = GAM.GamFormula(:y, Symbol[], true,
-                [GAM.s(:x, :z; k = 20, bs = :ds, m = mm,
-                       xt = Dict(:s => ss), sp = 0.01)])
+            gf = GAM.GamFormula(
+                :y, Symbol[], true,
+                [
+                    GAM.s(
+                        :x, :z; k = 20, bs = :ds, m = mm,
+                        xt = Dict(:s => ss), sp = 0.01
+                    ),
+                ]
+            )
             m = gam(gf, df2)
 
             # mgcv's own (m, s) after its adjustment rules — confirms the
             # orders were interpreted identically before anything is fitted.
             po = rcopy(R"porder_R")
             @test GAM._duchon_orders(
-                GAM.s(:x, :z; bs = :ds, m = mm, xt = Dict(:s => ss)), 2) ==
+                GAM.s(:x, :z; bs = :ds, m = mm, xt = Dict(:s => ss)), 2
+            ) ==
                 (Int(po[1]), Float64(po[2]))
 
             smc = GAM._construct_duchon(
                 GAM.s(:x, :z; k = 20, bs = :ds, m = mm, xt = Dict(:s => ss)),
-                (x = x2, z = z2), nothing; absorb_cons = false)
+                (x = x2, z = z2), nothing; absorb_cons = false
+            )
             @test smc.null_dim == rcopy(R"null2_R")
-            @test isapprox(opnorm(smc.S[1], 1) / opnorm(smc.X, Inf)^2,
-                           rcopy(R"Ssc2_R"); rtol = 1e-7)
+            @test isapprox(
+                opnorm(smc.S[1], 1) / opnorm(smc.X, Inf)^2,
+                rcopy(R"Ssc2_R"); rtol = 1.0e-7
+            )
 
-            @test isapprox(sum(edf(m)), rcopy(R"edf2_R"); atol = 1e-5)
-            @test isapprox(deviance(m), rcopy(R"dev2_R"); rtol = 1e-7)
-            @test maximum(abs.(fitted(m) .- rcopy(R"fit2_R"))) < 1e-5
+            @test isapprox(sum(edf(m)), rcopy(R"edf2_R"); atol = 1.0e-5)
+            @test isapprox(deviance(m), rcopy(R"dev2_R"); rtol = 1.0e-7)
+            @test maximum(abs.(fitted(m) .- rcopy(R"fit2_R"))) < 1.0e-5
         end
     end
 
@@ -204,15 +228,17 @@ R"suppressMessages(library(mgcv))"
         sp_R = rcopy(R"sp_R")[1]
 
         # mgcv's sp, fixed in GAM.jl, must reproduce mgcv's fit.
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x; k = 12, bs = :ds, sp = sp_R)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x; k = 12, bs = :ds, sp = sp_R)]
+        )
         mfix = gam(gf, df)
-        @test maximum(abs.(fitted(mfix) .- rcopy(R"fitf_R"))) < 1e-5
-        @test isapprox(sum(edf(mfix)), rcopy(R"edff_R"); atol = 1e-4)
+        @test maximum(abs.(fitted(mfix) .- rcopy(R"fitf_R"))) < 1.0e-5
+        @test isapprox(sum(edf(mfix)), rcopy(R"edff_R"); atol = 1.0e-4)
 
         # And a free GAM.jl fit lands in the same place.
         mfree = gam(@formulak(y ~ s(x, k = 12, bs = :ds)), df; method = :REML)
-        @test isapprox(exp(mfree.sp[1]), sp_R; rtol = 1e-3)
-        @test isapprox(sum(edf(mfree)), rcopy(R"edff_R"); atol = 1e-3)
+        @test isapprox(exp(mfree.sp[1]), sp_R; rtol = 1.0e-3)
+        @test isapprox(sum(edf(mfree)), rcopy(R"edff_R"); atol = 1.0e-3)
     end
 end

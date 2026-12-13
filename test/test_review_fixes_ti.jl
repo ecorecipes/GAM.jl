@@ -25,9 +25,9 @@ end
         n = 300
         x = rand(rng, n) .* 2 .- 1
         z = rand(rng, n) .* 2 .- 1
-        data = DataFrame(x=x, z=z)
+        data = DataFrame(x = x, z = z)
 
-        sm_ti = smooth_construct(ti(:x, :z, k=5, bs=bs), data)
+        sm_ti = smooth_construct(ti(:x, :z, k = 5, bs = bs), data)
         Xti = sm_ti.X
 
         # ti() basis dimension is prod(k_j - 1) = 4*4 = 16
@@ -40,7 +40,7 @@ end
         # Marginal main-effect bases (centered, as they enter a fitted model)
         # are not in the ti span — test every column of each marginal smooth
         for v in (:x, :z)
-            sm_marg = smooth_construct(s(v, k=5, bs=bs), data)
+            sm_marg = smooth_construct(s(v, k = 5, bs = bs), data)
             for j in 1:size(sm_marg.X, 2)
                 col = sm_marg.X[:, j]
                 r = rel_resid(Xti, col)
@@ -52,8 +52,8 @@ end
         @test length(sm_ti.S) == 2
         for S in sm_ti.S
             @test size(S) == (16, 16)
-            @test norm(S - S') < 1e-8
-            @test all(eigvals(Symmetric(S)) .>= -1e-8)
+            @test norm(S - S') < 1.0e-8
+            @test all(eigvals(Symmetric(S)) .>= -1.0e-8)
         end
 
         # Bookkeeping: null space of ti block = product of marginal nullities.
@@ -73,10 +73,14 @@ end
         x = rand(rng2, n) .* 2 .- 1
         z = rand(rng2, n) .* 2 .- 1
         y = sin.(2 .* x) .+ z .^ 2 .+ 0.1 .* randn(rng2, n)
-        df = DataFrame(x=x, z=z, y=y)
+        df = DataFrame(x = x, z = z, y = y)
 
-        m = gam(GAM.@formulak(y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) +
-                                  ti(x, z, k = 5, bs = :cr)), df)
+        m = gam(
+            GAM.@formulak(
+                y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) +
+                    ti(x, z, k = 5, bs = :cr)
+            ), df
+        )
         @test m.converged
 
         i_ti = findfirst(sm -> sm.spec.basis isa TensorInteraction, m.smooths)
@@ -97,11 +101,15 @@ end
         z = rand(rng3, n) .* 2 .- 1
         f_true = sin.(2 .* x) .* z
         y = f_true .+ 0.1 .* randn(rng3, n)
-        df = DataFrame(x=x, z=z, y=y)
+        df = DataFrame(x = x, z = z, y = y)
 
         m_add = gam(GAM.@formulak(y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr)), df)
-        m_int = gam(GAM.@formulak(y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) +
-                                      ti(x, z, k = 5, bs = :cr)), df)
+        m_int = gam(
+            GAM.@formulak(
+                y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) +
+                    ti(x, z, k = 5, bs = :cr)
+            ), df
+        )
         @test m_int.converged
 
         rmse_add = sqrt(mean((fitted(m_add) .- f_true) .^ 2))
@@ -117,20 +125,24 @@ end
         x = rand(rng4, n) .* 2 .- 1
         z = rand(rng4, n) .* 2 .- 1
         y = sin.(2 .* x) .* z .+ z .^ 2 .+ 0.1 .* randn(rng4, n)
-        df = DataFrame(x=x, z=z, y=y)
+        df = DataFrame(x = x, z = z, y = y)
 
-        m = gam(GAM.@formulak(y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) +
-                                  ti(x, z, k = 5, bs = :cr)), df)
+        m = gam(
+            GAM.@formulak(
+                y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) +
+                    ti(x, z, k = 5, bs = :cr)
+            ), df
+        )
         pred = predict(m, df; type = :response)
-        @test maximum(abs.(pred .- fitted(m))) < 1e-6
+        @test maximum(abs.(pred .- fitted(m))) < 1.0e-6
 
         # ti-only model too (constraint transforms reused in prediction)
         m2 = gam(GAM.@formulak(y ~ ti(x, z, k = 5, bs = :cr)), df)
         pred2 = predict(m2, df; type = :response)
-        @test maximum(abs.(pred2 .- fitted(m2))) < 1e-6
+        @test maximum(abs.(pred2 .- fitted(m2))) < 1.0e-6
 
         # New data prediction has the right shape and is finite
-        nd = DataFrame(x=rand(rng4, 50) .* 2 .- 1, z=rand(rng4, 50) .* 2 .- 1)
+        nd = DataFrame(x = rand(rng4, 50) .* 2 .- 1, z = rand(rng4, 50) .* 2 .- 1)
         prednew = predict(m, nd; type = :response)
         @test length(prednew) == 50
         @test all(isfinite, prednew)
@@ -142,7 +154,7 @@ end
         n = 200
         x1 = randn(rng5, n)
         x2 = randn(rng5, n)
-        data = (x1=x1, x2=x2)
+        data = (x1 = x1, x2 = x2)
 
         sm_te = smooth_construct(te(:x1, :x2), data)
         sm_ti = smooth_construct(ti(:x1, :x2), data)
@@ -156,9 +168,9 @@ end
 
         # te() prediction matrix reproduces training matrix
         Xp_te = predict_matrix(sm_te, data)
-        @test Xp_te ≈ sm_te.X atol = 1e-8
+        @test Xp_te ≈ sm_te.X atol = 1.0e-8
         Xp_ti = predict_matrix(sm_ti, data)
-        @test Xp_ti ≈ sm_ti.X atol = 1e-8
+        @test Xp_ti ≈ sm_ti.X atol = 1.0e-8
     end
 end
 

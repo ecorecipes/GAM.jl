@@ -22,7 +22,7 @@ const lo_rng = MersenneTwister(123)
         @test size(sm.X, 2) == 14
         @test length(sm.S) == 1
         # Penalty should be symmetric
-        @test norm(sm.S[1] - sm.S[1]') < 1e-10
+        @test norm(sm.S[1] - sm.S[1]') < 1.0e-10
     end
 
     @testset "Kernel basis functions are localized" begin
@@ -57,7 +57,7 @@ const lo_rng = MersenneTwister(123)
         x = collect(range(0, 1; length = n))
         data = (x = x,)
 
-        spec = s(:x, bs = :lo, k = 10, xt = Dict{Symbol,Any}(:kernel => :gaussian))
+        spec = s(:x, bs = :lo, k = 10, xt = Dict{Symbol, Any}(:kernel => :gaussian))
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth
@@ -69,7 +69,7 @@ const lo_rng = MersenneTwister(123)
         x = collect(range(0, 1; length = n))
         data = (x = x,)
 
-        spec = s(:x, bs = :lo, k = 10, xt = Dict{Symbol,Any}(:degree => 2))
+        spec = s(:x, bs = :lo, k = 10, xt = Dict{Symbol, Any}(:degree => 2))
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth
@@ -104,7 +104,7 @@ const lo_rng = MersenneTwister(123)
         y = y_true .+ 0.2 .* randn(lo_rng, n)
         data = (x = x, y = y)
 
-        spec = s(:x, bs = :lo, k = 20, xt = Dict{Symbol,Any}(:kernel => :gaussian))
+        spec = s(:x, bs = :lo, k = 20, xt = Dict{Symbol, Any}(:kernel => :gaussian))
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth
@@ -129,11 +129,11 @@ const lo_rng = MersenneTwister(123)
         data = (x = x,)
 
         # Small span: more local
-        spec1 = s(:x, bs = :lo, k = 10, xt = Dict{Symbol,Any}(:span => 0.5))
+        spec1 = s(:x, bs = :lo, k = 10, xt = Dict{Symbol, Any}(:span => 0.5))
         sm1 = smooth_construct(spec1, data)
 
         # Large span: more global
-        spec2 = s(:x, bs = :lo, k = 10, xt = Dict{Symbol,Any}(:span => 1.5))
+        spec2 = s(:x, bs = :lo, k = 10, xt = Dict{Symbol, Any}(:span => 1.5))
         sm2 = smooth_construct(spec2, data)
 
         @test sm1 isa ConstructedSmooth

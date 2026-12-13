@@ -13,27 +13,27 @@ _needs_scale_estimate(f::ExtendedFamily) = _estimates_scale(f)
 
 const _SUPPORTED_GAM_FAMILIES = (Normal, Poisson, Binomial, Bernoulli, Gamma, InverseGaussian)
 
-const _FAMILY_HINTS = Dict{String,String}(
+const _FAMILY_HINTS = Dict{String, String}(
     "Beta" => "Use BetaFamily() for single-parameter beta regression in gam(), " *
-              "or BetaRegression() for (μ, φ) GAMLSS via gamlss().",
+        "or BetaRegression() for (μ, φ) GAMLSS via gamlss().",
     "NegativeBinomial" => "Use NegBinFamily() for gam(), " *
-              "or NegativeBinomialLocationScale() for (μ, σ) GAMLSS via gamlss().",
+        "or NegativeBinomialLocationScale() for (μ, σ) GAMLSS via gamlss().",
     "Exponential" => "The Exponential is a special case of Gamma(shape=1). " *
-              "Use Gamma() with a log link instead.",
+        "Use Gamma() with a log link instead.",
     "LogNormal" => "GAM models the mean on a link scale. " *
-              "Use Normal() with a log link: gam(...; family=Normal(), link=LogLink()).",
+        "Use Normal() with a log link: gam(...; family=Normal(), link=LogLink()).",
     "Laplace" => "Not directly supported. Consider qgam() for robust/quantile regression.",
     "Categorical" => "Not supported. For binary outcomes use Bernoulli() or Binomial().",
 )
 
-const _GAMLSS_DIST_HINTS = Dict{String,String}(
+const _GAMLSS_DIST_HINTS = Dict{String, String}(
     "Gamma" => "Use GammaLocationScale() which parameterizes Gamma as (μ=mean, σ=CV).",
     "Beta" => "Use BetaRegression() which parameterizes Beta as (μ=mean, φ=precision).",
     "NegativeBinomial" => "Use NegativeBinomialLocationScale() which parameterizes NB as (μ=mean, σ=overdispersion).",
     "InverseGaussian" => "Use InverseGaussianLocationScale() which parameterizes IG as (μ=mean, σ=CV).",
     "Exponential" => "Use GammaLocationScale() (Exponential is Gamma with shape=1).",
     "Poisson" => "Poisson has only one parameter (λ=mean). Use gam() instead, " *
-                 "or NegativeBinomialLocationScale() if you need overdispersion.",
+        "or NegativeBinomialLocationScale() if you need overdispersion.",
     "Binomial" => "Binomial has only one parameter (p). Use gam() instead.",
     "Bernoulli" => "Bernoulli has only one parameter (p). Use gam() instead.",
 )
@@ -72,8 +72,8 @@ function _validate_gam_family(family::UnivariateDistribution)
     fname = string(nameof(typeof(family)))
     hint = get(_FAMILY_HINTS, fname, "")
     msg = "Unsupported family for gam(): $(typeof(family)).\n" *
-          "Supported families: Normal(), Poisson(), Binomial(), Bernoulli(), Gamma(), InverseGaussian().\n" *
-          "Extended families: NegBinFamily(), QuasiPoissonFamily(), QuasiBinomialFamily(), TweedieFamily(), BetaFamily(), ScatFamily()."
+        "Supported families: Normal(), Poisson(), Binomial(), Bernoulli(), Gamma(), InverseGaussian().\n" *
+        "Extended families: NegBinFamily(), QuasiPoissonFamily(), QuasiBinomialFamily(), TweedieFamily(), BetaFamily(), ScatFamily()."
     if !isempty(hint)
         msg *= "\nHint: $hint"
     end
@@ -90,8 +90,11 @@ for clearly incompatible combinations.
 function _validate_link(link::GLM.Link, family)
     msg = _check_link_family(link, family)
     if msg !== nothing
-        throw(ArgumentError(
-            "Incompatible link $(nameof(typeof(link))) for family $(nameof(typeof(family))). $msg"))
+        throw(
+            ArgumentError(
+                "Incompatible link $(nameof(typeof(link))) for family $(nameof(typeof(family))). $msg"
+            )
+        )
     end
     return nothing
 end
@@ -109,10 +112,10 @@ function _validate_gamlss_family(family::UnivariateDistribution)
     fname = string(nameof(typeof(family)))
     hint = get(_GAMLSS_DIST_HINTS, fname, "")
     msg = "Unsupported distribution for gamlss(): $(typeof(family)).\n" *
-          "Only Normal() can be passed directly (its params match Distributions.jl).\n" *
-          "For other distributions, use a reparameterized family type:\n" *
-          "  GammaLocationScale(), BetaRegression(), NegativeBinomialLocationScale(),\n" *
-          "  InverseGaussianLocationScale(), GEVFamily(), GPDFamily()."
+        "Only Normal() can be passed directly (its params match Distributions.jl).\n" *
+        "For other distributions, use a reparameterized family type:\n" *
+        "  GammaLocationScale(), BetaRegression(), NegativeBinomialLocationScale(),\n" *
+        "  InverseGaussianLocationScale(), GEVFamily(), GPDFamily()."
     if !isempty(hint)
         msg *= "\nHint: $hint"
     end
@@ -182,30 +185,34 @@ df.x2 = randn(n)
 m5 = gam(@formula(y ~ s(x) + s(x2)), df)
 ```
 """
-function gam(f::FormulaTerm, data;
-    family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    optimizer::Symbol = :pirls,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    select::Bool = false,
-    start::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    control::GamControl = gam_control(),
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    knots = nothing,
-    nei::Union{NeighbourhoodStructure, Nothing} = nothing)
+function gam(
+        f::FormulaTerm, data;
+        family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        optimizer::Symbol = :pirls,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        select::Bool = false,
+        start::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        control::GamControl = gam_control(),
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        knots = nothing,
+        nei::Union{NeighbourhoodStructure, Nothing} = nothing
+    )
 
     # Input validation. `_na_prepare` subsumes `_validate_data_lengths` and
     # validates weights/offset against the retained rows.
     resp = f.lhs isa Term ? f.lhs.sym : nothing
-    data, _, weights, offset = _na_prepare(data, resp, _model_covariates(f),
-        na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, resp, _model_covariates(f),
+        na_action; weights = weights, offset = offset
+    )
     resp === nothing || _validate_response_in_data(resp, data)
     _validate_gam_family(family)
     link_eff = if family isa ExtendedFamily
@@ -217,119 +224,162 @@ function gam(f::FormulaTerm, data;
 
     # Bayesian dispatch: when priors are provided, use Turing backend
     if priors !== nothing
-        return _fit_gam_bayes(f, data, family, link_eff, priors;
+        return _fit_gam_bayes(
+            f, data, family, link_eff, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            weights = weights, seed = seed)
+            weights = weights, seed = seed
+        )
     end
 
     method in (:REML, :ML, :GCV, :UBRE, :NCV) ||
-        throw(ArgumentError(
-            "method must be :REML, :ML, :GCV, :UBRE or :NCV, got :$method"))
-    nei === nothing || method === :NCV || throw(ArgumentError(
-        "`nei` supplies neighbourhoods for method = :NCV, but method is " *
-        ":$method. Pass method = :NCV, or drop `nei`."))
+        throw(
+        ArgumentError(
+            "method must be :REML, :ML, :GCV, :UBRE or :NCV, got :$method"
+        )
+    )
+    nei === nothing || method === :NCV || throw(
+        ArgumentError(
+            "`nei` supplies neighbourhoods for method = :NCV, but method is " *
+                ":$method. Pass method = :NCV, or drop `nei`."
+        )
+    )
     optimizer in (:pirls, :general) ||
         throw(ArgumentError("optimizer must be :pirls or :general, got :$optimizer"))
 
     # Nested effects (s_nest) use the dedicated joint Newton/EFS fitter
     if _formula_has_nested(f)
-        family isa ExtendedFamily && throw(ArgumentError(
-            "s_nest supports Normal, Poisson, Bernoulli/Binomial, and Gamma families"))
+        family isa ExtendedFamily && throw(
+            ArgumentError(
+                "s_nest supports Normal, Poisson, Bernoulli/Binomial, and Gamma families"
+            )
+        )
         _check_nested_kwargs(select, start, method)
-        return gam_nl(f, data; family = family, link = link,
-            offset = offset, weights = weights)
+        return gam_nl(
+            f, data; family = family, link = link,
+            offset = offset, weights = weights
+        )
     end
 
     if family isa ExtendedFamily
-        y, X, X_para, smooths, n_parametric = setup_gam(f, data; family = Normal(),
-            knots = knots)
+        y, X, X_para, smooths, n_parametric = setup_gam(
+            f, data; family = Normal(),
+            knots = knots
+        )
         _validate_response(y, family)
-        return _fit_gam_extended(y, X, smooths, n_parametric, f, data, family, link_eff,
-            method, weights, control; start = start, offset = offset, select = select)
+        return _fit_gam_extended(
+            y, X, smooths, n_parametric, f, data, family, link_eff,
+            method, weights, control; start = start, offset = offset, select = select
+        )
     else
-        y, X, X_para, smooths, n_parametric = setup_gam(f, data; family = family,
-            knots = knots)
+        y, X, X_para, smooths, n_parametric = setup_gam(
+            f, data; family = family,
+            knots = knots
+        )
         _validate_response(y, family)
 
         if has_linear_constraints(smooths)
             _reject_select(select, "shape/side-constrained (scasm)")
-            return _fit_scasm(y, X, smooths, n_parametric, f, data, family, link_eff,
+            return _fit_scasm(
+                y, X, smooths, n_parametric, f, data, family, link_eff,
                 method, weights, control;
-                start = start, offset = offset)
+                start = start, offset = offset
+            )
         end
 
         # Auto-detect shape constraints → use SCAM fitting
         if has_shape_constraints(smooths)
             _reject_select(select, "shape-constrained (scam)")
-            return _fit_scam(y, X, smooths, n_parametric, f, data, family, link_eff,
+            return _fit_scam(
+                y, X, smooths, n_parametric, f, data, family, link_eff,
                 method, weights, scam_control(
                     epsilon = control.epsilon,
                     maxit = control.maxit,
                     outer_maxit = control.outer_maxit,
                     trace = control.trace,
                     gamma = control.gamma,
-                ); offset = offset)
+                ); offset = offset
+            )
         end
 
-        return _fit_gam(y, X, smooths, n_parametric, f, data, family, link_eff,
+        return _fit_gam(
+            y, X, smooths, n_parametric, f, data, family, link_eff,
             method, optimizer, weights, control;
-            offset = offset, select = select, start = start, nei = nei)
+            offset = offset, select = select, start = start, nei = nei
+        )
     end
 end
 
 # Kwargs gam() accepts but the nested-effect fitter does not: error rather
 # than silently ignore (offset/weights ARE forwarded to gam_nl).
 function _check_nested_kwargs(select, start, method)
-    select && throw(ArgumentError(
-        "select=true is not supported for nested-effect models"))
-    start === nothing || throw(ArgumentError(
-        "start= is not supported for nested-effect models"))
-    method == :REML || throw(ArgumentError(
-        "nested-effect models use EFS (REML-flavored) smoothing selection; " *
-        "method=:$method is not supported"))
+    select && throw(
+        ArgumentError(
+            "select=true is not supported for nested-effect models"
+        )
+    )
+    start === nothing || throw(
+        ArgumentError(
+            "start= is not supported for nested-effect models"
+        )
+    )
+    method == :REML || throw(
+        ArgumentError(
+            "nested-effect models use EFS (REML-flavored) smoothing selection; " *
+                "method=:$method is not supported"
+        )
+    )
     return nothing
 end
 
 # select=TRUE (double-penalty term selection) is implemented for ordinary and
 # extended-family GAMs; the constrained (SCAM/SCASM) solvers do not support it.
 function _reject_select(select, what)
-    if select
+    return if select
         throw(ArgumentError("select=true is not supported for $what models"))
     end
 end
 
-function gam(gf::GamFormula, data;
-    family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    optimizer::Symbol = :pirls,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    select::Bool = false,
-    start::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    control::GamControl = gam_control(),
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    knots = nothing,
-    nei::Union{NeighbourhoodStructure, Nothing} = nothing)
+function gam(
+        gf::GamFormula, data;
+        family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        optimizer::Symbol = :pirls,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        select::Bool = false,
+        start::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        control::GamControl = gam_control(),
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        knots = nothing,
+        nei::Union{NeighbourhoodStructure, Nothing} = nothing
+    )
 
     # Input validation. `_na_prepare` subsumes `_validate_data_lengths` and
     # validates weights/offset against the retained rows.
-    data, _, weights, offset = _na_prepare(data, gf.response,
-        _model_covariates(gf), na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, gf.response,
+        _model_covariates(gf), na_action; weights = weights, offset = offset
+    )
     _validate_response_in_data(gf.response, data)
 
     # Nested effects (s_nest) use the dedicated joint Newton/EFS fitter
     if has_nested_effects(gf.smooth_specs)
-        family isa ExtendedFamily && throw(ArgumentError(
-            "s_nest supports Normal, Poisson, Bernoulli/Binomial, and Gamma families"))
+        family isa ExtendedFamily && throw(
+            ArgumentError(
+                "s_nest supports Normal, Poisson, Bernoulli/Binomial, and Gamma families"
+            )
+        )
         _check_nested_kwargs(select, start, method)
-        return gam_nl(gf, data; family = family, link = link,
-            offset = offset, weights = weights)
+        return gam_nl(
+            gf, data; family = family, link = link,
+            offset = offset, weights = weights
+        )
     end
 
     _validate_has_smooths(gf.smooth_specs)
@@ -345,54 +395,74 @@ function gam(gf::GamFormula, data;
     # Bayesian dispatch: when priors are provided, use Turing backend
     if priors !== nothing
         f = term(gf.response) ~ term(1)
-        return _fit_gam_bayes(f, data, family, link_eff, priors;
+        return _fit_gam_bayes(
+            f, data, family, link_eff, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            weights = weights, gam_formula = gf, seed = seed)
+            weights = weights, gam_formula = gf, seed = seed
+        )
     end
 
     method in (:REML, :ML, :GCV, :UBRE, :NCV) ||
-        throw(ArgumentError(
-            "method must be :REML, :ML, :GCV, :UBRE or :NCV, got :$method"))
-    nei === nothing || method === :NCV || throw(ArgumentError(
-        "`nei` supplies neighbourhoods for method = :NCV, but method is " *
-        ":$method. Pass method = :NCV, or drop `nei`."))
+        throw(
+        ArgumentError(
+            "method must be :REML, :ML, :GCV, :UBRE or :NCV, got :$method"
+        )
+    )
+    nei === nothing || method === :NCV || throw(
+        ArgumentError(
+            "`nei` supplies neighbourhoods for method = :NCV, but method is " *
+                ":$method. Pass method = :NCV, or drop `nei`."
+        )
+    )
     optimizer in (:pirls, :general) ||
         throw(ArgumentError("optimizer must be :pirls or :general, got :$optimizer"))
 
     if family isa ExtendedFamily
-        y, X, X_para, smooths, n_parametric = setup_gam(gf, data; family = Normal(),
-            knots = knots)
+        y, X, X_para, smooths, n_parametric = setup_gam(
+            gf, data; family = Normal(),
+            knots = knots
+        )
         _validate_response(y, family)
-        return _fit_gam_extended(y, X, smooths, n_parametric, gf, data, family, link_eff,
-            method, weights, control; start = start, offset = offset, select = select)
+        return _fit_gam_extended(
+            y, X, smooths, n_parametric, gf, data, family, link_eff,
+            method, weights, control; start = start, offset = offset, select = select
+        )
     else
-        y, X, X_para, smooths, n_parametric = setup_gam(gf, data; family = family,
-            knots = knots)
+        y, X, X_para, smooths, n_parametric = setup_gam(
+            gf, data; family = family,
+            knots = knots
+        )
         _validate_response(y, family)
 
         if has_linear_constraints(smooths)
             _reject_select(select, "shape/side-constrained (scasm)")
-            return _fit_scasm(y, X, smooths, n_parametric, gf, data, family, link_eff,
+            return _fit_scasm(
+                y, X, smooths, n_parametric, gf, data, family, link_eff,
                 method, weights, control;
-                start = start, offset = offset)
+                start = start, offset = offset
+            )
         end
 
         # Auto-detect shape constraints → use SCAM fitting
         if has_shape_constraints(smooths)
             _reject_select(select, "shape-constrained (scam)")
-            return _fit_scam(y, X, smooths, n_parametric, gf, data, family, link_eff,
+            return _fit_scam(
+                y, X, smooths, n_parametric, gf, data, family, link_eff,
                 method, weights, scam_control(
                     epsilon = control.epsilon,
                     maxit = control.maxit,
                     outer_maxit = control.outer_maxit,
                     trace = control.trace,
                     gamma = control.gamma,
-                ); offset = offset)
+                ); offset = offset
+            )
         end
 
-        return _fit_gam(y, X, smooths, n_parametric, gf, data, family, link_eff,
+        return _fit_gam(
+            y, X, smooths, n_parametric, gf, data, family, link_eff,
             method, optimizer, weights, control;
-            offset = offset, select = select, start = start, nei = nei)
+            offset = offset, select = select, start = start, nei = nei
+        )
     end
 end
 
@@ -424,17 +494,21 @@ end
 
 # Positional family/link convenience (as shown in the README):
 #   gam(f, df, Poisson()), gam(f, df, Poisson(), LogLink())
-function gam(f::Union{FormulaTerm, GamFormula}, data,
-    family::Union{UnivariateDistribution, ExtendedFamily},
-    link::Union{GLM.Link, Nothing} = nothing; kwargs...)
+function gam(
+        f::Union{FormulaTerm, GamFormula}, data,
+        family::Union{UnivariateDistribution, ExtendedFamily},
+        link::Union{GLM.Link, Nothing} = nothing; kwargs...
+    )
     return gam(f, data; family = family, link = link, kwargs...)
 end
 
-function _fit_gam(y, X, smooths, n_parametric, f, data,
-    family, link, method, optimizer, weights, control;
-    offset = nothing, select::Bool = false,
-    start::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    nei::Union{NeighbourhoodStructure, Nothing} = nothing)
+function _fit_gam(
+        y, X, smooths, n_parametric, f, data,
+        family, link, method, optimizer, weights, control;
+        offset = nothing, select::Bool = false,
+        start::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        nei::Union{NeighbourhoodStructure, Nothing} = nothing
+    )
     n, p = size(X)
     if method === :NCV && nei !== nothing
         validate_neighbourhoods(nei, n)
@@ -446,14 +520,23 @@ function _fit_gam(y, X, smooths, n_parametric, f, data,
     _validate_weights(weights, n)
     _validate_offset(offset, n)
     wts = weights === nothing ? ones(n) : Float64.(weights)
-    length(wts) == n || throw(DimensionMismatch(
-        "weights length $(length(wts)) ≠ data length $n"))
+    length(wts) == n || throw(
+        DimensionMismatch(
+            "weights length $(length(wts)) ≠ data length $n"
+        )
+    )
     off = offset === nothing ? zeros(n) : Float64.(offset)
-    length(off) == n || throw(DimensionMismatch(
-        "offset length $(length(off)) ≠ data length $n"))
+    length(off) == n || throw(
+        DimensionMismatch(
+            "offset length $(length(off)) ≠ data length $n"
+        )
+    )
     start_f = start === nothing ? nothing : Float64.(start)
-    start_f === nothing || length(start_f) == p || throw(DimensionMismatch(
-        "start length $(length(start_f)) ≠ number of coefficients $p"))
+    start_f === nothing || length(start_f) == p || throw(
+        DimensionMismatch(
+            "start length $(length(start_f)) ≠ number of coefficients $p"
+        )
+    )
 
     # Setup penalties
     penalty = setup_penalties(smooths, n_parametric; select = select)
@@ -463,26 +546,33 @@ function _fit_gam(y, X, smooths, n_parametric, f, data,
 
     # Outer iteration: optimize smoothing parameters
     if optimizer == :general
-        start_f === nothing || throw(ArgumentError(
-            "start= is not supported with optimizer = :general"))
+        start_f === nothing || throw(
+            ArgumentError(
+                "start= is not supported with optimizer = :general"
+            )
+        )
         log_sp, result, outer_converged, outer_iters =
-            outer_iteration_general(X, y, smooths, penalty, family, link;
-                method = method, weights = wts, offset = off, control = control)
+            outer_iteration_general(
+            X, y, smooths, penalty, family, link;
+            method = method, weights = wts, offset = off, control = control
+        )
     else
         log_sp, result, outer_converged, outer_iters =
-            outer_iteration(X, y, smooths, penalty, family, link;
-                method = method, weights = wts, offset = off,
-                start = start_f, control = control, nei = nei)
+            outer_iteration(
+            X, y, smooths, penalty, family, link;
+            method = method, weights = wts, offset = off,
+            start = start_f, control = control, nei = nei
+        )
     end
 
     if !result.converged
         @warn "GAM fit did not fully converge: P-IRLS reached its iteration " *
-              "limit at the final smoothing parameters. Estimates may be " *
-              "unreliable; consider increasing maxit via gam_control()."
+            "limit at the final smoothing parameters. Estimates may be " *
+            "unreliable; consider increasing maxit via gam_control()."
     elseif !outer_converged && control.outer_maxit > 0
         @warn "GAM fit did not fully converge: the smoothing parameter " *
-              "iteration reached outer_maxit with the parameters still " *
-              "changing. Consider increasing outer_maxit via gam_control()."
+            "iteration reached outer_maxit with the parameters still " *
+            "changing. Consider increasing outer_maxit via gam_control()."
     end
 
     # Compute per-smooth EDF
@@ -502,9 +592,11 @@ function _fit_gam(y, X, smooths, n_parametric, f, data,
     # Scale parameter — estimated for Normal, Gamma, InverseGaussian (like
     # mgcv), using the estimator selected by control.scale_est
     if _needs_scale_estimate(family)
-        scale_est = _estimate_scale(family, y, result.fitted_values, wts,
+        scale_est = _estimate_scale(
+            family, y, result.fitted_values, wts,
             result.pearson, result.deviance, n, edf_total_val,
-            control.scale_est; trace = control.trace)
+            control.scale_est; trace = control.trace
+        )
         Vp .*= scale_est
         Ve .*= scale_est
     else
@@ -517,14 +609,16 @@ function _fit_gam(y, X, smooths, n_parametric, f, data,
     # fit, and most fits never read them: defer to first access (`force_vc!`).
     edf1_vec = edf1_from_F(F)
     vc_thunk = let X = X, y = y, penalty = penalty, log_sp = log_sp,
-        family = family, link = link, wts = wts, off = off,
-        beta = result.coefficients, XtWX = XtWX, A_chol = A_chol, Vp = Vp,
-        edf1_vec = edf1_vec, scale_est = scale_est, dev = result.deviance,
-        control = control, method = method
+            family = family, link = link, wts = wts, off = off,
+            beta = result.coefficients, XtWX = XtWX, A_chol = A_chol, Vp = Vp,
+            edf1_vec = edf1_vec, scale_est = scale_est, dev = result.deviance,
+            control = control, method = method
 
-        () -> corrected_covariance(X, y, penalty, log_sp, family, link, wts,
+        () -> corrected_covariance(
+            X, y, penalty, log_sp, family, link, wts,
             off, beta, XtWX, A_chol, Vp, edf1_vec, scale_est, dev,
-            control, method, control.gamma)
+            control, method, control.gamma
+        )
     end
 
     # Null deviance (intercept + offset model when an offset is present)
@@ -542,14 +636,22 @@ function _fit_gam(y, X, smooths, n_parametric, f, data,
         # NCV is not a function of the fit summaries `reml_score` works from:
         # each fold is a Newton step away from the fitted coefficients, so the
         # criterion needs X, the fit and the neighbourhoods (src/ncv.jl).
-        first(ncv_score(X, y, result.coefficients, result.linear_predictor,
-            family, link, S_total, wts, off,
-            nei === nothing ? loo_neighbourhoods(n) : nei;
-            gamma = control.gamma))
+        first(
+            ncv_score(
+                X, y, result.coefficients, result.linear_predictor,
+                family, link, S_total, wts, off,
+                nei === nothing ? loo_neighbourhoods(n) : nei;
+                gamma = control.gamma
+            )
+        )
     else
-        first(reml_score(X, y, penalty, log_sp, family, link,
-            wts, result; method = method, gamma = control.gamma,
-            compute_gradient = false))
+        first(
+            reml_score(
+                X, y, penalty, log_sp, family, link,
+                wts, result; method = method, gamma = control.gamma,
+                compute_gradient = false
+            )
+        )
     end
     likelihood_score = method in (:REML, :ML)
     reml_val = likelihood_score ? sel_score : NaN
@@ -597,8 +699,10 @@ Scale (dispersion) estimator for the reported scale and covariance scaling.
 - `:fletcher` — Fletcher (2012) corrected Pearson (mgcv's default):
   φ̂_P/(1 + s̄), s̄ = mean(V′(μ)(y − μ)/V(μ))
 """
-function _estimate_scale(family, y, mu, wts, pearson::Float64, dev::Float64,
-    n::Int, edf::Float64, method::Symbol; trace::Bool = false)
+function _estimate_scale(
+        family, y, mu, wts, pearson::Float64, dev::Float64,
+        n::Int, edf::Float64, method::Symbol; trace::Bool = false
+    )
     denom = max(n - edf, 1.0)
     method === :deviance && return max(dev / denom, _scale_floor(y))
     phi = pearson / denom
@@ -610,7 +714,7 @@ function _estimate_scale(family, y, mu, wts, pearson::Float64, dev::Float64,
         @inbounds for i in eachindex(y)
             vm = _variance_scalar(family, mu[i])
             s_num += wts[i] * _dvariance_scalar_mu(family, mu[i]) *
-                     (y[i] - mu[i]) / max(vm, eps())
+                (y[i] - mu[i]) / max(vm, eps())
             s_den += wts[i]
         end
         s_bar = s_num / max(s_den, eps())
@@ -660,10 +764,14 @@ function _null_deviance(family, link::GLM.Link, y, wt, off, control::GamControl)
     # θ propagates into standard errors and AIC.
     fam_null = family isa ExtendedFamily ? deepcopy(family) : family
     r = fam_null isa ExtendedFamily ?
-        pirls_extended(X1, y, S0, fam_null, link;
-            weights = wt, offset = off, control = control) :
-        pirls(X1, y, S0, fam_null, link;
-            weights = wt, offset = off, control = control)
+        pirls_extended(
+            X1, y, S0, fam_null, link;
+            weights = wt, offset = off, control = control
+        ) :
+        pirls(
+            X1, y, S0, fam_null, link;
+            weights = wt, offset = off, control = control
+        )
     return r.deviance
 end
 
@@ -693,40 +801,50 @@ end
 # Extended family fitting
 # ============================================================================
 
-function _fit_gam_extended(y, X, smooths, n_parametric, f, data,
-    family::ExtendedFamily, link::GLM.Link, method, weights, control;
-    start::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    offset = nothing, select::Bool = false)
+function _fit_gam_extended(
+        y, X, smooths, n_parametric, f, data,
+        family::ExtendedFamily, link::GLM.Link, method, weights, control;
+        start::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        offset = nothing, select::Bool = false
+    )
     n, p = size(X)
 
     # See `_fit_gam`: validated here too, for callers that bypass `gam`.
     _validate_weights(weights, n)
     _validate_offset(offset, n)
     wts = weights === nothing ? ones(n) : Float64.(weights)
-    length(wts) == n || throw(DimensionMismatch(
-        "weights length $(length(wts)) ≠ data length $n"))
+    length(wts) == n || throw(
+        DimensionMismatch(
+            "weights length $(length(wts)) ≠ data length $n"
+        )
+    )
     off = offset === nothing ? zeros(n) : Float64.(offset)
-    length(off) == n || throw(DimensionMismatch(
-        "offset length $(length(off)) ≠ data length $n"))
+    length(off) == n || throw(
+        DimensionMismatch(
+            "offset length $(length(off)) ≠ data length $n"
+        )
+    )
 
     penalty = setup_penalties(smooths, n_parametric; select = select)
     _initial_sp(X, penalty)
     Ain, bin, Aeq, beq = _global_linear_constraints(smooths, p)
 
     log_sp, result, outer_converged, outer_iters =
-        outer_iteration(X, y, smooths, penalty, family, link;
-            method = method, weights = wts, offset = off, control = control,
-            start = start === nothing ? nothing : Float64.(start),
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq)
+        outer_iteration(
+        X, y, smooths, penalty, family, link;
+        method = method, weights = wts, offset = off, control = control,
+        start = start === nothing ? nothing : Float64.(start),
+        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq
+    )
 
     if !result.converged
         @warn "GAM fit did not fully converge: P-IRLS reached its iteration " *
-              "limit at the final smoothing parameters. Estimates may be " *
-              "unreliable; consider increasing maxit via gam_control()."
+            "limit at the final smoothing parameters. Estimates may be " *
+            "unreliable; consider increasing maxit via gam_control()."
     elseif !outer_converged && control.outer_maxit > 0
         @warn "GAM fit did not fully converge: the smoothing parameter " *
-              "iteration reached outer_maxit with the parameters still " *
-              "changing. Consider increasing outer_maxit via gam_control()."
+            "iteration reached outer_maxit with the parameters still " *
+            "changing. Consider increasing outer_maxit via gam_control()."
     end
 
     edf_per_smooth = smooth_edf(result.edf_vec, smooths)
@@ -742,9 +860,11 @@ function _fit_gam_extended(y, X, smooths, n_parametric, f, data,
 
     # Scale parameter, honoring control.scale_est like the standard path
     if _estimates_scale(family)
-        scale_est = _estimate_scale(family, y, result.fitted_values, wts,
+        scale_est = _estimate_scale(
+            family, y, result.fitted_values, wts,
             result.pearson, result.deviance, n, edf_total_val,
-            control.scale_est; trace = control.trace)
+            control.scale_est; trace = control.trace
+        )
         Vp .*= scale_est
         Ve .*= scale_est
     else

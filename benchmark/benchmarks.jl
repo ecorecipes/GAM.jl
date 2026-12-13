@@ -16,7 +16,7 @@ R"library(mgcv)"
 
 const BYTES_PER_MIB = 1024.0^2
 
-function benchmark_one(label, julia_fn, r_code; n_reps=5)
+function benchmark_one(label, julia_fn, r_code; n_reps = 5)
     # Julia timing — two warmups to ensure full JIT compilation
     julia_fn()
     julia_fn()
@@ -37,14 +37,18 @@ function benchmark_one(label, julia_fn, r_code; n_reps=5)
     end
 
     j_med = median(j_times)
-    r_med = max(median(r_times), 1e-4)  # floor to avoid Inf
-    speedup = r_med / max(j_med, 1e-6)
+    r_med = max(median(r_times), 1.0e-4)  # floor to avoid Inf
+    speedup = r_med / max(j_med, 1.0e-6)
 
-    @printf("  %-44s  Julia: %7.4fs  R: %7.4fs  Speedup: %6.2fx\n",
-        label, j_med, r_med, speedup)
+    @printf(
+        "  %-44s  Julia: %7.4fs  R: %7.4fs  Speedup: %6.2fx\n",
+        label, j_med, r_med, speedup
+    )
 
-    return (label=label, julia_time=j_med, r_time=r_med, speedup=speedup,
-        julia_result=j_result)
+    return (
+        label = label, julia_time = j_med, r_time = r_med, speedup = speedup,
+        julia_result = j_result,
+    )
 end
 
 _extract_iterations(result) = hasproperty(result, :iterations) ? getproperty(result, :iterations) : missing
@@ -57,31 +61,33 @@ end
 _fmt_iter(iter) = ismissing(iter) ? "NA" : string(iter)
 
 function _r_bench_once(r_code::AbstractString, r_iter_expr::AbstractString)
-    reval("""
-    local({
-        gc(reset = TRUE)
-        tmp <- tempfile()
-        fit <- NULL
-        Rprofmem(tmp)
-        t <- system.time({
-            fit <- $r_code
-        })[['elapsed']]
-        Rprofmem(NULL)
-        mem_lines <- if (file.exists(tmp)) readLines(tmp, warn = FALSE) else character()
-        unlink(tmp)
-        mem_bytes <- suppressWarnings(sum(as.numeric(sub(" .*", "", mem_lines)), na.rm = TRUE))
-        iter <- tryCatch({ $r_iter_expr }, error = function(e) NA_integer_)
-        if (is.null(iter) || length(iter) == 0 || is.na(iter[[1]])) {
-            iter <- NA_integer_
-        } else {
-            iter <- as.integer(iter[[1]])
-        }
-        assign(".bench_time", as.numeric(t), envir = .GlobalEnv)
-        assign(".bench_mem_bytes", as.numeric(mem_bytes), envir = .GlobalEnv)
-        assign(".bench_iter", iter, envir = .GlobalEnv)
-        invisible(NULL)
-    })
-    """)
+    reval(
+        """
+        local({
+            gc(reset = TRUE)
+            tmp <- tempfile()
+            fit <- NULL
+            Rprofmem(tmp)
+            t <- system.time({
+                fit <- $r_code
+            })[['elapsed']]
+            Rprofmem(NULL)
+            mem_lines <- if (file.exists(tmp)) readLines(tmp, warn = FALSE) else character()
+            unlink(tmp)
+            mem_bytes <- suppressWarnings(sum(as.numeric(sub(" .*", "", mem_lines)), na.rm = TRUE))
+            iter <- tryCatch({ $r_iter_expr }, error = function(e) NA_integer_)
+            if (is.null(iter) || length(iter) == 0 || is.na(iter[[1]])) {
+                iter <- NA_integer_
+            } else {
+                iter <- as.integer(iter[[1]])
+            }
+            assign(".bench_time", as.numeric(t), envir = .GlobalEnv)
+            assign(".bench_mem_bytes", as.numeric(mem_bytes), envir = .GlobalEnv)
+            assign(".bench_iter", iter, envir = .GlobalEnv)
+            invisible(NULL)
+        })
+        """
+    )
 
     iter_val = rcopy(R".bench_iter")
     iter = ismissing(iter_val) ? missing : Int(iter_val)
@@ -92,8 +98,10 @@ function _r_bench_once(r_code::AbstractString, r_iter_expr::AbstractString)
     )
 end
 
-function benchmark_one_detailed(label, julia_fn, r_code, r_iter_expr;
-                                n_reps=3, r_label="R")
+function benchmark_one_detailed(
+        label, julia_fn, r_code, r_iter_expr;
+        n_reps = 3, r_label = "R"
+    )
     julia_fn()
     julia_fn()
 
@@ -124,16 +132,18 @@ function benchmark_one_detailed(label, julia_fn, r_code, r_iter_expr;
     end
 
     j_med = median(j_times)
-    r_med = max(median(r_times), 1e-4)
-    speedup = r_med / max(j_med, 1e-6)
+    r_med = max(median(r_times), 1.0e-4)
+    speedup = r_med / max(j_med, 1.0e-6)
     j_mem_med = median(j_mems)
     r_mem_med = median(r_mems)
     j_iter_med = _median_iter(j_iters)
     r_iter_med = _median_iter(r_iters)
 
-    @printf("  %-32s  Julia: %7.4fs %7.1f MiB %4s it  %-9s %7.4fs %7.1f MiB %4s it  Speedup: %6.2fx\n",
+    @printf(
+        "  %-32s  Julia: %7.4fs %7.1f MiB %4s it  %-9s %7.4fs %7.1f MiB %4s it  Speedup: %6.2fx\n",
         label, j_med, j_mem_med, _fmt_iter(j_iter_med),
-        r_label * ":", r_med, r_mem_med, _fmt_iter(r_iter_med), speedup)
+        r_label * ":", r_med, r_mem_med, _fmt_iter(r_iter_med), speedup
+    )
 
     return (
         label = label,
@@ -174,42 +184,55 @@ function _run_gamlss_section!(all_results::Vector{NamedTuple})
         yl = rcopy(R"bm_yl")
         dfl = DataFrame(x = xl, y = yl)
 
-        push!(all_results, benchmark_one_detailed("GAMLSS Normal LS n=$n  (EFS)",
-            () -> gamlss([f_mu_cr, f_sigma_cr], dfl, GaussianLS()),
-            """gam(list(y ~ s(x, k = 20, bs = "cr"), ~ s(x, k = 10, bs = "cr")),
-                    family = gaulss(), data = bm_dfl, method = "REML")""",
-            "if (!is.null(fit\$outer.info\$iter)) fit\$outer.info\$iter else NA_integer_";
-            n_reps = 3, r_label = "R(mgcv)"))
+        push!(
+            all_results, benchmark_one_detailed(
+                "GAMLSS Normal LS n=$n  (EFS)",
+                () -> gamlss([f_mu_cr, f_sigma_cr], dfl, GaussianLS()),
+                """gam(list(y ~ s(x, k = 20, bs = "cr"), ~ s(x, k = 10, bs = "cr")),
+                family = gaulss(), data = bm_dfl, method = "REML")""",
+                "if (!is.null(fit\$outer.info\$iter)) fit\$outer.info\$iter else NA_integer_";
+                n_reps = 3, r_label = "R(mgcv)"
+            )
+        )
 
-        push!(all_results, benchmark_one_detailed("GAMLSS Normal LS n=$n (RS+ML)",
-            () -> gamlss([f_mu_ps, f_sigma_ps], dfl, GaussianLS();
-                method = :rs, gamlss_ctrl = ctrl_local_ml),
-            """gamlss(y ~ pb(x, inter = 20, degree = 3, order = 2, method = "ML"),
-                      sigma.formula = ~ pb(x, inter = 8, degree = 3, order = 2, method = "ML"),
-                      family = NO(), data = bm_dfl,
-                      control = gamlss.control(n.cyc = 50, trace = FALSE))""",
-            "if (!is.null(fit\$iter)) fit\$iter else NA_integer_";
-            n_reps = 3, r_label = "R(gamlss)"))
+        push!(
+            all_results, benchmark_one_detailed(
+                "GAMLSS Normal LS n=$n (RS+ML)",
+                () -> gamlss(
+                    [f_mu_ps, f_sigma_ps], dfl, GaussianLS();
+                    method = :rs, gamlss_ctrl = ctrl_local_ml
+                ),
+                """gamlss(y ~ pb(x, inter = 20, degree = 3, order = 2, method = "ML"),
+                sigma.formula = ~ pb(x, inter = 8, degree = 3, order = 2, method = "ML"),
+                family = NO(), data = bm_dfl,
+                control = gamlss.control(n.cyc = 50, trace = FALSE))""",
+                "if (!is.null(fit\$iter)) fit\$iter else NA_integer_";
+                n_reps = 3, r_label = "R(gamlss)"
+            )
+        )
     end
+    return
 end
 
 function run_gamlss_benchmarks()
-    println("=" ^ 80)
+    println("="^80)
     println("GAM.jl vs R GAMLSS Benchmarks")
-    println("=" ^ 80)
+    println("="^80)
     all_results = NamedTuple[]
     _run_gamlss_section!(all_results)
     println()
-    @printf("  %-25s  Geometric mean speedup: %6.2fx\n",
-        "GAMLSS", exp(mean(log.(getfield.(all_results, :speedup)))))
-    println("=" ^ 80)
+    @printf(
+        "  %-25s  Geometric mean speedup: %6.2fx\n",
+        "GAMLSS", exp(mean(log.(getfield.(all_results, :speedup))))
+    )
+    println("="^80)
     return all_results
 end
 
 function run_benchmarks()
-    println("=" ^ 80)
+    println("="^80)
     println("GAM.jl vs R Benchmark Suite")
-    println("=" ^ 80)
+    println("="^80)
 
     all_results = NamedTuple[]
 
@@ -226,11 +249,15 @@ function run_benchmarks()
     bm_df <- data.frame(x=bm_x, y=bm_y)
     """
     x = rcopy(R"bm_x"); y = rcopy(R"bm_y")
-    df = DataFrame(x=x, y=y)
+    df = DataFrame(x = x, y = y)
 
-    push!(all_results, benchmark_one("Gaussian CR n=500 k=15",
-        () -> gam(@formulak(y ~ s(x, k=15, bs=:cr)), df),
-        "gam(y ~ s(x, k=15, bs='cr'), data=bm_df, method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Gaussian CR n=500 k=15",
+            () -> gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df),
+            "gam(y ~ s(x, k=15, bs='cr'), data=bm_df, method='REML')"
+        )
+    )
 
     # 1b. Medium Gaussian CR
     R"""
@@ -240,11 +267,15 @@ function run_benchmarks()
     bm_df2 <- data.frame(x=bm_x2, y=bm_y2)
     """
     x2 = rcopy(R"bm_x2"); y2 = rcopy(R"bm_y2")
-    df2 = DataFrame(x=x2, y=y2)
+    df2 = DataFrame(x = x2, y = y2)
 
-    push!(all_results, benchmark_one("Gaussian CR n=5000 k=20",
-        () -> gam(@formulak(y ~ s(x, k=20, bs=:cr)), df2),
-        "gam(y ~ s(x, k=20, bs='cr'), data=bm_df2, method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Gaussian CR n=5000 k=20",
+            () -> gam(@formulak(y ~ s(x, k = 20, bs = :cr)), df2),
+            "gam(y ~ s(x, k=20, bs='cr'), data=bm_df2, method='REML')"
+        )
+    )
 
     # 1c. Large Gaussian CR
     R"""
@@ -254,17 +285,25 @@ function run_benchmarks()
     bm_df3 <- data.frame(x=bm_x3, y=bm_y3)
     """
     x3 = rcopy(R"bm_x3"); y3 = rcopy(R"bm_y3")
-    df3 = DataFrame(x=x3, y=y3)
+    df3 = DataFrame(x = x3, y = y3)
 
-    push!(all_results, benchmark_one("Gaussian CR n=50000 k=20",
-        () -> gam(@formulak(y ~ s(x, k=20, bs=:cr)), df3),
-        "gam(y ~ s(x, k=20, bs='cr'), data=bm_df3, method='REML')";
-        n_reps=3))
+    push!(
+        all_results, benchmark_one(
+            "Gaussian CR n=50000 k=20",
+            () -> gam(@formulak(y ~ s(x, k = 20, bs = :cr)), df3),
+            "gam(y ~ s(x, k=20, bs='cr'), data=bm_df3, method='REML')";
+            n_reps = 3
+        )
+    )
 
     # 1d. TPRS (default basis)
-    push!(all_results, benchmark_one("Gaussian TP n=5000 k=20",
-        () -> gam(@formulak(y ~ s(x, k=20)), df2),
-        "gam(y ~ s(x, k=20), data=bm_df2, method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Gaussian TP n=5000 k=20",
+            () -> gam(@formulak(y ~ s(x, k = 20)), df2),
+            "gam(y ~ s(x, k=20), data=bm_df2, method='REML')"
+        )
+    )
 
     # 1e. Two smooths
     R"""
@@ -275,11 +314,15 @@ function run_benchmarks()
     bm_dfm <- data.frame(x1=bm_x1m, x2=bm_x2m, y=bm_ym)
     """
     x1m = rcopy(R"bm_x1m"); x2m = rcopy(R"bm_x2m"); ym = rcopy(R"bm_ym")
-    dfm = DataFrame(x1=x1m, x2=x2m, y=ym)
+    dfm = DataFrame(x1 = x1m, x2 = x2m, y = ym)
 
-    push!(all_results, benchmark_one("Gaussian 2 smooths n=2000",
-        () -> gam(@formulak(y ~ s(x1, k=15, bs=:cr) + s(x2, k=10, bs=:cr)), dfm),
-        "gam(y ~ s(x1, k=15, bs='cr') + s(x2, k=10, bs='cr'), data=bm_dfm, method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Gaussian 2 smooths n=2000",
+            () -> gam(@formulak(y ~ s(x1, k = 15, bs = :cr) + s(x2, k = 10, bs = :cr)), dfm),
+            "gam(y ~ s(x1, k=15, bs='cr') + s(x2, k=10, bs='cr'), data=bm_dfm, method='REML')"
+        )
+    )
 
     # 1f. Three smooths
     R"""
@@ -291,11 +334,15 @@ function run_benchmarks()
     """
     x1_3 = rcopy(R"bm_dfm3$x1"); x2_3 = rcopy(R"bm_dfm3$x2")
     x3_3 = rcopy(R"bm_x3m"); y_3 = rcopy(R"bm_dfm3$y")
-    dfm3 = DataFrame(x1=x1_3, x2=x2_3, x3=x3_3, y=y_3)
+    dfm3 = DataFrame(x1 = x1_3, x2 = x2_3, x3 = x3_3, y = y_3)
 
-    push!(all_results, benchmark_one("Gaussian 3 smooths n=3000",
-        () -> gam(@formulak(y ~ s(x1, k=10, bs=:cr) + s(x2, k=10, bs=:cr) + s(x3, k=10, bs=:cr)), dfm3),
-        "gam(y ~ s(x1, k=10, bs='cr') + s(x2, k=10, bs='cr') + s(x3, k=10, bs='cr'), data=bm_dfm3, method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Gaussian 3 smooths n=3000",
+            () -> gam(@formulak(y ~ s(x1, k = 10, bs = :cr) + s(x2, k = 10, bs = :cr) + s(x3, k = 10, bs = :cr)), dfm3),
+            "gam(y ~ s(x1, k=10, bs='cr') + s(x2, k=10, bs='cr') + s(x3, k=10, bs='cr'), data=bm_dfm3, method='REML')"
+        )
+    )
 
     # 1g. Poisson GLM-GAM
     R"""
@@ -305,12 +352,18 @@ function run_benchmarks()
     bm_dfp <- data.frame(x=bm_xp, y=bm_yp)
     """
     xp = rcopy(R"bm_xp"); yp = rcopy(R"as.numeric(bm_yp)")
-    dfp = DataFrame(x=xp, y=yp)
+    dfp = DataFrame(x = xp, y = yp)
 
-    push!(all_results, benchmark_one("Poisson CR n=2000 k=15",
-        () -> gam(@formulak(y ~ s(x, k=15, bs=:cr)), dfp;
-            family=Poisson(), link=LogLink()),
-        "gam(y ~ s(x, k=15, bs='cr'), data=bm_dfp, family=poisson(), method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Poisson CR n=2000 k=15",
+            () -> gam(
+                @formulak(y ~ s(x, k = 15, bs = :cr)), dfp;
+                family = Poisson(), link = LogLink()
+            ),
+            "gam(y ~ s(x, k=15, bs='cr'), data=bm_dfp, family=poisson(), method='REML')"
+        )
+    )
 
     # 1h. Gamma GLM-GAM
     R"""
@@ -321,12 +374,18 @@ function run_benchmarks()
     bm_dfg <- data.frame(x=bm_xg, y=bm_yg)
     """
     xg = rcopy(R"bm_xg"); yg = rcopy(R"bm_yg")
-    dfg = DataFrame(x=xg, y=yg)
+    dfg = DataFrame(x = xg, y = yg)
 
-    push!(all_results, benchmark_one("Gamma CR n=2000 k=15",
-        () -> gam(@formulak(y ~ s(x, k=15, bs=:cr)), dfg;
-            family=Gamma(), link=LogLink()),
-        "gam(y ~ s(x, k=15, bs='cr'), data=bm_dfg, family=Gamma(link=log), method='REML')"))
+    push!(
+        all_results, benchmark_one(
+            "Gamma CR n=2000 k=15",
+            () -> gam(
+                @formulak(y ~ s(x, k = 15, bs = :cr)), dfg;
+                family = Gamma(), link = LogLink()
+            ),
+            "gam(y ~ s(x, k=15, bs='cr'), data=bm_dfg, family=Gamma(link=log), method='REML')"
+        )
+    )
 
     # ═══════════════════════════════════════════════════════════════════════
     # Section 2: BAM (large-scale)
@@ -340,20 +399,26 @@ function run_benchmarks()
     bm_df6 <- data.frame(x=bm_x6, y=bm_y6)
     """
     x6 = rcopy(R"bm_x6"); y6 = rcopy(R"bm_y6")
-    df6 = DataFrame(x=x6, y=y6)
+    df6 = DataFrame(x = x6, y = y6)
 
-    push!(all_results, benchmark_one("BAM Gaussian n=100000 k=20",
-        () -> bam(@formulak(y ~ s(x, k=20, bs=:cr)), df6;
-            bam_ctrl=bam_control(chunk_size=10000)),
-        "bam(y ~ s(x, k=20, bs='cr'), data=bm_df6, method='fREML')";
-        n_reps=3))
+    push!(
+        all_results, benchmark_one(
+            "BAM Gaussian n=100000 k=20",
+            () -> bam(
+                @formulak(y ~ s(x, k = 20, bs = :cr)), df6;
+                bam_ctrl = bam_control(chunk_size = 10000)
+            ),
+            "bam(y ~ s(x, k=20, bs='cr'), data=bm_df6, method='fREML')";
+            n_reps = 3
+        )
+    )
 
     # ═══════════════════════════════════════════════════════════════════════
     # Section 3: Prediction
     # ═══════════════════════════════════════════════════════════════════════
     println("\n── Prediction ──────────────────────────────────────────────────")
 
-    m_julia = gam(@formulak(y ~ s(x, k=20, bs=:cr)), df2)
+    m_julia = gam(@formulak(y ~ s(x, k = 20, bs = :cr)), df2)
     R"bm_m_r <- gam(y ~ s(x, k=20, bs='cr'), data=bm_df2, method='REML')"
 
     # predict at new data
@@ -363,16 +428,24 @@ function run_benchmarks()
     bm_newdf <- data.frame(x=bm_newx)
     """
     newx = rcopy(R"bm_newx")
-    newdf = DataFrame(x=newx)
+    newdf = DataFrame(x = newx)
 
-    push!(all_results, benchmark_one("predict(m, new) n=10000",
-        () -> predict(m_julia, newdf),
-        "predict(bm_m_r, newdata=bm_newdf)"))
+    push!(
+        all_results, benchmark_one(
+            "predict(m, new) n=10000",
+            () -> predict(m_julia, newdf),
+            "predict(bm_m_r, newdata=bm_newdf)"
+        )
+    )
 
     # predict at new data with SE
-    push!(all_results, benchmark_one("predict(m, new, se) n=10000",
-        () -> predict(m_julia, newdf; se=true),
-        "predict(bm_m_r, newdata=bm_newdf, se.fit=TRUE)"))
+    push!(
+        all_results, benchmark_one(
+            "predict(m, new, se) n=10000",
+            () -> predict(m_julia, newdf; se = true),
+            "predict(bm_m_r, newdata=bm_newdf, se.fit=TRUE)"
+        )
+    )
 
     # ═══════════════════════════════════════════════════════════════════════
     # Section 4: Basis construction
@@ -380,25 +453,37 @@ function run_benchmarks()
     println("\n── Basis Construction ──────────────────────────────────────────")
 
     # CR basis
-    spec_cr = GAM.s(:x; bs=:cr, k=20)
+    spec_cr = GAM.s(:x; bs = :cr, k = 20)
     R"bm_sm_cr <- smoothCon(s(x, k=20, bs='cr'), data=bm_df2, absorb.cons=TRUE)[[1]]"
-    push!(all_results, benchmark_one("CR basis n=5000 k=20",
-        () -> GAM.smooth_construct(spec_cr, df2),
-        "smoothCon(s(x, k=20, bs='cr'), data=bm_df2, absorb.cons=TRUE)"))
+    push!(
+        all_results, benchmark_one(
+            "CR basis n=5000 k=20",
+            () -> GAM.smooth_construct(spec_cr, df2),
+            "smoothCon(s(x, k=20, bs='cr'), data=bm_df2, absorb.cons=TRUE)"
+        )
+    )
 
     # TPRS basis
-    spec_tp = GAM.s(:x; bs=:tp, k=20)
+    spec_tp = GAM.s(:x; bs = :tp, k = 20)
     R"bm_sm_tp <- smoothCon(s(x, k=20, bs='tp'), data=bm_df2, absorb.cons=TRUE)[[1]]"
-    push!(all_results, benchmark_one("TPRS basis n=5000 k=20",
-        () -> GAM.smooth_construct(spec_tp, df2),
-        "smoothCon(s(x, k=20, bs='tp'), data=bm_df2, absorb.cons=TRUE)"))
+    push!(
+        all_results, benchmark_one(
+            "TPRS basis n=5000 k=20",
+            () -> GAM.smooth_construct(spec_tp, df2),
+            "smoothCon(s(x, k=20, bs='tp'), data=bm_df2, absorb.cons=TRUE)"
+        )
+    )
 
     # Large TPRS basis
-    spec_tp_lg = GAM.s(:x; bs=:tp, k=30)
-    push!(all_results, benchmark_one("TPRS basis n=50000 k=30",
-        () -> GAM.smooth_construct(spec_tp_lg, df3),
-        "smoothCon(s(x, k=30, bs='tp'), data=bm_df3, absorb.cons=TRUE)";
-        n_reps=3))
+    spec_tp_lg = GAM.s(:x; bs = :tp, k = 30)
+    push!(
+        all_results, benchmark_one(
+            "TPRS basis n=50000 k=30",
+            () -> GAM.smooth_construct(spec_tp_lg, df3),
+            "smoothCon(s(x, k=30, bs='tp'), data=bm_df3, absorb.cons=TRUE)";
+            n_reps = 3
+        )
+    )
 
     # ═══════════════════════════════════════════════════════════════════════
     # Section 5: SCAM (shape-constrained)
@@ -413,11 +498,15 @@ function run_benchmarks()
     bm_dfs <- data.frame(x=bm_xs, y=bm_ys)
     """
     xs = rcopy(R"bm_xs"); ys = rcopy(R"bm_ys")
-    dfs = DataFrame(x=xs, y=ys)
+    dfs = DataFrame(x = xs, y = ys)
 
-    push!(all_results, benchmark_one("SCAM monotone incr n=1000 k=15",
-        () -> scam(@formulak(y ~ s(x, k=15, bs=:mpi)), dfs),
-        "scam(y ~ s(x, k=15, bs='mpi'), data=bm_dfs)"))
+    push!(
+        all_results, benchmark_one(
+            "SCAM monotone incr n=1000 k=15",
+            () -> scam(@formulak(y ~ s(x, k = 15, bs = :mpi)), dfs),
+            "scam(y ~ s(x, k=15, bs='mpi'), data=bm_dfs)"
+        )
+    )
 
     # ═══════════════════════════════════════════════════════════════════════
     # Section 6: QGAM (quantile regression)
@@ -435,18 +524,26 @@ function run_benchmarks()
     lsig_r = rcopy(R"bm_lsig_r")
 
     # QGAM with pre-calibrated sigma (ELF fit only, no bootstrap)
-    push!(all_results, benchmark_one("QGAM ELF fit n=5000 k=15",
-        () -> qgam(@formulak(y ~ s(x, k=15, bs=:cr)), df2, 0.5; lsig=lsig_r),
-        "qgam(y ~ s(x, k=15, bs='cr'), data=bm_df2, qu=0.5, lsig=$lsig_r)";
-        n_reps=3))
+    push!(
+        all_results, benchmark_one(
+            "QGAM ELF fit n=5000 k=15",
+            () -> qgam(@formulak(y ~ s(x, k = 15, bs = :cr)), df2, 0.5; lsig = lsig_r),
+            "qgam(y ~ s(x, k=15, bs='cr'), data=bm_df2, qu=0.5, lsig=$lsig_r)";
+            n_reps = 3
+        )
+    )
 
     # Full QGAM with calibration (smaller dataset, fewer reps due to cost)
-    dfq_small = DataFrame(x=x2[1:1000], y=y2[1:1000])
+    dfq_small = DataFrame(x = x2[1:1000], y = y2[1:1000])
     R"bm_dfq_small <- bm_df2[1:1000,]"
-    push!(all_results, benchmark_one("QGAM full calib n=1000 k=10",
-        () -> qgam(@formulak(y ~ s(x, k=10, bs=:cr)), dfq_small, 0.5),
-        "qgam(y ~ s(x, k=10, bs='cr'), data=bm_dfq_small, qu=0.5)";
-        n_reps=1))
+    push!(
+        all_results, benchmark_one(
+            "QGAM full calib n=1000 k=10",
+            () -> qgam(@formulak(y ~ s(x, k = 10, bs = :cr)), dfq_small, 0.5),
+            "qgam(y ~ s(x, k=10, bs='cr'), data=bm_dfq_small, qu=0.5)";
+            n_reps = 1
+        )
+    )
 
     # ═══════════════════════════════════════════════════════════════════════
     # Section 7: GAMLSS (multi-parameter)
@@ -457,9 +554,9 @@ function run_benchmarks()
     # Summary
     # ═══════════════════════════════════════════════════════════════════════
     println()
-    println("=" ^ 80)
+    println("="^80)
     println("Summary")
-    println("=" ^ 80)
+    println("="^80)
 
     # Group by section
     sections = [
@@ -482,7 +579,7 @@ function run_benchmarks()
     overall_geo = exp(mean(log.(getfield.(all_results, :speedup))))
     println()
     @printf("  %-25s  Geometric mean speedup: %6.2fx\n", "OVERALL", overall_geo)
-    println("=" ^ 80)
+    println("="^80)
 
     return all_results
 end

@@ -29,18 +29,20 @@ struct RawMarginalBasis
     template::ConstructedSmooth
 end
 
-function RawMarginalBasis(X::Matrix{Float64}, S::Vector{Matrix{Float64}},
-                          null_dim::Int, knots::Vector{Float64}, spec::SmoothSpec;
-                          Ain = nothing,
-                          bin = nothing,
-                          Aeq = nothing,
-                          beq = nothing,
-                          constraint = nothing,
-                          Sigma = nothing,
-                          cmX = nothing,
-                          p_ident = nothing,
-                          rank::Union{Int, Nothing} = nothing,
-                          template::Union{ConstructedSmooth, Nothing} = nothing)
+function RawMarginalBasis(
+        X::Matrix{Float64}, S::Vector{Matrix{Float64}},
+        null_dim::Int, knots::Vector{Float64}, spec::SmoothSpec;
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        constraint = nothing,
+        Sigma = nothing,
+        cmX = nothing,
+        p_ident = nothing,
+        rank::Union{Int, Nothing} = nothing,
+        template::Union{ConstructedSmooth, Nothing} = nothing
+    )
     if template === nothing
         rank_val = rank === nothing ? max(size(X, 2) - null_dim, 0) : rank
         template = ConstructedSmooth(
@@ -72,9 +74,11 @@ function _repeat_tensor_rhs(b::Vector{Float64}, pos::Int, marginal_dims::Vector{
     return repeat(b; inner = inner, outer = outer)
 end
 
-function _merge_tensor_constraint_blocks(raw_marginals::Vector{RawMarginalBasis},
-                                         marginal_dims::Vector{Int},
-                                         which::Symbol)
+function _merge_tensor_constraint_blocks(
+        raw_marginals::Vector{RawMarginalBasis},
+        marginal_dims::Vector{Int},
+        which::Symbol
+    )
     A_merged = nothing
     b_merged = nothing
     rhs_field = which === :Ain ? :bin : :beq
@@ -202,22 +206,30 @@ end
 # TPRS marginal — the real TPRS construction, without constraint absorption.
 # The returned template carries a working TPRSPredictCache so tensor smooths
 # with tp margins can be predicted at new data.
-function _build_raw_marginal(::Union{ThinPlateSpline, ThinPlateShrink},
-                             spec::SmoothSpec, data, user_knots)
-    sm = _construct_tprs(spec, data, user_knots;
-        shrink = spec.basis isa ThinPlateShrink, absorb_cons = false)
-    return RawMarginalBasis(sm.X, sm.S, sm.null_dim, sm.knots, spec;
-        rank = sm.rank, template = sm)
+function _build_raw_marginal(
+        ::Union{ThinPlateSpline, ThinPlateShrink},
+        spec::SmoothSpec, data, user_knots
+    )
+    sm = _construct_tprs(
+        spec, data, user_knots;
+        shrink = spec.basis isa ThinPlateShrink, absorb_cons = false
+    )
+    return RawMarginalBasis(
+        sm.X, sm.S, sm.null_dim, sm.knots, spec;
+        rank = sm.rank, template = sm
+    )
 end
 
 # Fallback: build via the normal path (uses constraint absorption, less ideal)
 function _build_raw_marginal(::AbstractBasisType, spec::SmoothSpec, data, user_knots)
     sm = _smooth_construct(spec.basis, spec, data, user_knots)
-    return RawMarginalBasis(sm.X, sm.S, sm.null_dim, sm.knots, spec;
+    return RawMarginalBasis(
+        sm.X, sm.S, sm.null_dim, sm.knots, spec;
         Ain = sm.Ain, bin = sm.bin, Aeq = sm.Aeq, beq = sm.beq,
         constraint = sm.constraint,
         Sigma = sm.Sigma, cmX = sm.cmX, p_ident = sm.p_ident,
-        rank = sm.rank, template = sm)
+        rank = sm.rank, template = sm
+    )
 end
 
 """
@@ -262,8 +274,10 @@ by `return sm`.
 function _slim_marginal(rm::RawMarginalBasis)
     empty = Matrix{Float64}(undef, 0, 0)
     rm.template.X = empty
-    return RawMarginalBasis(empty, rm.S, rm.null_dim, rm.knots, rm.spec,
-        rm.Ain, rm.bin, rm.Aeq, rm.beq, rm.template)
+    return RawMarginalBasis(
+        empty, rm.S, rm.null_dim, rm.knots, rm.spec,
+        rm.Ain, rm.bin, rm.Aeq, rm.beq, rm.template
+    )
 end
 
 _slim_marginals(rms) = RawMarginalBasis[_slim_marginal(rm) for rm in rms]
@@ -296,10 +310,12 @@ Like `_merge_tensor_constraint_blocks`, but for ti(): each marginal's
 linear constraint matrix is first mapped into the constrained marginal
 coordinates via A_j Z_j before being embedded in the tensor product.
 """
-function _merge_ti_constraint_blocks(raw_marginals::Vector{RawMarginalBasis},
-                                     marginal_Zs::Vector{Matrix{Float64}},
-                                     cons_dims::Vector{Int},
-                                     which::Symbol)
+function _merge_ti_constraint_blocks(
+        raw_marginals::Vector{RawMarginalBasis},
+        marginal_Zs::Vector{Matrix{Float64}},
+        cons_dims::Vector{Int},
+        which::Symbol
+    )
     A_merged = nothing
     b_merged = nothing
     rhs_field = which === :Ain ? :bin : :beq
@@ -317,11 +333,11 @@ function _merge_ti_constraint_blocks(raw_marginals::Vector{RawMarginalBasis},
 end
 
 function _smooth_construct(::TensorProduct, spec::SmoothSpec, data, user_knots)
-    return _construct_tensor(spec, data, user_knots, interaction_only=false)
+    return _construct_tensor(spec, data, user_knots, interaction_only = false)
 end
 
 function _smooth_construct(::TensorInteraction, spec::SmoothSpec, data, user_knots)
-    return _construct_tensor(spec, data, user_knots, interaction_only=true)
+    return _construct_tensor(spec, data, user_knots, interaction_only = true)
 end
 
 function _smooth_construct(::T2TensorProduct, spec::SmoothSpec, data, user_knots)
@@ -346,18 +362,23 @@ Core tensor product smooth construction:
    assemble tensor product penalties, and absorb a single overall
    sum-to-zero constraint on the full product
 """
-function _construct_tensor(spec::SmoothSpec, data, user_knots;
-                           interaction_only::Bool=false)
+function _construct_tensor(
+        spec::SmoothSpec, data, user_knots;
+        interaction_only::Bool = false
+    )
     marginal_specs = _get_marginals(spec)
     marginal_specs !== nothing ||
         throw(ArgumentError("No marginal specs registered. Use te() or ti()."))
 
     # A single knot vector cannot be unambiguously assigned to multiple
     # marginals; per-margin knots are not currently supported.
-    user_knots === nothing || throw(ArgumentError(
-        "user-supplied knots are not supported for tensor product smooths " *
-        "(they cannot be assigned unambiguously to the marginals); " *
-        "control the marginals via k= instead"))
+    user_knots === nothing || throw(
+        ArgumentError(
+            "user-supplied knots are not supported for tensor product smooths " *
+                "(they cannot be assigned unambiguously to the marginals); " *
+                "control the marginals via k= instead"
+        )
+    )
 
     d = length(marginal_specs)
 
@@ -506,8 +527,10 @@ function _construct_tensor(spec::SmoothSpec, data, user_knots;
     return sm
 end
 
-function _predict_matrix(::Union{TensorProduct, TensorInteraction},
-                         smooth::ConstructedSmooth, newdata)
+function _predict_matrix(
+        ::Union{TensorProduct, TensorInteraction},
+        smooth::ConstructedSmooth, newdata
+    )
     cache = smooth.predict_cache
     cache isa TensorPredictCache ||
         throw(ArgumentError("Cannot find marginal info for tensor product prediction"))
@@ -739,10 +762,13 @@ function _construct_t2(spec::SmoothSpec, data, user_knots)
     marginal_specs !== nothing ||
         throw(ArgumentError("No marginal specs registered. Use t2()."))
 
-    user_knots === nothing || throw(ArgumentError(
-        "user-supplied knots are not supported for tensor product smooths " *
-        "(they cannot be assigned unambiguously to the marginals); " *
-        "control the marginals via k= instead"))
+    user_knots === nothing || throw(
+        ArgumentError(
+            "user-supplied knots are not supported for tensor product smooths " *
+                "(they cannot be assigned unambiguously to the marginals); " *
+                "control the marginals via k= instead"
+        )
+    )
 
     d = length(marginal_specs)
 

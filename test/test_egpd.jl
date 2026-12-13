@@ -31,10 +31,10 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
         η_gpd = [log(1.5), 0.2, 0.0]  # log(κ)=0 → κ=1
         nll_egpd1 = GAM.nll_obs(fam, y, η_gpd)
         nll_gpd = GAM.nll_obs(GPDFamily(), y, [log(1.5), 0.2])
-        @test abs(nll_egpd1 - nll_gpd) < 1e-10
+        @test abs(nll_egpd1 - nll_gpd) < 1.0e-10
 
         # Domain checks: out of GPD support should return large penalty
-        @test GAM.nll_obs(fam, -3.0, [log(1.0), 0.5, 0.0]) > 1e10
+        @test GAM.nll_obs(fam, -3.0, [log(1.0), 0.5, 0.0]) > 1.0e10
 
         # Initial eta
         Random.seed!(42)
@@ -112,10 +112,10 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
         Random.seed!(42)
         n = 50
         for (fam, K, η_vals) in [
-            (EGPD1Family(), 3, [log(2.0), 0.1, log(1.5)]),
-            (EGPD3Family(), 3, [log(2.0), 0.1, log(1.0)]),
-            (EGPD4Family(), 4, [log(2.0), 0.1, log(1.0), log(2.0)]),
-        ]
+                (EGPD1Family(), 3, [log(2.0), 0.1, log(1.5)]),
+                (EGPD3Family(), 3, [log(2.0), 0.1, log(1.0)]),
+                (EGPD4Family(), 4, [log(2.0), 0.1, log(1.0), log(2.0)]),
+            ]
             y = rand(n) .* 5
             η_list = [fill(η_vals[k], n) for k in 1:K]
             ncol_out = K + K * (K + 1) ÷ 2
@@ -123,11 +123,11 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
             GAM.nll_derivs!(fam, out, y, η_list)
 
             # Check against per-obs ForwardDiff
-            for i in [1, n÷2, n]
+            for i in [1, n ÷ 2, n]
                 η_i = [η_list[k][i] for k in 1:K]
                 g_ad = ForwardDiff.gradient(v -> GAM.nll_obs(fam, y[i], v), η_i)
                 for k in 1:K
-                    @test abs(out[i, k] - g_ad[k]) < 1e-10
+                    @test abs(out[i, k] - g_ad[k]) < 1.0e-10
                 end
             end
         end
@@ -142,11 +142,11 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
         y = rand(n) .* 5
 
         for (fam, η_vals) in [
-            (EGPD1Family(), [log(2.0), 0.1, log(1.5)]),
-            (EGPD2Family(), [log(2.0), 0.1, log(1.0), log(1.0), 0.0]),
-            (EGPD3Family(), [log(2.0), 0.1, log(1.0)]),
-            (EGPD4Family(), [log(2.0), 0.1, log(1.0), log(2.0)]),
-        ]
+                (EGPD1Family(), [log(2.0), 0.1, log(1.5)]),
+                (EGPD2Family(), [log(2.0), 0.1, log(1.0), log(1.0), 0.0]),
+                (EGPD3Family(), [log(2.0), 0.1, log(1.0)]),
+                (EGPD4Family(), [log(2.0), 0.1, log(1.0), log(2.0)]),
+            ]
             K = length(η_vals)
             η_list = [fill(η_vals[k], n) for k in 1:K]
             nll = GAM.nll_total(fam, y, η_list)
@@ -154,7 +154,7 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
 
             # Should equal sum of per-obs NLLs
             nll_sum = sum(GAM.nll_obs(fam, y[i], [η_vals[k] for k in 1:K]) for i in 1:n)
-            @test abs(nll - nll_sum) < 1e-8
+            @test abs(nll - nll_sum) < 1.0e-8
         end
     end
 
@@ -171,7 +171,7 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
         u_gpd = u .^ (1 / κ_true)
         y = σ_true .* ((1 .- u_gpd) .^ (-ξ_true) .- 1) ./ ξ_true
 
-        df = (; y=y)
+        df = (; y = y)
         m = evgam(
             [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
             df, EGPD1Family()
@@ -193,7 +193,7 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
         u = rand(n)
         y = σ_true .* ((1 .- u) .^ (-ξ_true) .- 1) ./ ξ_true
 
-        df = (; y=y)
+        df = (; y = y)
         m = evgam(
             [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
             df, EGPD3Family()
@@ -209,7 +209,7 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
     @testset "evgam EGPD1 smooth fit" begin
         Random.seed!(789)
         n = 500
-        x = range(0, 5, length=n)
+        x = range(0, 5, length = n)
         σ = 1.0 .+ 0.5 .* x
         ξ_true = 0.1
         κ_true = 1.5
@@ -218,9 +218,9 @@ using Test, GAM, Random, Statistics, ForwardDiff, LinearAlgebra
         u_gpd = u .^ (1 / κ_true)
         y = σ .* ((1 .- u_gpd) .^ (-ξ_true) .- 1) ./ ξ_true
 
-        df = (; y=y, x=collect(x))
+        df = (; y = y, x = collect(x))
         m = evgam(
-            [@formulak(y ~ s(x, bs=:cr, k=6)), @formulak(y ~ 1), @formulak(y ~ 1)],
+            [@formulak(y ~ s(x, bs = :cr, k = 6)), @formulak(y ~ 1), @formulak(y ~ 1)],
             df, EGPD1Family()
         )
         @test m.converged

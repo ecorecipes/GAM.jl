@@ -37,8 +37,10 @@ Honors the per-smooth options from `s()`:
 - `smooths`: constructed smooth terms
 - `n_parametric`: number of parametric coefficients (including intercept)
 """
-function setup_penalties(smooths::Vector{<:ConstructedSmooth}, n_parametric::Int;
-    select::Bool = false)
+function setup_penalties(
+        smooths::Vector{<:ConstructedSmooth}, n_parametric::Int;
+        select::Bool = false
+    )
     blocks = PenaltyBlock[]
     sp_all = Float64[]
     fixed_all = Bool[]
@@ -50,9 +52,12 @@ function setup_penalties(smooths::Vector{<:ConstructedSmooth}, n_parametric::Int
         p_start = sm.first_para
 
         if sm.spec.id !== nothing
-            throw(ArgumentError(
-                "id= (shared smoothing parameters) is not yet supported; " *
-                "remove id from $(sm.spec.label)"))
+            throw(
+                ArgumentError(
+                    "id= (shared smoothing parameters) is not yet supported; " *
+                        "remove id from $(sm.spec.label)"
+                )
+            )
         end
 
         # fx=true: fixed-df smooth — no penalty at all (mgcv's fx=TRUE)
@@ -74,8 +79,10 @@ function setup_penalties(smooths::Vector{<:ConstructedSmooth}, n_parametric::Int
         # penalized (e.g. random effects, or ts/cs which carry their own
         # shrinkage penalty).
         if select
-            S_null = _null_space_penalty(S_list, k;
-                offsets = isempty(S_offs) ? nothing : S_offs)
+            S_null = _null_space_penalty(
+                S_list, k;
+                offsets = isempty(S_offs) ? nothing : S_offs
+            )
             if S_null !== nothing
                 push!(S_list, S_null)
                 block_rank = k  # combined penalty is now full rank
@@ -111,11 +118,14 @@ function setup_penalties(smooths::Vector{<:ConstructedSmooth}, n_parametric::Int
         # construction by `_normalize_sp`.
         sp_fixed = sm.spec.sp
         if sp_fixed isa AbstractVector && length(sp_fixed) != length(S_list)
-            throw(ArgumentError(
-                "sp= has $(length(sp_fixed)) entries but $(sm.spec.label) has " *
-                "$(length(S_list)) $(length(S_list) == 1 ? "penalty" : "penalties"). " *
-                "Pass one entry per penalty, or a scalar to fix them all at " *
-                "the same value."))
+            throw(
+                ArgumentError(
+                    "sp= has $(length(sp_fixed)) entries but $(sm.spec.label) has " *
+                        "$(length(S_list)) $(length(S_list) == 1 ? "penalty" : "penalties"). " *
+                        "Pass one entry per penalty, or a scalar to fix them all at " *
+                        "the same value."
+                )
+            )
         end
         for (j, _) in enumerate(S_list)
             if sp_fixed === nothing
@@ -123,8 +133,11 @@ function setup_penalties(smooths::Vector{<:ConstructedSmooth}, n_parametric::Int
                 push!(fixed_all, false)
             else
                 spj = sp_fixed isa AbstractVector ? sp_fixed[j] : sp_fixed
-                spj > 0 || throw(ArgumentError(
-                    "sp= must be positive for $(sm.spec.label), got $spj"))
+                spj > 0 || throw(
+                    ArgumentError(
+                        "sp= must be positive for $(sm.spec.label), got $spj"
+                    )
+                )
                 push!(sp_all, log(spj))
                 push!(fixed_all, true)
             end
@@ -144,8 +157,10 @@ smooth) and return the projection onto that null space, scaled to the same
 order of magnitude as the existing penalty so the two smoothing parameters
 are comparable. Returns `nothing` if there is no null space to penalize.
 """
-function _null_space_penalty(S_list::Vector{Matrix{Float64}}, k::Int;
-    offsets::Union{Nothing, Vector{Int}} = nothing)
+function _null_space_penalty(
+        S_list::Vector{Matrix{Float64}}, k::Int;
+        offsets::Union{Nothing, Vector{Int}} = nothing
+    )
     isempty(S_list) && return nothing
     S_sum = zeros(k, k)
     for (i, Si) in enumerate(S_list)
@@ -250,8 +265,9 @@ function _initial_sp(X::Matrix{Float64}, penalty::PenaltySetup)
     # Store as log(sp); user-fixed smoothing parameters keep their values
     for i in 1:n_sp
         penalty.fixed[i] && continue
-        penalty.sp[i] = log(max(sp_init[i], 1e-15))
+        penalty.sp[i] = log(max(sp_init[i], 1.0e-15))
     end
+    return
 end
 
 """
@@ -295,8 +311,10 @@ Zeroes `S_total` and accumulates Σ λ_j S_j into it, avoiding allocation.
 See `total_penalty` for why the accumulation is bounded by `size(Si,1)` rather
 than the block width.
 """
-function total_penalty!(S_total::Matrix{Float64}, penalty::PenaltySetup,
-    log_sp::Vector{Float64}, p::Int)
+function total_penalty!(
+        S_total::Matrix{Float64}, penalty::PenaltySetup,
+        log_sp::Vector{Float64}, p::Int
+    )
     fill!(S_total, 0.0)
     sp_idx = 1
 
@@ -323,10 +341,12 @@ edf = trace(F) where F = (X'WX + S)^{-1} X'WX is the hat-like matrix.
 Optionally accepts pre-computed `XtWX` and Cholesky of A=X'WX+S to avoid
 redundant computation.
 """
-function penalty_edf(X::Matrix{Float64}, W::Vector{Float64},
-    S_total::Matrix{Float64};
-    XtWX::Union{Matrix{Float64}, Nothing} = nothing,
-    A_chol::Union{Cholesky, Nothing} = nothing)
+function penalty_edf(
+        X::Matrix{Float64}, W::Vector{Float64},
+        S_total::Matrix{Float64};
+        XtWX::Union{Matrix{Float64}, Nothing} = nothing,
+        A_chol::Union{Cholesky, Nothing} = nothing
+    )
     p = size(X, 2)
     n = size(X, 1)
 

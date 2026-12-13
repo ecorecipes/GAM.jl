@@ -36,8 +36,10 @@ m = gam(@formulak(y ~ s(x, k=15, bs=:cr)), df)
 plot(gamplot(m; se=true, residuals=true))
 ```
 """
-function gamplot(m::GamModel; select=nothing, residuals::Bool=false,
-    se::Bool=true, n_grid::Int=200)
+function gamplot(
+        m::GamModel; select = nothing, residuals::Bool = false,
+        se::Bool = true, n_grid::Int = 200
+    )
     return GamPlot(m, select, residuals, se, n_grid)
 end
 
@@ -59,7 +61,7 @@ end
 Create a contour plot specification for a 2D smooth in a fitted GAM.
 Requires `using Plots`.
 """
-function gamcontour(m::GamModel; select::Int=1, n_grid::Int=50)
+function gamcontour(m::GamModel; select::Int = 1, n_grid::Int = 50)
     return GamContourPlot(m, select, n_grid)
 end
 
@@ -95,9 +97,11 @@ Euclidean distance to the nearest observed data point. Returns a Bool matrix
 where `true` means the grid point is farther than `dist` from any data point
 (and should be masked to `NaN`).
 """
-function _exclude_too_far(x1_grid::AbstractVector, x2_grid::AbstractVector,
-                          x1_data::AbstractVector, x2_data::AbstractVector,
-                          dist::Real)
+function _exclude_too_far(
+        x1_grid::AbstractVector, x2_grid::AbstractVector,
+        x1_data::AbstractVector, x2_data::AbstractVector,
+        dist::Real
+    )
     n1 = length(x1_grid)
     n2 = length(x2_grid)
     nd = length(x1_data)
@@ -111,8 +115,10 @@ function _exclude_too_far(x1_grid::AbstractVector, x2_grid::AbstractVector,
     for j in 1:n2, i in 1:n1
         min_d = Inf
         @inbounds for k in 1:nd
-            d = sqrt(((x1_grid[i] - x1_data[k]) / r1)^2 +
-                     ((x2_grid[j] - x2_data[k]) / r2)^2)
+            d = sqrt(
+                ((x1_grid[i] - x1_data[k]) / r1)^2 +
+                    ((x2_grid[j] - x2_data[k]) / r2)^2
+            )
             d < min_d && (min_d = d)
         end
         mask[i, j] = min_d > dist
@@ -137,27 +143,38 @@ optional standard errors, and labels suitable for surface / contour plotting.
 - `too_far`: if > 0, mask grid points whose scaled distance to the nearest
   observed data point exceeds this threshold (set to `NaN`)
 """
-function vis_gam(m::GamModel; select::Int=1, n_grid::Int=30,
-                 type::Symbol=:link, se::Bool=false, too_far::Real=0.0)
+function vis_gam(
+        m::GamModel; select::Int = 1, n_grid::Int = 30,
+        type::Symbol = :link, se::Bool = false, too_far::Real = 0.0
+    )
     # ── Argument validation ──────────────────────────────────────────────
     n_smooth = length(m.smooths)
     if select < 1 || select > n_smooth
-        throw(ArgumentError(
-            "select=$select is out of range; model has $n_smooth smooth(s)"))
+        throw(
+            ArgumentError(
+                "select=$select is out of range; model has $n_smooth smooth(s)"
+            )
+        )
     end
     if type ∉ (:link, :response)
-        throw(ArgumentError(
-            "type must be :link or :response, got :$type"))
+        throw(
+            ArgumentError(
+                "type must be :link or :response, got :$type"
+            )
+        )
     end
 
-    sm   = m.smooths[select]
+    sm = m.smooths[select]
     spec = sm.spec
     vars = spec.term_vars
 
     if length(vars) != 2
-        throw(ArgumentError(
-            "vis_gam requires a 2D smooth (got $(length(vars))D); " *
-            "use `gamplot` for 1D smooths"))
+        throw(
+            ArgumentError(
+                "vis_gam requires a 2D smooth (got $(length(vars))D); " *
+                    "use `gamplot` for 1D smooths"
+            )
+        )
     end
 
     var1, var2 = vars
@@ -168,12 +185,12 @@ function vis_gam(m::GamModel; select::Int=1, n_grid::Int=30,
     x1_data = _get_covariate_from_model(m, sm, var1)
     x2_data = _get_covariate_from_model(m, sm, var2)
 
-    x1_grid = collect(range(extrema(x1_data)...; length=n_grid))
-    x2_grid = collect(range(extrema(x2_data)...; length=n_grid))
+    x1_grid = collect(range(extrema(x1_data)...; length = n_grid))
+    x2_grid = collect(range(extrema(x2_data)...; length = n_grid))
 
     # Flat vectors for all n_grid² combinations (column-major order)
     x1_flat = repeat(x1_grid, n_grid)
-    x2_flat = repeat(x2_grid, inner=n_grid)
+    x2_flat = repeat(x2_grid, inner = n_grid)
     newdata = NamedTuple{(var1, var2)}((x1_flat, x2_flat))
 
     # ── Predict ──────────────────────────────────────────────────────────
@@ -209,8 +226,10 @@ function vis_gam(m::GamModel; select::Int=1, n_grid::Int=30,
 
     # ── Labels ───────────────────────────────────────────────────────────
     z_label = type == :response ? "Response" : "Effect"
-    smooth_label = "$(spec.label), edf=$(round(m.edf[select]; digits=1))"
+    smooth_label = "$(spec.label), edf=$(round(m.edf[select]; digits = 1))"
 
-    return VisGamData(x1_grid, x2_grid, z_mat, se_mat,
-                      string(var1), string(var2), z_label, smooth_label)
+    return VisGamData(
+        x1_grid, x2_grid, z_mat, se_mat,
+        string(var1), string(var2), z_label, smooth_label
+    )
 end

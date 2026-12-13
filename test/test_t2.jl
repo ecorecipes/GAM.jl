@@ -17,10 +17,10 @@ using DataFrames
         @test sp.basis isa T2TensorProduct
         @test sp.k == 25  # 5 * 5
 
-        sp2 = t2(:x, :z, k=4)
+        sp2 = t2(:x, :z, k = 4)
         @test sp2.k == 16  # 4 * 4
 
-        sp3 = t2(:x, :z, bs=:ps)
+        sp3 = t2(:x, :z, bs = :ps)
         @test sp3.term_vars == [:x, :z]
 
         sp4 = t2(:x, :y, :z)
@@ -34,16 +34,16 @@ using DataFrames
         n = 200
         x = randn(t2_rng, n)
         z = randn(t2_rng, n)
-        data = DataFrame(x=x, z=z)
+        data = DataFrame(x = x, z = z)
 
-        spec = t2(:x, :z, k=5, bs=:cr)
+        spec = t2(:x, :z, k = 5, bs = :cr)
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth{T2TensorProduct}
         @test size(sm.X, 1) == n
 
         # After constraint absorption, columns = total_k - 1
-        k_marginal = round(Int, 25^(1/2))  # 5
+        k_marginal = round(Int, 25^(1 / 2))  # 5
         @test size(sm.X, 2) == k_marginal^2 - 1
 
         # t2 with 2 marginals each having 1 penalty:
@@ -55,10 +55,10 @@ using DataFrames
         for (i, S) in enumerate(sm.S)
             @test size(S) == (k_eff, k_eff)
             # Symmetric
-            @test S ≈ S' atol=1e-10
+            @test S ≈ S' atol = 1.0e-10
             # Positive semi-definite (eigenvalues ≥ -tol)
             eigs = eigvals(Symmetric(S))
-            @test all(eigs .>= -1e-8)
+            @test all(eigs .>= -1.0e-8)
         end
     end
 
@@ -67,9 +67,9 @@ using DataFrames
         x = randn(t2_rng, n)
         y = randn(t2_rng, n)
         z = randn(t2_rng, n)
-        data = DataFrame(x=x, y=y, z=z)
+        data = DataFrame(x = x, y = y, z = z)
 
-        spec = t2(:x, :y, :z, k=3, bs=:cr)  # 3 per margin
+        spec = t2(:x, :y, :z, k = 3, bs = :cr)  # 3 per margin
         sm = smooth_construct(spec, data)
 
         @test sm isa ConstructedSmooth{T2TensorProduct}
@@ -86,7 +86,7 @@ using DataFrames
         k_eff = size(sm.X, 2)
         for S in sm.S
             @test size(S) == (k_eff, k_eff)
-            @test S ≈ S' atol=1e-10
+            @test S ≈ S' atol = 1.0e-10
         end
     end
 
@@ -94,15 +94,15 @@ using DataFrames
         n = 200
         x = randn(t2_rng, n)
         z = randn(t2_rng, n)
-        data = DataFrame(x=x, z=z)
+        data = DataFrame(x = x, z = z)
 
-        spec = t2(:x, :z, k=5, bs=:cr)
+        spec = t2(:x, :z, k = 5, bs = :cr)
         sm = smooth_construct(spec, data)
 
         # Predict on training data should match X
         Xp = predict_matrix(sm, data)
         @test size(Xp) == size(sm.X)
-        @test Xp ≈ sm.X atol=1e-10
+        @test Xp ≈ sm.X atol = 1.0e-10
 
         # Predicting on a tiny subset of the training rows must still use the
         # fitted marginal basis, not rebuild a smaller one from newdata.
@@ -110,13 +110,13 @@ using DataFrames
         subset_data = data[subset_idx, :]
         Xp_subset = predict_matrix(sm, subset_data)
         @test size(Xp_subset) == (length(subset_idx), size(sm.X, 2))
-        @test Xp_subset ≈ sm.X[subset_idx, :] atol=1e-10
+        @test Xp_subset ≈ sm.X[subset_idx, :] atol = 1.0e-10
 
         # Predict on new data
         n_new = 50
         new_data = DataFrame(
-            x=randn(t2_rng, n_new),
-            z=randn(t2_rng, n_new),
+            x = randn(t2_rng, n_new),
+            z = randn(t2_rng, n_new),
         )
         Xp_new = predict_matrix(sm, new_data)
         @test size(Xp_new, 1) == n_new
@@ -127,10 +127,10 @@ using DataFrames
         n = 200
         x = randn(t2_rng, n)
         z = randn(t2_rng, n)
-        data = DataFrame(x=x, z=z)
+        data = DataFrame(x = x, z = z)
 
-        spec_te = te(:x, :z, k=5, bs=:cr)
-        spec_t2 = t2(:x, :z, k=5, bs=:cr)
+        spec_te = te(:x, :z, k = 5, bs = :cr)
+        spec_t2 = t2(:x, :z, k = 5, bs = :cr)
 
         sm_te = smooth_construct(spec_te, data)
         sm_t2 = smooth_construct(spec_t2, data)
@@ -149,24 +149,24 @@ using DataFrames
         z = randn(t2_rng, n)
         f_true = sin.(x) .+ cos.(z) .+ 0.5 .* x .* z
         y = f_true .+ 0.3 .* randn(t2_rng, n)
-        data = DataFrame(x=x, z=z, y=y)
+        data = DataFrame(x = x, z = z, y = y)
 
-        m = gam(@formulak(y ~ t2(x, z, k=5)), data)
+        m = gam(@formulak(y ~ t2(x, z, k = 5)), data)
 
         @test m isa GamModel
         @test m.converged
         @test length(coef(m)) > 1
 
         # Should explain a good amount of variance
-        ss_res = sum((y .- fitted(m)).^2)
-        ss_tot = sum((y .- mean(y)).^2)
+        ss_res = sum((y .- fitted(m)) .^ 2)
+        ss_tot = sum((y .- mean(y)) .^ 2)
         r2_val = 1 - ss_res / ss_tot
         @test r2_val > 0.5
 
         # Prediction should work
         pred = predict(m, data)
         @test length(pred) == n
-        @test pred ≈ fitted(m) atol=1e-6
+        @test pred ≈ fitted(m) atol = 1.0e-6
     end
 
     @testset "GAM fitting t2 vs te — similar fits" begin
@@ -175,10 +175,10 @@ using DataFrames
         z = randn(t2_rng, n)
         f_true = sin.(x) .+ cos.(z)
         y = f_true .+ 0.3 .* randn(t2_rng, n)
-        data = DataFrame(x=x, z=z, y=y)
+        data = DataFrame(x = x, z = z, y = y)
 
-        m_te = gam(@formulak(y ~ te(x, z, k=5)), data)
-        m_t2 = gam(@formulak(y ~ t2(x, z, k=5)), data)
+        m_te = gam(@formulak(y ~ te(x, z, k = 5)), data)
+        m_t2 = gam(@formulak(y ~ t2(x, z, k = 5)), data)
 
         @test m_te.converged
         @test m_t2.converged
@@ -206,10 +206,10 @@ using DataFrames
         d2 = (x = rand(rng_o, n), z = rand(rng_o, n), w = rand(rng_o, n))
 
         sm2 = smooth_construct(t2(:x, :z, k = 5), d2)
-        @test [rank(S; rtol = 1e-8) for S in sm2.S] == [9, 6, 6]
+        @test [rank(S; rtol = 1.0e-8) for S in sm2.S] == [9, 6, 6]
 
         sm3 = smooth_construct(t2(:x, :z, :w, k = 3), d2)
-        @test [rank(S; rtol = 1e-8) for S in sm3.S] == [1, 2, 2, 4, 2, 4, 4]
+        @test [rank(S; rtol = 1.0e-8) for S in sm3.S] == [1, 2, 2, 4, 2, 4, 4]
     end
 
     @testset "per-marginal k" begin
@@ -221,7 +221,7 @@ using DataFrames
 
         smk = smooth_construct(t2(:x, :z, k = [4, 7]), dk)
         @test size(smk.X, 2) == 27
-        @test [rank(S; rtol = 1e-8) for S in smk.S] == [10, 10, 4]
+        @test [rank(S; rtol = 1.0e-8) for S in smk.S] == [10, 10, 4]
         @test smk.null_dim == 3
 
         # te takes the same convention
@@ -252,8 +252,8 @@ using DataFrames
         X_raw_new = GAM._row_kronecker([GAM._raw_predict_marginal(rm, newp) for rm in rms])
 
         M = X_raw_tr \ sm.X                      # the construction-time map
-        @test maximum(abs, X_raw_tr * M - sm.X) < 1e-8
-        @test maximum(abs, X_raw_new * M - predict_matrix(sm, newp)) < 1e-8
+        @test maximum(abs, X_raw_tr * M - sm.X) < 1.0e-8
+        @test maximum(abs, X_raw_new * M - predict_matrix(sm, newp)) < 1.0e-8
     end
 
 end

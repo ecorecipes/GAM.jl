@@ -261,7 +261,7 @@ function _is_t2_style(sm::ConstructedSmooth)
             i == j && continue
             off_max = max(off_max, abs(S[i, j]))
         end
-        off_max > 1e-10 * dmax && return false
+        off_max > 1.0e-10 * dmax && return false
         for j in 1:ks
             if abs(S[j, j]) > eps() * dmax
                 pen_count[off + j] += 1
@@ -328,7 +328,7 @@ function _smooth2random_t2(sm::ConstructedSmooth)
     end
 
     Xf = isempty(fixed_cols) ? Matrix{Float64}(undef, size(sm.X, 1), 0) :
-         X_trans[:, (n_para + 1):end]
+        X_trans[:, (n_para + 1):end]
 
     rind = collect(1:n_para)
     return SmoothMixedModel(Xf, Zs, U, scales, pen_ind, rind, sm.spec.label, false)
@@ -396,7 +396,7 @@ function _smooth2random_disjoint(sm::ConstructedSmooth)
         r = if 0 <= r_stored <= ks
             r_stored
         else
-            vmax > 0 ? count(>(vmax * 1e-9), vals) : 0
+            vmax > 0 ? count(>(vmax * 1.0e-9), vals) : 0
         end
         D = Vector{Float64}(undef, ks)
         for j in 1:r
@@ -581,12 +581,12 @@ function s2r_predict(smm::SmoothMixedModel, sm::ConstructedSmooth, newdata)
     # every path: single-penalty and te (one block, pen_ind = 1 on 1:p_rank)
     # and t2 (one block per penalty).
     X_trans = smm.trans_U !== nothing ?
-              X_new * (smm.trans_U * Diagonal(smm.trans_D)) :
-              X_new * Diagonal(smm.trans_D)
+        X_new * (smm.trans_U * Diagonal(smm.trans_D)) :
+        X_new * Diagonal(smm.trans_D)
 
     fixed_cols = findall(==(0), smm.pen_ind)
     Xf = isempty(fixed_cols) ? Matrix{Float64}(undef, size(X_new, 1), 0) :
-         X_trans[:, fixed_cols]
+        X_trans[:, fixed_cols]
 
     Zs = Matrix{Float64}[]
     for i in 1:length(smm.Zs)

@@ -41,10 +41,12 @@ using StatsAPI: predict
         dA = Symmetric(randn(p, p)) |> Matrix
         U = Matrix(cholesky(Symmetric(A)).U)
         analytic = GAM._dchol(dA, U)
-        h = 1e-6
-        fd = (Matrix(cholesky(Symmetric(A + h * dA)).U) -
-              Matrix(cholesky(Symmetric(A - h * dA)).U)) / (2h)
-        @test maximum(abs.(analytic - fd)) < 1e-6 * maximum(abs.(fd))
+        h = 1.0e-6
+        fd = (
+            Matrix(cholesky(Symmetric(A + h * dA)).U) -
+                Matrix(cholesky(Symmetric(A - h * dA)).U)
+        ) / (2h)
+        @test maximum(abs.(analytic - fd)) < 1.0e-6 * maximum(abs.(fd))
     end
 
     @testset "lazy: Vc is deferred until first access" begin
@@ -72,9 +74,9 @@ using StatsAPI: predict
         e1 = m.edf1
         e2 = edf2(m)
         # edf ≤ edf1 termwise (per smooth), and edf ≤ edf2 ≤ edf1 in total
-        @test all(ref_df(m) .>= GAM.edf(m) .- 1e-8)
-        @test sum(e2) >= m.edf_total - 1e-8
-        @test sum(e2) <= sum(e1) + 1e-8
+        @test all(ref_df(m) .>= GAM.edf(m) .- 1.0e-8)
+        @test sum(e2) >= m.edf_total - 1.0e-8
+        @test sum(e2) <= sum(e1) + 1.0e-8
         # Ref.df is exactly the per-smooth sum of edf1 (mgcv's convention)
         @test ref_df(m) ≈ GAM.smooth_edf(e1, m.smooths)
         # Vc is symmetric and at least as wide as Vp in every direction:
@@ -82,8 +84,8 @@ using StatsAPI: predict
         Vc = vcov_corrected(m)
         @test Vc ≈ Vc'
         D = Symmetric(Vc - m.Vp)
-        @test minimum(eigvals(D)) > -1e-8 * maximum(abs.(Vc))
-        @test all(diag(Vc) .>= diag(m.Vp) .- 1e-10)
+        @test minimum(eigvals(D)) > -1.0e-8 * maximum(abs.(Vc))
+        @test all(diag(Vc) .>= diag(m.Vp) .- 1.0e-10)
     end
 
     @testset "AIC uses edf2; conditional_aic uses edf" begin
@@ -91,7 +93,7 @@ using StatsAPI: predict
         @test GAM.aic(m) - conditional_aic(m) ≈ 2 * (sum(edf2(m)) - m.edf_total)
         @test GAM.dof(m) - conditional_dof(m) ≈ sum(edf2(m)) - m.edf_total
         # edf2 ≥ edf, so the corrected AIC is the larger of the two
-        @test GAM.aic(m) >= conditional_aic(m) - 1e-8
+        @test GAM.aic(m) >= conditional_aic(m) - 1.0e-8
         @test conditional_aic(m) ≈ -2 * GAM.loglikelihood(m) + 2 * conditional_dof(m)
     end
 
@@ -99,18 +101,18 @@ using StatsAPI: predict
         m = gam(f2, df)
         _, se_c = predict(m, df; type = :link, se = true)
         _, se_u = predict(m, df; type = :link, se = true, unconditional = true)
-        @test all(se_u .>= se_c .- 1e-10)
+        @test all(se_u .>= se_c .- 1.0e-10)
         @test mean(se_u) > mean(se_c)          # strictly wider on average
 
         sc = smooth_estimates(m; select = 1, n = 20)
         su = smooth_estimates(m; select = 1, n = 20, unconditional = true)
-        @test all(su.se .>= sc.se .- 1e-10)
+        @test all(su.se .>= sc.se .- 1.0e-10)
         @test mean(su.se) > mean(sc.se)
 
         # posterior_samples and derivatives accept the flag too
         d1 = derivatives(m; select = 1, n = 10)
         d2 = derivatives(m; select = 1, n = 10, unconditional = true)
-        @test all(d2.se .>= d1.se .- 1e-10)
+        @test all(d2.se .>= d1.se .- 1.0e-10)
     end
 
     @testset "unavailable: GCV, fixed sp, and the fallbacks" begin
@@ -122,7 +124,7 @@ using StatsAPI: predict
         @test vcov_corrected(mg) === mg.Vp
         # edf1 is still available for a GCV fit, so Ref.df is still mgcv-like
         @test !isempty(mg.edf1)
-        @test all(ref_df(mg) .>= GAM.edf(mg) .- 1e-8)
+        @test all(ref_df(mg) .>= GAM.edf(mg) .- 1.0e-8)
         # asking for unconditional intervals warns rather than silently
         # returning the narrower Vp
         @test_logs (:warn, r"unconditional=true requested") match_mode = :any begin
@@ -138,21 +140,31 @@ using StatsAPI: predict
     @testset "non-Gaussian families" begin
         Random.seed!(99)
         lp = (ytrue .- mean(ytrue)) ./ 3
-        dp = DataFrame(y = Float64.(rand.(GAM.Distributions.Poisson.(exp.(lp)))),
-            x0 = x0, x1 = x1)
-        mp = gam(f2, dp; family = GAM.Distributions.Poisson(),
-            link = GAM.GLM.LogLink())
+        dp = DataFrame(
+            y = Float64.(rand.(GAM.Distributions.Poisson.(exp.(lp)))),
+            x0 = x0, x1 = x1
+        )
+        mp = gam(
+            f2, dp; family = GAM.Distributions.Poisson(),
+            link = GAM.GLM.LogLink()
+        )
         @test has_vc(mp)
-        @test sum(edf2(mp)) >= mp.edf_total - 1e-8
-        @test sum(edf2(mp)) <= sum(mp.edf1) + 1e-8
+        @test sum(edf2(mp)) >= mp.edf_total - 1.0e-8
+        @test sum(edf2(mp)) <= sum(mp.edf1) + 1.0e-8
         @test issymmetric(round.(vcov_corrected(mp); digits = 10))
 
-        dg = DataFrame(y = [rand(GAM.Distributions.Gamma(3.0, exp(l + 1) / 3.0))
-                            for l in lp], x0 = x0, x1 = x1)
-        mgam = gam(f2, dg; family = GAM.Distributions.Gamma(),
-            link = GAM.GLM.LogLink())
+        dg = DataFrame(
+            y = [
+                rand(GAM.Distributions.Gamma(3.0, exp(l + 1) / 3.0))
+                    for l in lp
+            ], x0 = x0, x1 = x1
+        )
+        mgam = gam(
+            f2, dg; family = GAM.Distributions.Gamma(),
+            link = GAM.GLM.LogLink()
+        )
         @test has_vc(mgam)
-        @test sum(edf2(mgam)) >= mgam.edf_total - 1e-8
+        @test sum(edf2(mgam)) >= mgam.edf_total - 1.0e-8
         @test all(isfinite, vcov_corrected(mgam))
     end
 
@@ -189,15 +201,17 @@ using StatsAPI: predict
         # and it differs from edf1 whenever the fit is genuinely penalized.
         dfe = DataFrame(x = collect(range(0, 1; length = 250)))
         dfe.y = sin.(2π .* dfe.x) .+ 0.3 .* randn(StableRNG(77), 250)
-        gfe = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 10, sp = 0.5)])
+        gfe = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 10, sp = 0.5)]
+        )
         me = gam(gfe, dfe)                       # fixed sp ⇒ no Vc
         @test !has_vc(me)
         e2 = edf2(me)
         @test length(e2) == length(me.coefficients)
-        @test sum(e2) ≈ me.edf_total atol = 1e-8
+        @test sum(e2) ≈ me.edf_total atol = 1.0e-8
         # edf1 ≥ edf strictly for a penalized smooth: the old fallback fails
         # this assertion, the corrected one passes it.
-        @test sum(e2) < sum(me.edf1) - 1e-3
+        @test sum(e2) < sum(me.edf1) - 1.0e-3
     end
 end

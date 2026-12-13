@@ -46,11 +46,11 @@ using StatsAPI: predict
         S = sm.S[1]
 
         # Symmetric
-        @test S ≈ S' atol = 1e-12
+        @test S ≈ S' atol = 1.0e-12
 
         # Positive semi-definite (all eigenvalues ≥ 0)
         evals = eigvals(Symmetric(S))
-        @test all(evals .>= -1e-10)
+        @test all(evals .>= -1.0e-10)
     end
 
     @testset "Null space dimension" begin
@@ -69,7 +69,7 @@ using StatsAPI: predict
         # Verify via eigenvalues of the raw (pre-absorption) penalty
         S_raw = GAM._cyclic_diff_penalty(15, 2)
         evals = eigvals(Symmetric(S_raw))
-        n_zero = count(e -> abs(e) < 1e-10, evals)
+        n_zero = count(e -> abs(e) < 1.0e-10, evals)
         @test n_zero == 1
     end
 
@@ -77,22 +77,22 @@ using StatsAPI: predict
         # Order 1
         S1 = GAM._cyclic_diff_penalty(5, 1)
         @test size(S1) == (5, 5)
-        @test S1 ≈ S1' atol = 1e-14
+        @test S1 ≈ S1' atol = 1.0e-14
         evals1 = eigvals(Symmetric(S1))
-        @test count(e -> abs(e) < 1e-10, evals1) == 1
+        @test count(e -> abs(e) < 1.0e-10, evals1) == 1
 
         # Order 2
         S2 = GAM._cyclic_diff_penalty(8, 2)
         @test size(S2) == (8, 8)
-        @test S2 ≈ S2' atol = 1e-14
+        @test S2 ≈ S2' atol = 1.0e-14
         evals2 = eigvals(Symmetric(S2))
-        @test count(e -> abs(e) < 1e-10, evals2) == 1
+        @test count(e -> abs(e) < 1.0e-10, evals2) == 1
 
         # Order 3
         S3 = GAM._cyclic_diff_penalty(10, 3)
-        @test S3 ≈ S3' atol = 1e-14
+        @test S3 ≈ S3' atol = 1.0e-14
         evals3 = eigvals(Symmetric(S3))
-        @test count(e -> abs(e) < 1e-10, evals3) == 1
+        @test count(e -> abs(e) < 1.0e-10, evals3) == 1
     end
 
     @testset "GAM fit recovers periodic signal" begin
@@ -148,7 +148,7 @@ using StatsAPI: predict
         m = gam(@formulak(y ~ s(x, bs = :cps, k = 15)), df)
 
         # Predict at points just inside boundaries
-        eps_val = 1e-6
+        eps_val = 1.0e-6
         x_lo = [0.0 + eps_val]
         x_hi = [2π - eps_val]
         df_lo = DataFrame(x = x_lo)
@@ -169,7 +169,7 @@ using StatsAPI: predict
         pred_outside = predict(m, df_outside)
         pred_wrapped = predict(m, df_wrapped)
 
-        @test pred_outside ≈ pred_wrapped atol = 1e-10
+        @test pred_outside ≈ pred_wrapped atol = 1.0e-10
     end
 
     @testset "Different penalty orders" begin
@@ -221,6 +221,6 @@ using StatsAPI: predict
 
         # Each row should sum to approximately 1
         row_sums = vec(sum(X_wrapped; dims = 2))
-        @test all(isapprox.(row_sums, 1.0; atol = 1e-10))
+        @test all(isapprox.(row_sums, 1.0; atol = 1.0e-10))
     end
 end

@@ -107,8 +107,10 @@ _pirls_gamfit3_threshold(obj_old) = 10.0 * (0.1 + abs(obj_old)) * sqrt(eps())
 """Relative tolerance used by the constrained/transformed variants."""
 _pirls_relative_threshold(eps_rel) = obj_old -> eps_rel * abs(obj_old)
 
-function PirlsStepControl(; threshold = _pirls_gamfit3_threshold,
-    accept = _pirls_default_accept, max_halvings::Int = 100)
+function PirlsStepControl(;
+        threshold = _pirls_gamfit3_threshold,
+        accept = _pirls_default_accept, max_halvings::Int = 100
+    )
     return PirlsStepControl(threshold, accept, max_halvings)
 end
 
@@ -136,9 +138,11 @@ numerically identical (verified bit-for-bit across chunk sizes) to forming the
 full n×p product, while allocating only one `chunk_size`×p buffer instead of
 two full n×p temporaries.
 """
-function pirls_finalize(X::AbstractMatrix{Float64}, w::Vector{Float64},
-    XtWX::Matrix{Float64}, A_chol::Cholesky; chunk_size::Int = 1024,
-    compute_hat_diag::Bool = true)
+function pirls_finalize(
+        X::AbstractMatrix{Float64}, w::Vector{Float64},
+        XtWX::Matrix{Float64}, A_chol::Cholesky; chunk_size::Int = 1024,
+        compute_hat_diag::Bool = true
+    )
 
     n, p = size(X)
     F = A_chol \ XtWX
@@ -190,8 +194,10 @@ between the P-IRLS variants.
 Guarantees the returned iterate is never out-of-domain when `prev_valid` is
 `true` and any halving succeeded.
 """
-function pirls_halve!(beta_new::Vector{Float64}, beta_old::Vector{Float64},
-    recompute!, spec::PirlsStepControl, obj_old::Float64, prev_valid::Bool)
+function pirls_halve!(
+        beta_new::Vector{Float64}, beta_old::Vector{Float64},
+        recompute!, spec::PirlsStepControl, obj_old::Float64, prev_valid::Bool
+    )
 
     thresh = spec.threshold(obj_old)
     obj, valid = recompute!(beta_new)
@@ -224,21 +230,23 @@ link) drives `z = η + (y − μ)/(dμ/dη)` to `±Inf`/`NaN` and poisons the wh
 normal-equation system — which is how an out-of-domain iterate turns into an
 opaque LAPACK or QP failure rather than a step rejection.
 """
-function _pirls_working!(w::Vector{Float64}, z::Vector{Float64},
-    y::Vector{Float64}, mu::Vector{Float64}, eta::Vector{Float64},
-    offset::Vector{Float64}, weights::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link;
-    dmu_deta::Union{Vector{Float64}, Nothing} = nothing)
+function _pirls_working!(
+        w::Vector{Float64}, z::Vector{Float64},
+        y::Vector{Float64}, mu::Vector{Float64}, eta::Vector{Float64},
+        offset::Vector{Float64}, weights::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link;
+        dmu_deta::Union{Vector{Float64}, Nothing} = nothing
+    )
 
     @inbounds for i in eachindex(y)
         dm = GLM.mueta(link, eta[i])
         if !isfinite(dm) || abs(dm) < eps()
             dm = isfinite(dm) ? (dm < 0 ? -eps() : eps()) :
-                 (dm < 0 ? -1 / eps() : 1 / eps())
+                (dm < 0 ? -1 / eps() : 1 / eps())
         end
         dmu_deta === nothing || (dmu_deta[i] = dm)
         vm = _variance_scalar(family, mu[i])
-        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
         zi = eta[i] - offset[i] + (y[i] - mu[i]) / dm
         z[i] = isfinite(zi) ? zi : eta[i] - offset[i]
     end
@@ -261,7 +269,7 @@ function _protected_cholesky!(A::Matrix{Float64})
         e isa LinearAlgebra.PosDefException || rethrow()
     end
     p = size(A_save, 1)
-    ridge = max(tr(A_save) / p, 1.0) * 1e-10
+    ridge = max(tr(A_save) / p, 1.0) * 1.0e-10
     for _ in 1:8
         copyto!(A, A_save)
         @inbounds for i in 1:p
@@ -290,13 +298,15 @@ _mustart(::UnivariateDistribution, y::Float64, w::Float64) = y
 
 Run penalized IRLS to convergence for fixed penalty matrix `S_total`.
 """
-function pirls(X::Matrix{Float64}, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::UnivariateDistribution, link::GLM.Link;
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    control::GamControl = gam_control())
+function pirls(
+        X::Matrix{Float64}, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::UnivariateDistribution, link::GLM.Link;
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        control::GamControl = gam_control()
+    )
 
     n, p = size(X)
 
@@ -370,8 +380,10 @@ function pirls(X::Matrix{Float64}, y::Vector{Float64},
         # dμ/dη is floored at eps() in magnitude (as in R's family$mu.eta),
         # so saturated observations (|η| huge, dμ/dη underflowing to 0)
         # cannot give z = ±Inf and poison X'Wz.
-        _pirls_working!(w, z, y, mu, eta, offset, weights, family, link;
-            dmu_deta = dmu_deta)
+        _pirls_working!(
+            w, z, y, mu, eta, offset, weights, family, link;
+            dmu_deta = dmu_deta
+        )
 
         # Build A = X'WX + S_total using BLAS (in-place)
         _build_penalized_system!(A, XtWz, X, w, z, S_total, p, n, Xw, wz_buf)
@@ -415,8 +427,10 @@ function pirls(X::Matrix{Float64}, y::Vector{Float64},
         end
 
         pdev_new, valid_new, step_ok, n_halvings =
-            pirls_halve!(beta_new, beta_old, recompute!, step_spec,
-                pdev_old, prev_valid)
+            pirls_halve!(
+            beta_new, beta_old, recompute!, step_spec,
+            pdev_old, prev_valid
+        )
         dev_new = _deviance(family, y, mu_new, weights)
 
         if !step_ok
@@ -428,8 +442,8 @@ function pirls(X::Matrix{Float64}, y::Vector{Float64},
                 mu[i] = _clamp_mu_scalar(family, GLM.linkinv(link, eta[i]))
             end
             @warn "P-IRLS step failure: penalized deviance could not be " *
-                  "reduced after $(step_spec.max_halvings) step halvings; " *
-                  "returning last stable iterate" maxlog = 1
+                "reduced after $(step_spec.max_halvings) step halvings; " *
+                "returning last stable iterate" maxlog = 1
             converged = false
             break
         end
@@ -476,9 +490,9 @@ function pirls(X::Matrix{Float64}, y::Vector{Float64},
     n_invalid = count(i -> !_valid_mu_scalar(family, GLM.linkinv(link, eta[i])), 1:n)
     if n_invalid > 0
         @warn "P-IRLS converged with $n_invalid observation(s) whose linear " *
-              "predictor maps outside the $(nameof(typeof(family))) mean domain " *
-              "under $(nameof(typeof(link))); fitted values are clamped to the " *
-              "boundary there. Consider a different link (e.g. LogLink)." maxlog = 1
+            "predictor maps outside the $(nameof(typeof(family))) mean domain " *
+            "under $(nameof(typeof(link))); fitted values are clamped to the " *
+            "boundary there. Consider a different link (e.g. LogLink)." maxlog = 1
     end
 
     # Final unpenalized deviance
@@ -488,7 +502,7 @@ function pirls(X::Matrix{Float64}, y::Vector{Float64},
     @inbounds for i in 1:n
         dm = GLM.mueta(link, eta[i])
         vm = _variance_scalar(family, mu[i])
-        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
     end
 
     # Pearson statistic
@@ -511,8 +525,10 @@ function pirls(X::Matrix{Float64}, y::Vector{Float64},
         XtWX[j, k] = A[j, k] - S_total[j, k]
     end
 
-    edf_vec, hat_diag = penalty_edf(X, w, S_total;
-        XtWX = XtWX, A_chol = A_chol_final)
+    edf_vec, hat_diag = penalty_edf(
+        X, w, S_total;
+        XtWX = XtWX, A_chol = A_chol_final
+    )
 
     R = Matrix(A_chol_final.U)
 
@@ -529,10 +545,12 @@ Direct solve for Gaussian family with identity link (no IRLS iteration needed).
 β = (X'WX + S)⁻¹ X'Wy where W=diag(weights).
 Accepts pre-computed X'X and X'y to avoid O(np²) recomputation.
 """
-function pirls_gaussian(X::Matrix{Float64}, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    XtX::Matrix{Float64}, Xty::Vector{Float64};
-    weights::Vector{Float64} = ones(length(y)))
+function pirls_gaussian(
+        X::Matrix{Float64}, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        XtX::Matrix{Float64}, Xty::Vector{Float64};
+        weights::Vector{Float64} = ones(length(y))
+    )
     n, p = size(X)
 
     # For weighted case: X'WX = Σ w_i x_i x_i', X'Wy = Σ w_i x_i y_i
@@ -581,8 +599,10 @@ function pirls_gaussian(X::Matrix{Float64}, y::Vector{Float64},
     pearson = dev
 
     # EDF and hat diag — reuse pre-computed quantities
-    edf_vec, hat_diag = penalty_edf(X, w, S_total;
-        XtWX = XtWX, A_chol = A_chol)
+    edf_vec, hat_diag = penalty_edf(
+        X, w, S_total;
+        XtWX = XtWX, A_chol = A_chol
+    )
 
     R = Matrix(A_chol.U)
 
@@ -593,10 +613,12 @@ function pirls_gaussian(X::Matrix{Float64}, y::Vector{Float64},
 end
 
 """Build A = X'WX + S and rhs = X'Wz in-place using BLAS."""
-function _build_penalized_system!(A::Matrix{Float64}, rhs::Vector{Float64},
-    X::Matrix{Float64}, w::Vector{Float64}, z::Vector{Float64},
-    S::Matrix{Float64}, p::Int, n::Int,
-    Xw::Matrix{Float64} = similar(X), wz::Vector{Float64} = similar(z))
+function _build_penalized_system!(
+        A::Matrix{Float64}, rhs::Vector{Float64},
+        X::Matrix{Float64}, w::Vector{Float64}, z::Vector{Float64},
+        S::Matrix{Float64}, p::Int, n::Int,
+        Xw::Matrix{Float64} = similar(X), wz::Vector{Float64} = similar(z)
+    )
 
     @inbounds for i in 1:n
         sw = sqrt(w[i])
@@ -617,14 +639,16 @@ function _build_penalized_system!(A::Matrix{Float64}, rhs::Vector{Float64},
         end
     end
 
-    mul!(rhs, X', wz)
+    return mul!(rhs, X', wz)
 end
 
 """Build A = X'WX + S in-place (no rhs) using BLAS."""
-function _build_XtWX_plus_S!(A::Matrix{Float64},
-    X::Matrix{Float64}, w::Vector{Float64},
-    S::Matrix{Float64}, p::Int, n::Int,
-    Xw::Matrix{Float64} = similar(X))
+function _build_XtWX_plus_S!(
+        A::Matrix{Float64},
+        X::Matrix{Float64}, w::Vector{Float64},
+        S::Matrix{Float64}, p::Int, n::Int,
+        Xw::Matrix{Float64} = similar(X)
+    )
 
     @inbounds for i in 1:n
         sw = sqrt(w[i])
@@ -634,7 +658,7 @@ function _build_XtWX_plus_S!(A::Matrix{Float64},
     end
 
     BLAS.syrk!('U', 'T', 1.0, Xw, 0.0, A)
-    @inbounds for j in 1:p
+    return @inbounds for j in 1:p
         for k in (j + 1):p
             A[k, j] = A[j, k]
         end
@@ -708,10 +732,13 @@ end
 # "deviance" here would silently ignore the fitted means. Family support is
 # gated upstream by _validate_gam_family, so this is a safety net only.
 function _deviance(d::UnivariateDistribution, y, mu, wt)
-    throw(ArgumentError(
-        "no deviance implementation for family $(nameof(typeof(d))); " *
-        "supported families are Normal, Poisson, Bernoulli/Binomial, " *
-        "Gamma, and InverseGaussian (plus the ExtendedFamily types)"))
+    throw(
+        ArgumentError(
+            "no deviance implementation for family $(nameof(typeof(d))); " *
+                "supported families are Normal, Poisson, Bernoulli/Binomial, " *
+                "Gamma, and InverseGaussian (plus the ExtendedFamily types)"
+        )
+    )
 end
 
 function _variance(d::Normal, mu)
@@ -767,4 +794,3 @@ end
 
 # Extended families (non-UnivariateDistribution): no generic clamp
 _clamp_mu(::Any, mu) = mu
-

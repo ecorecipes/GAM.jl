@@ -18,12 +18,12 @@
     _lev = repeat(["a", "b", "c"], inner = 100)
     _amp = Dict("a" => 1.4, "b" => 0.9, "c" => 0.35)
     _y = [_amp[_lev[i]] * sin(2π * _week[i] / 52) for i in 1:_n] .+
-         0.25 .* randn(_rng, _n)
+        0.25 .* randn(_rng, _n)
     _df = DataFrame(week = _week, g = _lev, y = _y)
 
     _build(xt) = begin
         spec = xt === nothing ? GAM.s(:week, :g; k = 10, bs = :sz) :
-               GAM.s(:week, :g; k = 10, bs = :sz, xt = xt)
+            GAM.s(:week, :g; k = 10, bs = :sz, xt = xt)
         GAM.smooth_construct(spec, Tables.columntable(_df))
     end
 
@@ -42,9 +42,11 @@
         @test size(sm_default.X) == size(sm_tp.X)
         @test maximum(abs.(sm_default.X .- sm_tp.X)) == 0.0
         @test length(GAM.penalty_matrices(sm_default)) ==
-              length(GAM.penalty_matrices(sm_tp))
-        for (a, b) in zip(GAM.penalty_matrices(sm_default),
-                          GAM.penalty_matrices(sm_tp))
+            length(GAM.penalty_matrices(sm_tp))
+        for (a, b) in zip(
+                GAM.penalty_matrices(sm_default),
+                GAM.penalty_matrices(sm_tp)
+            )
             @test maximum(abs.(a .- b)) == 0.0
         end
 
@@ -54,10 +56,14 @@
         @test cache isa GAM.SZContrastPredictCache
         @test cache.marginal_smooth.spec.basis isa ThinPlateSpline
 
-        mspec = GAM.SmoothSpec([:week], ThinPlateSpline(), 10,
-            nothing, nothing, nothing, false, nothing, "s(week,bs=tp)")
-        raw = GAM._construct_tprs(mspec, Tables.columntable(_df), nothing;
-            absorb_cons = false)
+        mspec = GAM.SmoothSpec(
+            [:week], ThinPlateSpline(), 10,
+            nothing, nothing, nothing, false, nothing, "s(week,bs=tp)"
+        )
+        raw = GAM._construct_tprs(
+            mspec, Tables.columntable(_df), nothing;
+            absorb_cons = false
+        )
         @test maximum(abs.(raw.X .- cache.marginal_smooth.X)) == 0.0
     end
 
@@ -76,7 +82,7 @@
             @test all(isfinite, sm.X)
             # The marginal really is the requested basis.
             @test sm.predict_cache.marginal_smooth.spec.basis ===
-                  GAM.BASIS_TYPES[b]
+                GAM.BASIS_TYPES[b]
         end
     end
 
@@ -90,14 +96,16 @@
     # ------------------------------------------------------------------
     @testset "per-level penalties sum to the id-branch penalty (:cr)" begin
         sm = _build(Dict{Symbol, Any}(:bs => :cr))
-        spec_id = GAM.s(:week, :g; k = 10, bs = :sz, id = :shared,
-            xt = Dict{Symbol, Any}(:bs => :cr))
+        spec_id = GAM.s(
+            :week, :g; k = 10, bs = :sz, id = :shared,
+            xt = Dict{Symbol, Any}(:bs => :cr)
+        )
         sm_id = GAM.smooth_construct(spec_id, Tables.columntable(_df))
 
         pens = GAM.penalty_matrices(sm)
         pens_id = GAM.penalty_matrices(sm_id)
         @test length(pens_id) == 1
-        @test maximum(abs.(sum(pens) .- pens_id[1])) < 1e-12
+        @test maximum(abs.(sum(pens) .- pens_id[1])) < 1.0e-12
     end
 
     # ------------------------------------------------------------------
@@ -108,7 +116,7 @@
             sm = _build(Dict{Symbol, Any}(:bs => b))
             Xp = GAM.predict_matrix(sm, Tables.columntable(_df))
             @test size(Xp) == size(sm.X)
-            @test maximum(abs.(Xp .- sm.X)) < 1e-10
+            @test maximum(abs.(Xp .- sm.X)) < 1.0e-10
         end
     end
 

@@ -45,8 +45,10 @@ end
 
 Build kernel basis matrix X where X[i,j] = K((x[i] - knots[j]) / h).
 """
-function _loess_kernel_matrix(x::Vector{Float64}, knots::Vector{Float64},
-    bandwidth::Float64; kernel::Symbol = :tricube)
+function _loess_kernel_matrix(
+        x::Vector{Float64}, knots::Vector{Float64},
+        bandwidth::Float64; kernel::Symbol = :tricube
+    )
     n = length(x)
     nk = length(knots)
     X = zeros(n, nk)
@@ -110,7 +112,7 @@ function _smooth_construct(::LoessSmooth, spec::SmoothSpec, data, user_knots)
 
     # Ensure no zero columns (can happen with compact-support tricube kernels)
     col_norms = vec(sum(abs2, X; dims = 1))
-    active = col_norms .> 1e-10
+    active = col_norms .> 1.0e-10
     if !all(active)
         X = X[:, active]
         ncol = size(X, 2)
@@ -132,8 +134,10 @@ function _smooth_construct(::LoessSmooth, spec::SmoothSpec, data, user_knots)
         C, nothing, 0, 0,
         nothing, nothing, nothing,
         Int[],
-        predict_cache = LoessPredictCache(bandwidth, kernel, degree,
-            BitVector(active)),
+        predict_cache = LoessPredictCache(
+            bandwidth, kernel, degree,
+            BitVector(active)
+        ),
     )
 end
 

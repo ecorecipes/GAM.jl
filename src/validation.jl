@@ -31,9 +31,12 @@ end
 
 function _validate_response_numeric(y::AbstractVector)
     T = eltype(y)
-    throw(ArgumentError(
-        "Response variable must be numeric, got element type $T. " *
-        "Convert to numeric with `Float64.(y)` or check your data."))
+    throw(
+        ArgumentError(
+            "Response variable must be numeric, got element type $T. " *
+                "Convert to numeric with `Float64.(y)` or check your data."
+        )
+    )
 end
 
 """
@@ -48,9 +51,12 @@ function _validate_response_finite(y::AbstractVector{<:Real})
         parts = String[]
         n_nan > 0 && push!(parts, "$n_nan NaN")
         n_inf > 0 && push!(parts, "$n_inf Inf")
-        throw(ArgumentError(
-            "Response variable contains non-finite values ($(join(parts, " and "))). " *
-            "Remove or impute missing/infinite values before fitting."))
+        throw(
+            ArgumentError(
+                "Response variable contains non-finite values ($(join(parts, " and "))). " *
+                    "Remove or impute missing/infinite values before fitting."
+            )
+        )
     end
     return nothing
 end
@@ -65,9 +71,12 @@ _validate_response_family(y, ::Any) = nothing
 function _validate_response_family(y, ::Poisson)
     ymin = minimum(y)
     if ymin < 0
-        throw(ArgumentError(
-            "Response must be non-negative for Poisson family, but got " *
-            "minimum value $(ymin). Use a different family or check your data."))
+        throw(
+            ArgumentError(
+                "Response must be non-negative for Poisson family, but got " *
+                    "minimum value $(ymin). Use a different family or check your data."
+            )
+        )
     end
     return nothing
 end
@@ -75,9 +84,12 @@ end
 function _validate_response_family(y, ::QuasiPoissonFamily)
     ymin = minimum(y)
     if ymin < 0
-        throw(ArgumentError(
-            "Response must be non-negative for QuasiPoisson family, but got " *
-            "minimum value $(ymin). Use a different family or check your data."))
+        throw(
+            ArgumentError(
+                "Response must be non-negative for QuasiPoisson family, but got " *
+                    "minimum value $(ymin). Use a different family or check your data."
+            )
+        )
     end
     return nothing
 end
@@ -85,9 +97,12 @@ end
 function _validate_response_family(y, ::TweedieFamily)
     ymin = minimum(y)
     if ymin < 0
-        throw(ArgumentError(
-            "Response must be non-negative for Tweedie family, but got " *
-            "minimum value $(ymin). Use a different family or check your data."))
+        throw(
+            ArgumentError(
+                "Response must be non-negative for Tweedie family, but got " *
+                    "minimum value $(ymin). Use a different family or check your data."
+            )
+        )
     end
     return nothing
 end
@@ -95,10 +110,13 @@ end
 function _validate_response_family(y, ::Gamma)
     ymin = minimum(y)
     if ymin <= 0
-        throw(ArgumentError(
-            "Response must be strictly positive for Gamma family, " *
-            "but got minimum value $(ymin). " *
-            "Use a different family or check your data."))
+        throw(
+            ArgumentError(
+                "Response must be strictly positive for Gamma family, " *
+                    "but got minimum value $(ymin). " *
+                    "Use a different family or check your data."
+            )
+        )
     end
     return nothing
 end
@@ -106,10 +124,13 @@ end
 function _validate_response_family(y, ::InverseGaussian)
     ymin = minimum(y)
     if ymin <= 0
-        throw(ArgumentError(
-            "Response must be strictly positive for InverseGaussian family, " *
-            "but got minimum value $(ymin). " *
-            "Use a different family or check your data."))
+        throw(
+            ArgumentError(
+                "Response must be strictly positive for InverseGaussian family, " *
+                    "but got minimum value $(ymin). " *
+                    "Use a different family or check your data."
+            )
+        )
     end
     return nothing
 end
@@ -117,10 +138,13 @@ end
 function _validate_response_family(y, ::BinomialLike)
     ymin, ymax = extrema(y)
     if ymin < 0 || ymax > 1
-        throw(ArgumentError(
-            "Response must be in [0, 1] for Binomial/Bernoulli family, " *
-            "but got range [$ymin, $ymax]. " *
-            "For count data use Poisson(); for proportions ensure y ∈ [0,1]."))
+        throw(
+            ArgumentError(
+                "Response must be in [0, 1] for Binomial/Bernoulli family, " *
+                    "but got range [$ymin, $ymax]. " *
+                    "For count data use Poisson(); for proportions ensure y ∈ [0,1]."
+            )
+        )
     end
     return nothing
 end
@@ -128,10 +152,13 @@ end
 function _validate_response_family(y, ::QuasiBinomialFamily)
     ymin, ymax = extrema(y)
     if ymin < 0 || ymax > 1
-        throw(ArgumentError(
-            "Response must be in [0, 1] for QuasiBinomial family, " *
-            "but got range [$ymin, $ymax]. " *
-            "For count data use QuasiPoissonFamily(); for proportions ensure y ∈ [0,1]."))
+        throw(
+            ArgumentError(
+                "Response must be in [0, 1] for QuasiBinomial family, " *
+                    "but got range [$ymin, $ymax]. " *
+                    "For count data use QuasiPoissonFamily(); for proportions ensure y ∈ [0,1]."
+            )
+        )
     end
     return nothing
 end
@@ -147,19 +174,25 @@ Validate the basis dimension `k` against sample size `n`.
 """
 function _validate_smooth_k(k::Int, n::Int, label::String)
     if k < 3
-        throw(ArgumentError(
-            "Basis dimension k=$k is too small for smooth $label. " *
-            "k must be ≥ 3 (need at least 3 basis functions). " *
-            "Increase k or remove this smooth term."))
+        throw(
+            ArgumentError(
+                "Basis dimension k=$k is too small for smooth $label. " *
+                    "k must be ≥ 3 (need at least 3 basis functions). " *
+                    "Increase k or remove this smooth term."
+            )
+        )
     end
     if k >= n
-        throw(ArgumentError(
-            "Basis dimension k=$k ≥ sample size n=$n for smooth $label. " *
-            "k must be less than n. Reduce k or add more data."))
+        throw(
+            ArgumentError(
+                "Basis dimension k=$k ≥ sample size n=$n for smooth $label. " *
+                    "k must be less than n. Reduce k or add more data."
+            )
+        )
     end
     if k > n ÷ 2
         @warn "Basis dimension k=$k is large relative to sample size n=$n for smooth $label. " *
-              "This may lead to overfitting. Consider reducing k."
+            "This may lead to overfitting. Consider reducing k."
     end
     return nothing
 end
@@ -176,9 +209,12 @@ function _validate_smooth_data(x::AbstractVector{<:Real}, var::Symbol)
         parts = String[]
         n_nan > 0 && push!(parts, "$n_nan NaN")
         n_inf > 0 && push!(parts, "$n_inf Inf")
-        throw(ArgumentError(
-            "Smooth variable :$var contains non-finite values ($(join(parts, " and "))). " *
-            "Remove or impute missing/infinite values before fitting."))
+        throw(
+            ArgumentError(
+                "Smooth variable :$var contains non-finite values ($(join(parts, " and "))). " *
+                    "Remove or impute missing/infinite values before fitting."
+            )
+        )
     end
     return nothing
 end
@@ -192,17 +228,23 @@ function _validate_smooth_vars_in_data(spec::SmoothSpec, data)
     col_names = Tables.columnnames(data)
     for var in spec.term_vars
         if !(var in col_names)
-            throw(ArgumentError(
-                "Smooth variable :$var not found in data. " *
-                "Available columns: $(join(sort(collect(col_names)), ", ")). " *
-                "Check for typos in your formula."))
+            throw(
+                ArgumentError(
+                    "Smooth variable :$var not found in data. " *
+                        "Available columns: $(join(sort(collect(col_names)), ", ")). " *
+                        "Check for typos in your formula."
+                )
+            )
         end
     end
     if spec.by !== nothing && !(spec.by in col_names)
-        throw(ArgumentError(
-            "By-variable :$(spec.by) not found in data. " *
-            "Available columns: $(join(sort(collect(col_names)), ", ")). " *
-            "Check for typos in your formula."))
+        throw(
+            ArgumentError(
+                "By-variable :$(spec.by) not found in data. " *
+                    "Available columns: $(join(sort(collect(col_names)), ", ")). " *
+                    "Check for typos in your formula."
+            )
+        )
     end
     return nothing
 end
@@ -221,10 +263,13 @@ function _validate_formula_smooths(smooth_specs::Vector{<:SmoothSpec}, data)
         # sp= and fx=true are contradictory: fx removes the penalty entirely,
         # so the supplied smoothing parameter would be silently discarded.
         if spec.fx && spec.sp !== nothing
-            throw(ArgumentError(
-                "sp=$(spec.sp) and fx=true are incompatible in $(spec.label): " *
-                "fx=true leaves the smooth unpenalized, so the smoothing " *
-                "parameter would be ignored. Drop one of them."))
+            throw(
+                ArgumentError(
+                    "sp=$(spec.sp) and fx=true are incompatible in $(spec.label): " *
+                        "fx=true leaves the smooth unpenalized, so the smoothing " *
+                        "parameter would be ignored. Drop one of them."
+                )
+            )
         end
         # Validate data finiteness for each variable
         for var in spec.term_vars
@@ -249,7 +294,7 @@ Warn if formula has no smooth terms (user should use GLM.jl instead).
 function _validate_has_smooths(smooth_specs)
     if isempty(smooth_specs)
         @warn "Formula contains no smooth terms. " *
-              "Consider using GLM.jl for purely parametric models."
+            "Consider using GLM.jl for purely parametric models."
     end
     return nothing
 end
@@ -271,33 +316,42 @@ end
 Validate random effect specifications for GAMM.
 """
 function _validate_gamm_random_effects(re_specs::Vector{RandomEffectSpec}, data)
-    isempty(re_specs) && throw(ArgumentError(
-        "gamm() requires at least one random effect term. " *
-        "Use `@formula(... + (1 | group))` or `@formula(... + re(group))`. " *
-        "For models without random effects, use gam() instead."))
+    isempty(re_specs) && throw(
+        ArgumentError(
+            "gamm() requires at least one random effect term. " *
+                "Use `@formula(... + (1 | group))` or `@formula(... + re(group))`. " *
+                "For models without random effects, use gam() instead."
+        )
+    )
 
     t = Tables.columntable(data)
     col_names = Tables.columnnames(t)
     for spec in re_specs
         # Grouping variable must exist
         if !(spec.grouping in col_names)
-            throw(ArgumentError(
-                "Random effect grouping variable :$(spec.grouping) not found in data. " *
-                "Available columns: $(join(sort(collect(col_names)), ", "))."))
+            throw(
+                ArgumentError(
+                    "Random effect grouping variable :$(spec.grouping) not found in data. " *
+                        "Available columns: $(join(sort(collect(col_names)), ", "))."
+                )
+            )
         end
         # Warn if grouping variable is numeric (might be continuous)
         gcol = Tables.getcolumn(t, spec.grouping)
         if eltype(gcol) <: AbstractFloat
             @warn "Random effect grouping variable :$(spec.grouping) is numeric ($(eltype(gcol))). " *
-                  "This will be treated as a categorical grouping variable. " *
-                  "If this is intentional, convert to CategoricalArray or String first."
+                "This will be treated as a categorical grouping variable. " *
+                "If this is intentional, convert to CategoricalArray or String first."
         end
         # Validate slope variables exist
         for v in spec.terms
             if !(v in col_names)
-                throw(ArgumentError(
-                    "Random slope variable :$v (in $(spec.label)) not found in data. " *
-                    "Available columns: $(join(sort(collect(col_names)), ", "))."))
+                throw(
+                    ArgumentError(
+                        "Random slope variable :$v (in $(spec.label)) not found in data. " *
+                            "Available columns: $(join(sort(collect(col_names)), ", "))."
+                    )
+                )
             end
         end
     end
@@ -317,8 +371,8 @@ function _validate_scam_has_constraints(smooth_specs)
     has_constrained = any(spec -> spec.basis isa AbstractConstrainedBasis, smooth_specs)
     if !has_constrained
         @warn "scam() called without any shape-constrained smooth terms. " *
-              "Consider using gam() instead, which is more efficient for unconstrained models. " *
-              "Shape-constrained basis types: :mpi, :mpd, :cv, :cx, :micx, :micv, :mdcx, :mdcv."
+            "Consider using gam() instead, which is more efficient for unconstrained models. " *
+            "Shape-constrained basis types: :mpi, :mpd, :cv, :cx, :micx, :micv, :mdcx, :mdcv."
     end
     return nothing
 end
@@ -336,11 +390,14 @@ function _validate_gamlss_formulas(formulas, family::MultiParameterFamily)
     K = nparams(family)
     if !(formulas isa FormulaTerm || formulas isa GamFormula)
         if length(formulas) != K
-            throw(ArgumentError(
-                "Expected $K formula(s) for $(typeof(family)) " *
-                "(parameters: $(join(param_names(family), ", "))), " *
-                "got $(length(formulas)). " *
-                "Provide one formula per distribution parameter."))
+            throw(
+                ArgumentError(
+                    "Expected $K formula(s) for $(typeof(family)) " *
+                        "(parameters: $(join(param_names(family), ", "))), " *
+                        "got $(length(formulas)). " *
+                        "Provide one formula per distribution parameter."
+                )
+            )
         end
     end
     return nothing
@@ -354,10 +411,13 @@ MultiParameterFamily or a supported UnivariateDistribution.
 """
 function _validate_gamlss_family_type(family)
     if !(family isa MultiParameterFamily) && !(family isa UnivariateDistribution)
-        throw(ArgumentError(
-            "gamlss() requires a MultiParameterFamily or supported UnivariateDistribution, " *
-            "got $(typeof(family)). " *
-            "Use GammaLocationScale(), BetaRegression(), Normal(), etc."))
+        throw(
+            ArgumentError(
+                "gamlss() requires a MultiParameterFamily or supported UnivariateDistribution, " *
+                    "got $(typeof(family)). " *
+                    "Use GammaLocationScale(), BetaRegression(), Normal(), etc."
+            )
+        )
     end
     return nothing
 end
@@ -380,9 +440,12 @@ function _validate_data_lengths(data)
     for name in names
         col = Tables.getcolumn(t, name)
         if length(col) != n
-            throw(ArgumentError(
-                "Data columns have inconsistent lengths: :$(first(names)) has $n rows " *
-                "but :$name has $(length(col)) rows. All columns must have the same length."))
+            throw(
+                ArgumentError(
+                    "Data columns have inconsistent lengths: :$(first(names)) has $n rows " *
+                        "but :$name has $(length(col)) rows. All columns must have the same length."
+                )
+            )
         end
     end
     return nothing
@@ -397,10 +460,13 @@ function _validate_response_in_data(response::Symbol, data)
     t = Tables.columntable(data)
     col_names = Tables.columnnames(t)
     if !(response in col_names)
-        throw(ArgumentError(
-            "Response variable :$response not found in data. " *
-            "Available columns: $(join(sort(collect(col_names)), ", ")). " *
-            "Check for typos in your formula."))
+        throw(
+            ArgumentError(
+                "Response variable :$response not found in data. " *
+                    "Available columns: $(join(sort(collect(col_names)), ", ")). " *
+                    "Check for typos in your formula."
+            )
+        )
     end
     _validate_response_column(Tables.getcolumn(t, response), response)
     return nothing
@@ -420,17 +486,23 @@ function _validate_response_column(col::AbstractVector, response::Symbol)
     if Missing <: T
         n_missing = count(ismissing, col)
         if n_missing > 0
-            throw(ArgumentError(
-                "Response variable :$response contains $n_missing missing " *
-                "$(n_missing == 1 ? "value" : "values"). Pass `na_action = :omit` " *
-                "to drop the affected rows (mgcv's `na.omit` default), or remove " *
-                "or impute them before fitting."))
+            throw(
+                ArgumentError(
+                    "Response variable :$response contains $n_missing missing " *
+                        "$(n_missing == 1 ? "value" : "values"). Pass `na_action = :omit` " *
+                        "to drop the affected rows (mgcv's `na.omit` default), or remove " *
+                        "or impute them before fitting."
+                )
+            )
         end
     elseif !(T <: Real)
-        throw(ArgumentError(
-            "Response variable :$response must be numeric, got element type $T. " *
-            "Convert with `Float64.(y)`, or use a categorical response with " *
-            "Bernoulli()/Binomial() after coding it as 0/1."))
+        throw(
+            ArgumentError(
+                "Response variable :$response must be numeric, got element type $T. " *
+                    "Convert with `Float64.(y)`, or use a categorical response with " *
+                    "Bernoulli()/Binomial() after coding it as 0/1."
+            )
+        )
     end
     return nothing
 end
@@ -447,23 +519,35 @@ from inside the P-IRLS working-weight computation.
 function _validate_weights(weights, n::Int)
     weights === nothing && return nothing
     if length(weights) != n
-        throw(ArgumentError(
-            "weights length $(length(weights)) ≠ number of observations $n"))
+        throw(
+            ArgumentError(
+                "weights length $(length(weights)) ≠ number of observations $n"
+            )
+        )
     end
     for (i, w) in enumerate(weights)
         if ismissing(w)
-            throw(ArgumentError(
-                "weights must not be missing, but weights[$i] is missing. " *
-                "Use zero to exclude an observation, or na_action = :omit."))
+            throw(
+                ArgumentError(
+                    "weights must not be missing, but weights[$i] is missing. " *
+                        "Use zero to exclude an observation, or na_action = :omit."
+                )
+            )
         end
         if !isfinite(w)
-            throw(ArgumentError(
-                "weights must be finite, but weights[$i] = $w"))
+            throw(
+                ArgumentError(
+                    "weights must be finite, but weights[$i] = $w"
+                )
+            )
         end
         if w < 0
-            throw(ArgumentError(
-                "weights must be non-negative, got minimum $(minimum(weights)) " *
-                "at index $i. Use zero to exclude an observation."))
+            throw(
+                ArgumentError(
+                    "weights must be non-negative, got minimum $(minimum(weights)) " *
+                        "at index $i. Use zero to exclude an observation."
+                )
+            )
         end
     end
     return nothing
@@ -479,18 +563,27 @@ otherwise poisons the linear predictor and surfaces as a singular-system or
 function _validate_offset(offset, n::Int)
     offset === nothing && return nothing
     if length(offset) != n
-        throw(ArgumentError(
-            "offset length $(length(offset)) ≠ number of observations $n"))
+        throw(
+            ArgumentError(
+                "offset length $(length(offset)) ≠ number of observations $n"
+            )
+        )
     end
     for (i, o) in enumerate(offset)
         if ismissing(o)
-            throw(ArgumentError(
-                "offset must not be missing, but offset[$i] is missing. " *
-                "Remove those rows, or use na_action = :omit."))
+            throw(
+                ArgumentError(
+                    "offset must not be missing, but offset[$i] is missing. " *
+                        "Remove those rows, or use na_action = :omit."
+                )
+            )
         end
         if !isfinite(o)
-            throw(ArgumentError(
-                "offset must be finite, but offset[$i] = $o"))
+            throw(
+                ArgumentError(
+                    "offset must be finite, but offset[$i] = $o"
+                )
+            )
         end
     end
     return nothing
@@ -508,10 +601,13 @@ implements: `:fail` (R's `na.fail` — the GAM.jl default) and `:omit` (R's
 `na.omit`, which is *mgcv's* default).
 """
 function _check_na_action(na_action::Symbol)
-    na_action in (:fail, :omit) || throw(ArgumentError(
-        "na_action must be :fail or :omit, got :$na_action. " *
-        ":fail (the default) errors on missing/non-finite data; " *
-        ":omit drops those rows, as mgcv does by default."))
+    na_action in (:fail, :omit) || throw(
+        ArgumentError(
+            "na_action must be :fail or :omit, got :$na_action. " *
+                ":fail (the default) errors on missing/non-finite data; " *
+                ":omit drops those rows, as mgcv does by default."
+        )
+    )
     return na_action
 end
 
@@ -588,8 +684,10 @@ the model; [`na_omit_rows`](@ref) recomputes it for a fitted model's inputs.
 `weights` and `offset` are **not** subset here — the caller holds them and
 should apply `kept_index` itself.
 """
-function _apply_na_action(data, response, covariates, na_action::Symbol;
-    weights = nothing, offset = nothing)
+function _apply_na_action(
+        data, response, covariates, na_action::Symbol;
+        weights = nothing, offset = nothing
+    )
 
     _check_na_action(na_action)
     t = Tables.columntable(data)
@@ -610,13 +708,17 @@ function _apply_na_action(data, response, covariates, na_action::Symbol;
     any(bad) || return (t, collect(1:n))
 
     kept = findall(!, bad)
-    isempty(kept) && throw(ArgumentError(
-        "na_action = :omit removed every row: all $n observations contain " *
-        "missing or non-finite values in " * join(string.(':', cols), ", ") *
-        " (or in the supplied weights/offset)."))
+    isempty(kept) && throw(
+        ArgumentError(
+            "na_action = :omit removed every row: all $n observations contain " *
+                "missing or non-finite values in " * join(string.(':', cols), ", ") *
+                " (or in the supplied weights/offset)."
+        )
+    )
 
     filtered = NamedTuple{Tables.columnnames(t)}(
-        map(c -> Tables.getcolumn(t, c)[kept], Tables.columnnames(t)))
+        map(c -> Tables.getcolumn(t, c)[kept], Tables.columnnames(t))
+    )
     return (filtered, kept)
 end
 
@@ -639,11 +741,14 @@ function _validate_model_columns(data, cols)
         col = Tables.getcolumn(t, c)
         n_missing = count(ismissing, col)
         if n_missing > 0
-            throw(ArgumentError(
-                "Variable :$c contains $n_missing missing " *
-                "$(n_missing == 1 ? "value" : "values"). Remove or impute " *
-                "them before fitting, or pass na_action = :omit to drop " *
-                "those rows (as mgcv does by default)."))
+            throw(
+                ArgumentError(
+                    "Variable :$c contains $n_missing missing " *
+                        "$(n_missing == 1 ? "value" : "values"). Remove or impute " *
+                        "them before fitting, or pass na_action = :omit to drop " *
+                        "those rows (as mgcv does by default)."
+                )
+            )
         end
         eltype(col) <: Real || continue
         n_nan = count(isnan, col)
@@ -652,11 +757,14 @@ function _validate_model_columns(data, cols)
             parts = String[]
             n_nan > 0 && push!(parts, "$n_nan NaN")
             n_inf > 0 && push!(parts, "$n_inf Inf")
-            throw(ArgumentError(
-                "Variable :$c contains non-finite values " *
-                "($(join(parts, " and "))). Remove or impute them before " *
-                "fitting, or pass na_action = :omit to drop those rows " *
-                "(as mgcv does by default)."))
+            throw(
+                ArgumentError(
+                    "Variable :$c contains non-finite values " *
+                        "($(join(parts, " and "))). Remove or impute them before " *
+                        "fitting, or pass na_action = :omit to drop those rows " *
+                        "(as mgcv does by default)."
+                )
+            )
         end
     end
     return nothing
@@ -676,22 +784,32 @@ Split this way because the order matters. Lengths are checked against the
 `na_action = :omit` a `missing` weight is a reason to drop a row, not an
 error.
 """
-function _na_prepare(data, response, covariates, na_action::Symbol;
-    weights = nothing, offset = nothing)
+function _na_prepare(
+        data, response, covariates, na_action::Symbol;
+        weights = nothing, offset = nothing
+    )
 
     _validate_data_lengths(data)
     t = Tables.columntable(data)
     n0 = _nrow(t)
 
-    weights === nothing || length(weights) == n0 || throw(ArgumentError(
-        "weights length $(length(weights)) ≠ number of observations $n0"))
-    offset === nothing || length(offset) == n0 || throw(ArgumentError(
-        "offset length $(length(offset)) ≠ number of observations $n0"))
+    weights === nothing || length(weights) == n0 || throw(
+        ArgumentError(
+            "weights length $(length(weights)) ≠ number of observations $n0"
+        )
+    )
+    offset === nothing || length(offset) == n0 || throw(
+        ArgumentError(
+            "offset length $(length(offset)) ≠ number of observations $n0"
+        )
+    )
 
-    data_used, kept = _apply_na_action(t, response, covariates, na_action;
-        weights = weights, offset = offset)
+    data_used, kept = _apply_na_action(
+        t, response, covariates, na_action;
+        weights = weights, offset = offset
+    )
 
-    w   = weights === nothing ? nothing : weights[kept]
+    w = weights === nothing ? nothing : weights[kept]
     off = offset === nothing ? nothing : offset[kept]
     _validate_weights(w, length(kept))
     _validate_offset(off, length(kept))
@@ -700,7 +818,7 @@ function _na_prepare(data, response, covariates, na_action::Symbol;
     # is a legitimate input under :omit, but every fitter downstream wants a
     # plain Float64 vector — and validation above has just established that
     # what survives contains no `missing`.
-    w   = w   === nothing ? nothing : convert(Vector{Float64}, w)
+    w = w === nothing ? nothing : convert(Vector{Float64}, w)
     off = off === nothing ? nothing : convert(Vector{Float64}, off)
 
     return (data_used, kept, w, off)
@@ -728,8 +846,10 @@ df.fit[keep] = fitted(m)
 The computation is deterministic and depends only on the columns listed, so the
 result matches what the fit used as long as the same variables are named.
 """
-function na_omit_rows(data, response::Union{Symbol, Nothing}, covariates;
-    weights = nothing, offset = nothing)
+function na_omit_rows(
+        data, response::Union{Symbol, Nothing}, covariates;
+        weights = nothing, offset = nothing
+    )
     t = Tables.columntable(data)
     cols = Symbol[]
     response === nothing || push!(cols, response)

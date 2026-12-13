@@ -417,12 +417,14 @@ import Distributions: Poisson, Binomial, Gamma
         m_se = gamm(GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df_se)
         _, se_jl = predict(m_se, df_se; se = true)
         @rput y_se x_se g_se
-        RCall.reval("""
-        dat_se <- data.frame(x = x_se, y = y_se, g = factor(g_se))
-        mg_se <- mgcv::gamm(y ~ s(x, k = 10), random = list(g = ~1), data = dat_se)
-        pr_se <- predict(mg_se[["gam"]], newdata = dat_se, se.fit = TRUE)
-        se_rg <- as.vector(pr_se[["se.fit"]])
-        """)
+        RCall.reval(
+            """
+            dat_se <- data.frame(x = x_se, y = y_se, g = factor(g_se))
+            mg_se <- mgcv::gamm(y ~ s(x, k = 10), random = list(g = ~1), data = dat_se)
+            pr_se <- predict(mg_se[["gam"]], newdata = dat_se, se.fit = TRUE)
+            se_rg <- as.vector(pr_se[["se.fit"]])
+            """
+        )
         se_r = rcopy(Vector{Float64}, R"se_rg")
         @test all(isfinite, se_jl) && all(>(0.0), se_jl)
         @test cor(se_jl, se_r) > 0.9

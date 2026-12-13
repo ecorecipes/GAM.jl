@@ -34,10 +34,12 @@
         g = string.(rand(_opt_rng, 1:4, _opt_n)),
     )
     _opt_df.y = sin.(2π .* _opt_df.x) .+ 0.6 .* _opt_df.z .+
-                0.3 .* randn(_opt_rng, _opt_n)
+        0.3 .* randn(_opt_rng, _opt_n)
 
-    fit_with(form, opt; kw...) = gam(form, _opt_df;
-        control = gam_control(sp_optimizer = opt), kw...)
+    fit_with(form, opt; kw...) = gam(
+        form, _opt_df;
+        control = gam_control(sp_optimizer = opt), kw...
+    )
 
     @testset "default is :efs" begin
         # Newton is not the default and must not become one silently: it still
@@ -51,17 +53,19 @@
     @testset "Newton runs on single-penalty smooths and matches EFS" begin
         # Written out rather than looped: `@formulak` is a macro and does not
         # take an interpolated basis symbol.
-        forms = [GAM.@formulak(y ~ s(x, k = 12, bs = :cr)),
-                 GAM.@formulak(y ~ s(x, k = 12, bs = :tp)),
-                 GAM.@formulak(y ~ s(x, k = 12, bs = :ps))]
+        forms = [
+            GAM.@formulak(y ~ s(x, k = 12, bs = :cr)),
+            GAM.@formulak(y ~ s(x, k = 12, bs = :tp)),
+            GAM.@formulak(y ~ s(x, k = 12, bs = :ps)),
+        ]
         for f in forms
             m_e = fit_with(f, :efs)
             m_n = fit_with(f, :newton)
             @test m_e.converged
             @test m_n.converged
             # Same optimum to well within any modelling tolerance.
-            @test isapprox(sp_criterion(m_e), sp_criterion(m_n); rtol = 1e-5)
-            @test isapprox(sum(edf(m_e)), sum(edf(m_n)); atol = 1e-2)
+            @test isapprox(sp_criterion(m_e), sp_criterion(m_n); rtol = 1.0e-5)
+            @test isapprox(sum(edf(m_e)), sum(edf(m_n)); atol = 1.0e-2)
         end
     end
 
@@ -73,8 +77,8 @@
         f = GAM.@formulak(y ~ s(x, k = 15, bs = :ts))
         c_e = sp_criterion(fit_with(f, :efs))
         c_n = sp_criterion(fit_with(f, :newton))
-        @test c_n <= c_e + 1e-8          # not worse on this fixture
-        @test c_e - c_n > 1e-3           # and materially better here
+        @test c_n <= c_e + 1.0e-8          # not worse on this fixture
+        @test c_e - c_n > 1.0e-3           # and materially better here
     end
 
     @testset "Newton runs on multi-penalty blocks" begin
@@ -86,16 +90,18 @@
         # optimizers on a non-convex criterion, so neither dominates the other
         # in general, and these cases are one dataset.
         cases = Any[
-            ("te",     GAM.@formulak(y ~ te(x, z, k = 5, bs = [:cr, :cr])), NamedTuple()),
-            ("ti",     GAM.@formulak(y ~ s(x) + s(z) + ti(x, z, k = 5)),    NamedTuple()),
-            ("t2",     GAM.@formulak(y ~ t2(x, z, k = 5, bs = [:cr, :cr])), NamedTuple()),
-            ("ad",     GAM.@formulak(y ~ s(x, k = 20, bs = :ad)),           NamedTuple()),
-            ("fs",     GAM.@formulak(y ~ s(x, g, k = 8, bs = :fs)),         NamedTuple()),
-            ("select", GAM.@formulak(y ~ s(x, k = 12, bs = :cr)),           (select = true,)),
+            ("te", GAM.@formulak(y ~ te(x, z, k = 5, bs = [:cr, :cr])), NamedTuple()),
+            ("ti", GAM.@formulak(y ~ s(x) + s(z) + ti(x, z, k = 5)), NamedTuple()),
+            ("t2", GAM.@formulak(y ~ t2(x, z, k = 5, bs = [:cr, :cr])), NamedTuple()),
+            ("ad", GAM.@formulak(y ~ s(x, k = 20, bs = :ad)), NamedTuple()),
+            ("fs", GAM.@formulak(y ~ s(x, g, k = 8, bs = :fs)), NamedTuple()),
+            ("select", GAM.@formulak(y ~ s(x, k = 12, bs = :cr)), (select = true,)),
         ]
         for (label, f, kw) in cases
-            m_n = @test_logs(min_level = Base.CoreLogging.Warn,
-                             fit_with(f, :newton; kw...))
+            m_n = @test_logs(
+                min_level = Base.CoreLogging.Warn,
+                fit_with(f, :newton; kw...)
+            )
             @test m_n isa GamModel
             @test all(isfinite, coef(m_n))
             m_e = fit_with(f, :efs; kw...)
@@ -113,7 +119,7 @@
             # `gam_control`), so its fixed point is near the optimum, not at
             # it. What is pinned is that the two agree to a relative 1e-6.
             @test sp_criterion(m_n) <=
-                  sp_criterion(m_e) + 1e-6 * abs(sp_criterion(m_e))
+                sp_criterion(m_e) + 1.0e-6 * abs(sp_criterion(m_e))
         end
     end
 
@@ -141,17 +147,20 @@
         # rejected. What is worth pinning is the direction, on this fixture.
         # (Relative 1e-6, not 1e-8: see the multi-penalty cases above.)
         let efs = sp_criterion(fit_with(f, :efs))
-            @test sp_criterion(m_n) <= efs + 1e-6 * abs(efs)
+            @test sp_criterion(m_n) <= efs + 1.0e-6 * abs(efs)
         end
     end
 
     @testset "Newton respects fixed smoothing parameters" begin
         # A free term is essential: with only the fixed term the outer loop
         # returns before ever calling Newton, making its guard untested.
-        for sp in (0.5, 1e-16)
-            f = GAM.GamFormula(:y, Symbol[], true, GAM.SmoothSpec[
-                GAM.s(:x; k=12, bs=:cr, sp=sp), GAM.s(:z; k=8, bs=:cr)])
-            m = @test_logs(min_level=Base.CoreLogging.Warn, fit_with(f, :newton))
+        for sp in (0.5, 1.0e-16)
+            f = GAM.GamFormula(
+                :y, Symbol[], true, GAM.SmoothSpec[
+                    GAM.s(:x; k = 12, bs = :cr, sp = sp), GAM.s(:z; k = 8, bs = :cr),
+                ]
+            )
+            m = @test_logs(min_level = Base.CoreLogging.Warn, fit_with(f, :newton))
             @test m.converged
             @test m.iterations > 0
             @test m.sp[1] == log(sp)
@@ -162,13 +171,17 @@
         # including one outside either optimization bound.
         for fixed in (-40.0, 40.0)
             lsp = [fixed, log(0.01)]
-            blocks = [GAM.PenaltyBlock([ones(1, 1)], 1, 2, 2),
-                      GAM.PenaltyBlock([ones(1, 1)], 1, 3, 3)]
+            blocks = [
+                GAM.PenaltyBlock([ones(1, 1)], 1, 2, 2),
+                GAM.PenaltyBlock([ones(1, 1)], 1, 3, 3),
+            ]
             pen = GAM.PenaltySetup(blocks, lsp, BitVector([true, false]))
-            new_sp, change, _ = GAM._newton_sp_update(lsp,
+            new_sp, change, _ = GAM._newton_sp_update(
+                lsp,
                 Matrix{Float64}(I, 3, 3), [0.0, 0.0, 3.0], ones(3), 0.03^2,
                 pen, Normal(), :REML, 1.0, 3, 3, 2.0, [0.0, 0.0, 3.03],
-                ones(3), gam_control(sp_optimizer=:newton))
+                ones(3), gam_control(sp_optimizer = :newton)
+            )
             @test new_sp[1] == fixed
             @test new_sp[2] == lsp[2] + 2.5
             @test change == 2.5

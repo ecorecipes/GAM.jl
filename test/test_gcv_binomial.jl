@@ -37,17 +37,21 @@
         y = Float64.(rand(rng, n) .< p)
         df = DataFrame(x = x, y = y)
 
-        m10 = gam(@formula(y ~ s(x, k = 10)), df;
-            family = Binomial(), method = :UBRE)
+        m10 = gam(
+            @formula(y ~ s(x, k = 10)), df;
+            family = Binomial(), method = :UBRE
+        )
         @test m10.converged
-        @test isapprox(m10.edf_total, 3.7846; atol = 5e-3)
-        @test isapprox(deviance(m10), 368.4873; rtol = 1e-4)
-        @test isapprox(exp(m10.sp[1]), 0.34137; rtol = 2e-2)
+        @test isapprox(m10.edf_total, 3.7846; atol = 5.0e-3)
+        @test isapprox(deviance(m10), 368.4873; rtol = 1.0e-4)
+        @test isapprox(exp(m10.sp[1]), 0.34137; rtol = 2.0e-2)
 
-        m15 = gam(@formula(y ~ s(x, k = 15)), df;
-            family = Binomial(), method = :UBRE)
-        @test isapprox(m15.edf_total, 3.7969; atol = 5e-3)
-        @test isapprox(deviance(m15), 368.4686; rtol = 1e-4)
+        m15 = gam(
+            @formula(y ~ s(x, k = 15)), df;
+            family = Binomial(), method = :UBRE
+        )
+        @test isapprox(m15.edf_total, 3.7969; atol = 5.0e-3)
+        @test isapprox(deviance(m15), 368.4686; rtol = 1.0e-4)
 
         # The reported failure mode was a collapse to the null space. Guard
         # it directly: an edf near 2 would mean the smooth was flattened out.
@@ -56,8 +60,10 @@
 
         # :GCV uses a different criterion from mgcv's known-scale UBRE, so it
         # is not expected to match mgcv numerically — but it must not collapse.
-        mg = gam(@formula(y ~ s(x, k = 10)), df;
-            family = Binomial(), method = :GCV)
+        mg = gam(
+            @formula(y ~ s(x, k = 10)), df;
+            family = Binomial(), method = :GCV
+        )
         @test mg.converged
         @test mg.edf_total > 3.0
     end
@@ -73,14 +79,16 @@
         y = Float64.(rand(rng, n) .< p)
         df = DataFrame(x = x, y = y)
 
-        m = gam(@formula(y ~ s(x, k = 10)), df;
-            family = Binomial(), method = :UBRE)
+        m = gam(
+            @formula(y ~ s(x, k = 10)), df;
+            family = Binomial(), method = :UBRE
+        )
         @test m.converged
-        @test isapprox(m.edf_total, 9.8820; atol = 1e-2)
-        @test isapprox(deviance(m), 132.617; rtol = 1e-3)
+        @test isapprox(m.edf_total, 9.882; atol = 1.0e-2)
+        @test isapprox(deviance(m), 132.617; rtol = 1.0e-3)
         # The decisive assertion: the optimizer reached a sp three decades
         # below its starting point.
-        @test exp(m.sp[1]) < 1e-4
+        @test exp(m.sp[1]) < 1.0e-4
     end
 
     # ---- Case 3: highly variable prior weights ----------------------------
@@ -96,11 +104,13 @@
         df = DataFrame(x = x, prop = succ ./ nt)
         w = Float64.(nt)
 
-        m = gam(@formula(prop ~ s(x, k = 10)), df;
-            family = Binomial(), method = :UBRE, weights = w)
+        m = gam(
+            @formula(prop ~ s(x, k = 10)), df;
+            family = Binomial(), method = :UBRE, weights = w
+        )
         @test m.converged
-        @test isapprox(m.edf_total, 9.2571; atol = 1e-2)
-        @test isapprox(deviance(m), 251.429; rtol = 1e-3)
-        @test isapprox(exp(m.sp[1]), 0.066207; rtol = 5e-2)
+        @test isapprox(m.edf_total, 9.2571; atol = 1.0e-2)
+        @test isapprox(deviance(m), 251.429; rtol = 1.0e-3)
+        @test isapprox(exp(m.sp[1]), 0.066207; rtol = 5.0e-2)
     end
 end

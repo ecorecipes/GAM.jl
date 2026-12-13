@@ -49,15 +49,17 @@ with an internally estimated scale; there, pass `scale` explicitly (supplying
 `σ̂² = Dp/(n − Mp)` restores agreement to `4e-10`). No current fitting path
 consumes this gradient — smoothing parameters are selected by EFS.
 """
-function reml_score(X::Matrix{Float64}, y::Vector{Float64},
-    penalty::PenaltySetup,
-    log_sp::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link,
-    weights::Vector{Float64},
-    pirls_result::PirlsResult;
-    method::Symbol = :REML, gamma::Real = 1.0,
-    scale::Float64 = -1.0,
-    compute_gradient::Bool = true)
+function reml_score(
+        X::Matrix{Float64}, y::Vector{Float64},
+        penalty::PenaltySetup,
+        log_sp::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link,
+        weights::Vector{Float64},
+        pirls_result::PirlsResult;
+        method::Symbol = :REML, gamma::Real = 1.0,
+        scale::Float64 = -1.0,
+        compute_gradient::Bool = true
+    )
 
     n, p = size(X)
     beta = pirls_result.coefficients
@@ -78,8 +80,10 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
     # (observed-information) weights, not Fisher ones — see the derivation at
     # `_score_XtWX`. Canonical links are unaffected, and the EDF below
     # deliberately stays on the Fisher factorization, as mgcv does.
-    XtWX_score = _score_XtWX(X, XtWX, w, y, pirls_result.fitted_values,
-        pirls_result.linear_predictor, family, link)
+    XtWX_score = _score_XtWX(
+        X, XtWX, w, y, pirls_result.fitted_values,
+        pirls_result.linear_predictor, family, link
+    )
     log_det_A = XtWX_score === XtWX ? logdet(A_chol) :
         _score_log_det(XtWX_score + S_total, A_chol)
 
@@ -97,9 +101,11 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
         end
         # Analytical gradient via IFT (matches mgcv's gdi1)
         mu = pirls_result.fitted_values
-        grad = _gcv_gradient(X, y, w, beta, mu,
+        grad = _gcv_gradient(
+            X, y, w, beta, mu,
             pirls_result.linear_predictor, S_total, A_chol, penalty, log_sp,
-            family, link, dev, edf_total, n, gamma, weights)
+            family, link, dev, edf_total, n, gamma, weights
+        )
         return score, grad
 
     elseif method == :UBRE
@@ -149,8 +155,10 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
                     # exactly as before, so no REML fit's selected sp moves.
                     # Gamma/InverseGaussian have digamma terms in `ls` and need
                     # the root solved numerically; see `_ml_profiled_scale`.
-                    scale_est = _ml_profiled_scale(family, y, weights, Dp, n,
-                        pirls_result.pearson / (n - edf_total))
+                    scale_est = _ml_profiled_scale(
+                        family, y, weights, Dp, n,
+                        pirls_result.pearson / (n - edf_total)
+                    )
                 elseif family isa Normal
                     # mgcv PROFILES the REML scale too (see the branch below),
                     # and for Gaussian the profiled root is exactly Dp/(n - Mp).
@@ -189,8 +197,10 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
                     # AT the optimum; Gamma's does not, because the digamma
                     # terms in `ls` shift the root (measured Dp/(n - Mp) is
                     # itself 0.5–0.9% away from the true root for Gamma).
-                    scale_est = _reml_profiled_scale(family, y, weights, Dp, n,
-                        Mp, gamma, pirls_result.pearson / (n - edf_total))
+                    scale_est = _reml_profiled_scale(
+                        family, y, weights, Dp, n,
+                        Mp, gamma, pirls_result.pearson / (n - edf_total)
+                    )
                 end
                 # Response-relative floor (see _scale_floor): an absolute
                 # 1e-10 clip distorts the REML surface itself for responses
@@ -213,9 +223,9 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
         if method == :REML
             # R: (Dp/(2σ²) - ls)/γ + ldetA/2 - ldetS/2 - Mp/2·(log(2πσ²) - log(γ))
             score = (Dp / (2 * scale_est) - ls) / gamma +
-                    0.5 * log_det_A -
-                    0.5 * log_det_S -
-                    0.5 * Mp * (log(2π * scale_est) - log(gamma))
+                0.5 * log_det_A -
+                0.5 * log_det_S -
+                0.5 * Mp * (log(2π * scale_est) - log(gamma))
         else  # ML
             # ML differs from REML by MORE than dropping the `Mp` term.
             #
@@ -247,11 +257,13 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
             # LU, not Cholesky: Newton weights can make this indefinite.
             log_det_A_ml = XtWX_score === XtWX ?
                 logdet(_protected_cholesky!(Matrix(A_ml))) :
-                _score_log_det(Matrix(A_ml),
-                    _protected_cholesky!(Matrix(Symmetric(Y' * (XtWX + S_total) * Y))))
+                _score_log_det(
+                    Matrix(A_ml),
+                    _protected_cholesky!(Matrix(Symmetric(Y' * (XtWX + S_total) * Y)))
+                )
             score = (Dp / (2 * scale_est) - ls) / gamma +
-                    0.5 * log_det_A_ml -
-                    0.5 * log_det_S
+                0.5 * log_det_A_ml -
+                0.5 * log_det_S
         end
 
         if !compute_gradient
@@ -259,8 +271,10 @@ function reml_score(X::Matrix{Float64}, y::Vector{Float64},
         end
         # Gradient via implicit function theorem (Wood 2011, Section 3.1)
         mu = pirls_result.fitted_values
-        grad = _reml_gradient(X, w, S_total, A_chol, beta, mu, y, penalty, log_sp,
-            dev, scale_est, n, p, method, gamma, family, link, weights)
+        grad = _reml_gradient(
+            X, w, S_total, A_chol, beta, mu, y, penalty, log_sp,
+            dev, scale_est, n, p, method, gamma, family, link, weights
+        )
 
         return score, grad
     else
@@ -345,8 +359,10 @@ each inner loop is now bounded by its own component's size, which makes the
 `@inbounds` valid by construction rather than by caller discipline. For
 equal-sized components at offset 0 the loop and its arithmetic are unchanged.
 """
-function _total_range_basis(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-    offsets::Union{Nothing, AbstractVector{Int}} = nothing)
+function _total_range_basis(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        offsets::Union{Nothing, AbstractVector{Int}} = nothing
+    )
     k = offsets === nothing ? maximum(size(S, 1) for S in Ss) :
         maximum(offsets[i] + size(Ss[i], 1) for i in eachindex(Ss))
     Snorm = zeros(Float64, k, k)
@@ -405,8 +421,8 @@ function _stable_penalty_prologue(Ss::AbstractVector{<:AbstractMatrix{Float64}})
         mx = maximum(e.values)
         keep = mx > 0 ? (e.values .> mx * _ROOT_TOL) : falses(length(e.values))
         R[j] = any(keep) ?
-               e.vectors[:, keep] * Diagonal(sqrt.(e.values[keep])) :
-               zeros(Float64, d, 0)
+            e.vectors[:, keep] * Diagonal(sqrt.(e.values[keep])) :
+            zeros(Float64, d, 0)
     end
     return (Z = Z, Si = Si, R = R)
 end
@@ -480,9 +496,11 @@ recursing on the smaller block.
 
 Returns `nothing` when the penalty has no range at all (every component zero).
 """
-function _stable_penalty_factor(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-                                lsp::AbstractVector{Float64};
-                                key = nothing)
+function _stable_penalty_factor(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        lsp::AbstractVector{Float64};
+        key = nothing
+    )
     M = length(Ss)
     pro = _cached_prologue(Ss, key)
     pro === nothing && return nothing
@@ -614,8 +632,10 @@ function _stable_penalty_factor(Ss::AbstractVector{<:AbstractMatrix{Float64}},
     end
     Stp = St ./ p ./ transpose(p)
     Stp .= (Stp .+ transpose(Stp)) ./ 2
-    return (St = St, Qf = Qf, Z = Z, p = p, Stp = Stp, R = R,
-            chol = cholesky(Symmetric(Stp); check = false))
+    return (
+        St = St, Qf = Qf, Z = Z, p = p, Stp = Stp, R = R,
+        chol = cholesky(Symmetric(Stp); check = false),
+    )
 end
 
 """
@@ -764,8 +784,10 @@ through to its generic path.
 `lsp` may be `Dual`-valued: see the note above. The value and its derivatives
 are then all evaluated at the `Float64` centre of `lsp` and recombined by hand.
 """
-function _stable_block_logdet(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-                              lsp::AbstractVector{<:Real}, key)
+function _stable_block_logdet(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        lsp::AbstractVector{<:Real}, key
+    )
     st = _stable_penalty_factor(Ss, Float64[Float64(x) for x in lsp]; key = key)
     st === nothing && return nothing
     return _stable_penalty_logdet(st)
@@ -778,15 +800,19 @@ Gradient of [`_stable_block_logdet`](@ref) w.r.t. `lsp`, in the element type of
 `lsp` (so a `Dual` `lsp` yields a `Dual` gradient carrying the second
 derivative).
 """
-function _stable_block_logdet_grad(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-                                   lsp::AbstractVector{<:Real}, key)
+function _stable_block_logdet_grad(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        lsp::AbstractVector{<:Real}, key
+    )
     st = _stable_penalty_factor(Ss, Float64[Float64(x) for x in lsp]; key = key)
     st === nothing && return nothing
     return _stable_penalty_derivs(st, Float64[Float64(x) for x in lsp])
 end
 
-function _stable_block_logdet_hess(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-                                   lsp::AbstractVector{<:Real}, key)
+function _stable_block_logdet_hess(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        lsp::AbstractVector{<:Real}, key
+    )
     st = _stable_penalty_factor(Ss, Float64[Float64(x) for x in lsp]; key = key)
     st === nothing && return nothing
     return last(_stable_penalty_derivs2(st, Float64[Float64(x) for x in lsp]))
@@ -802,9 +828,11 @@ function _seed_partials(g::AbstractVector, lsp::AbstractVector{<:ForwardDiff.Dua
     return acc
 end
 
-function _stable_block_logdet(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-                              lsp::AbstractVector{<:ForwardDiff.Dual{T}},
-                              key) where {T}
+function _stable_block_logdet(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        lsp::AbstractVector{<:ForwardDiff.Dual{T}},
+        key
+    ) where {T}
     v = [ForwardDiff.value(x) for x in lsp]
     val = _stable_block_logdet(Ss, v, key)
     val === nothing && return nothing
@@ -812,26 +840,35 @@ function _stable_block_logdet(Ss::AbstractVector{<:AbstractMatrix{Float64}},
     return ForwardDiff.Dual{T}(val, _seed_partials(g, lsp))
 end
 
-function _stable_block_logdet_grad(Ss::AbstractVector{<:AbstractMatrix{Float64}},
-                                   lsp::AbstractVector{<:ForwardDiff.Dual{T}},
-                                   key) where {T}
+function _stable_block_logdet_grad(
+        Ss::AbstractVector{<:AbstractMatrix{Float64}},
+        lsp::AbstractVector{<:ForwardDiff.Dual{T}},
+        key
+    ) where {T}
     v = [ForwardDiff.value(x) for x in lsp]
     g = _stable_block_logdet_grad(Ss, v, key)
     g === nothing && return nothing
     H = _stable_block_logdet_hess(Ss, v, key)
-    return [ForwardDiff.Dual{T}(g[i], _seed_partials(view(H, i, :), lsp))
-            for i in eachindex(g)]
+    return [
+        ForwardDiff.Dual{T}(g[i], _seed_partials(view(H, i, :), lsp))
+            for i in eachindex(g)
+    ]
 end
 
 # Third and higher derivatives of the reparameterised determinant are not
 # available. Nothing in GAM.jl asks for them — `ForwardDiff.hessian` nests two
 # deep — and a silently wrong answer would be worse than this.
-function _stable_block_logdet_hess(::AbstractVector{<:AbstractMatrix{Float64}},
-                                   ::AbstractVector{<:ForwardDiff.Dual}, _)
-    throw(ArgumentError(
-        "third derivatives of the stable penalty log-determinant are not " *
-        "implemented; ForwardDiff nesting deeper than a Hessian is " *
-        "unsupported for multi-penalty blocks"))
+function _stable_block_logdet_hess(
+        ::AbstractVector{<:AbstractMatrix{Float64}},
+        ::AbstractVector{<:ForwardDiff.Dual}, _
+    )
+    throw(
+        ArgumentError(
+            "third derivatives of the stable penalty log-determinant are not " *
+                "implemented; ForwardDiff nesting deeper than a Hessian is " *
+                "unsupported for multi-penalty blocks"
+        )
+    )
 end
 
 """
@@ -921,8 +958,10 @@ function _log_penalty_det(penalty::PenaltySetup, log_sp::AbstractVector)
             lsp_block = [log_sp[sp_idx + j - 1] for j in 1:nS]
             # `convert` rather than the `Matrix{Float64}` constructor, which
             # always copies — see `_stable_block_logdet_derivs` above.
-            Ss = [convert(Matrix{Float64}, Si)
-                  for Si in _block_width_penalties(block)]
+            Ss = [
+                convert(Matrix{Float64}, Si)
+                    for Si in _block_width_penalties(block)
+            ]
             bl = _stable_block_logdet(Ss, lsp_block, block.S)
             if bl !== nothing
                 ldet += bl
@@ -1013,9 +1052,11 @@ collapses to the closed form `φ̂ = Dp/n` (the REML analogue, carrying the extr
 `phi0` seeds the bracket and is returned unchanged if the solve fails, so a
 pathological fit degrades to the previous behaviour rather than throwing.
 """
-function _profiled_scale(family::UnivariateDistribution, y::Vector{Float64},
-    weights::Vector{Float64}, Dp::Float64, n::Int, phi0::Float64;
-    Mp::Int = 0, reml::Bool = false, gamma::Real = 1.0)
+function _profiled_scale(
+        family::UnivariateDistribution, y::Vector{Float64},
+        weights::Vector{Float64}, Dp::Float64, n::Int, phi0::Float64;
+        Mp::Int = 0, reml::Bool = false, gamma::Real = 1.0
+    )
 
     # Gaussian: exact closed forms, and avoids the numerical solve entirely.
     # ML drops the `Mp` term (remlInd = 0); REML keeps it.
@@ -1024,9 +1065,11 @@ function _profiled_scale(family::UnivariateDistribution, y::Vector{Float64},
     (isfinite(phi0) && phi0 > 0) || return phi0
 
     function dls(phi::Float64)
-        h = max(1e-6 * phi, 1e-14)
-        (_log_saturated_likelihood(family, y, weights, phi + h) -
-         _log_saturated_likelihood(family, y, weights, phi - h)) / (2h)
+        h = max(1.0e-6 * phi, 1.0e-14)
+        return (
+            _log_saturated_likelihood(family, y, weights, phi + h) -
+                _log_saturated_likelihood(family, y, weights, phi - h)
+        ) / (2h)
     end
     # mgcv R/gam.fit3.r:629
     #     dlr.dlphi <- (-Dp/(2*scale) - ls[2]*scale)/gamma - Mp/2*remlInd
@@ -1061,7 +1104,7 @@ function _profiled_scale(family::UnivariateDistribution, y::Vector{Float64},
         else
             lo = mid
         end
-        hi / lo < 1 + 1e-13 && break
+        hi / lo < 1 + 1.0e-13 && break
     end
     phi = sqrt(lo * hi)
     return (isfinite(phi) && phi > 0) ? phi : phi0
@@ -1072,8 +1115,10 @@ end
 
 The `method = "ML"` case of [`_profiled_scale`](@ref) (`remlInd = 0`).
 """
-_ml_profiled_scale(family::UnivariateDistribution, y::Vector{Float64},
-    weights::Vector{Float64}, Dp::Float64, n::Int, phi0::Float64) =
+_ml_profiled_scale(
+    family::UnivariateDistribution, y::Vector{Float64},
+    weights::Vector{Float64}, Dp::Float64, n::Int, phi0::Float64
+) =
     _profiled_scale(family, y, weights, Dp, n, phi0; reml = false)
 
 """
@@ -1081,11 +1126,15 @@ _ml_profiled_scale(family::UnivariateDistribution, y::Vector{Float64},
 
 The `method = "REML"` case of [`_profiled_scale`](@ref) (`remlInd = 1`).
 """
-_reml_profiled_scale(family::UnivariateDistribution, y::Vector{Float64},
+_reml_profiled_scale(
+    family::UnivariateDistribution, y::Vector{Float64},
     weights::Vector{Float64}, Dp::Float64, n::Int, Mp::Int, gamma::Real,
-    phi0::Float64) =
-    _profiled_scale(family, y, weights, Dp, n, phi0;
-        Mp = Mp, reml = true, gamma = gamma)
+    phi0::Float64
+) =
+    _profiled_scale(
+    family, y, weights, Dp, n, phi0;
+    Mp = Mp, reml = true, gamma = gamma
+)
 
 """
     _efs_criterion_scale(family, y, weights, dev, beta, S_total, pearson,
@@ -1112,11 +1161,13 @@ Gaussian deliberately stays on `pearson/(n − edf)`: that is mgcv's own rule on
 that path, the profiled and plugged-in roots coincide at the Gaussian optimum,
 and it keeps Gaussian fits bit-identical.
 """
-function _efs_criterion_scale(family::UnivariateDistribution,
-    y::Vector{Float64}, weights::Vector{Float64}, dev::Float64,
-    beta::Vector{Float64}, S_total::Matrix{Float64}, pearson::Float64,
-    edf_total::Float64, n::Int, p::Int, penalty::PenaltySetup,
-    method::Symbol, gamma::Real)
+function _efs_criterion_scale(
+        family::UnivariateDistribution,
+        y::Vector{Float64}, weights::Vector{Float64}, dev::Float64,
+        beta::Vector{Float64}, S_total::Matrix{Float64}, pearson::Float64,
+        edf_total::Float64, n::Int, p::Int, penalty::PenaltySetup,
+        method::Symbol, gamma::Real
+    )
 
     _needs_scale_estimate(family) || return 1.0
     phi0 = max(pearson / max(n - edf_total, 1.0), _scale_floor(y))
@@ -1124,8 +1175,10 @@ function _efs_criterion_scale(family::UnivariateDistribution,
 
     Mp = p - sum(b.rank for b in penalty.blocks; init = 0)
     Dp = dev + dot(beta, S_total * beta)
-    phi = _profiled_scale(family, y, weights, Dp, n, phi0;
-        Mp = Mp, reml = (method === :REML), gamma = gamma)
+    phi = _profiled_scale(
+        family, y, weights, Dp, n, phi0;
+        Mp = Mp, reml = (method === :REML), gamma = gamma
+    )
     return isfinite(phi) && phi > 0 ? max(phi, _scale_floor(y)) : phi0
 end
 
@@ -1145,8 +1198,10 @@ landscape correct — without it, the REML can decrease at high sp
 For families with known scale (Poisson, Binomial), ls is constant
 and doesn't affect optimization.
 """
-function _log_saturated_likelihood(::Normal, y::Vector{Float64},
-    weights::Vector{Float64}, scale::Float64)
+function _log_saturated_likelihood(
+        ::Normal, y::Vector{Float64},
+        weights::Vector{Float64}, scale::Float64
+    )
     # Gaussian: l_sat = -n/2 · log(2πσ²) for unit weights
     # With weights: l_sat = Σ_i -0.5·log(2πσ²/w_i) = -n/2·log(2πσ²) + 0.5·Σlog(w_i)
     n = length(y)
@@ -1157,8 +1212,10 @@ function _log_saturated_likelihood(::Normal, y::Vector{Float64},
     return ls
 end
 
-function _log_saturated_likelihood(::Poisson, y::Vector{Float64},
-    weights::Vector{Float64}, scale::Float64)
+function _log_saturated_likelihood(
+        ::Poisson, y::Vector{Float64},
+        weights::Vector{Float64}, scale::Float64
+    )
     # Poisson: l_sat = Σ [y·log(y) - y - lgamma(y+1)] for y > 0
     ls = 0.0
     @inbounds for i in eachindex(y)
@@ -1170,14 +1227,18 @@ function _log_saturated_likelihood(::Poisson, y::Vector{Float64},
     return ls
 end
 
-function _log_saturated_likelihood(::BinomialLike, y::Vector{Float64},
-    weights::Vector{Float64}, scale::Float64)
+function _log_saturated_likelihood(
+        ::BinomialLike, y::Vector{Float64},
+        weights::Vector{Float64}, scale::Float64
+    )
     # Bernoulli/Binomial: l_sat = 0 for y ∈ {0, 1} (0·log(0) = 0)
     return 0.0
 end
 
-function _log_saturated_likelihood(::Gamma, y::Vector{Float64},
-    weights::Vector{Float64}, scale::Float64)
+function _log_saturated_likelihood(
+        ::Gamma, y::Vector{Float64},
+        weights::Vector{Float64}, scale::Float64
+    )
     # Exact Gamma saturated log-likelihood. With shape αᵢ = wᵢ/φ and μ = y:
     #   lᵢ = αᵢ·log(αᵢ) − αᵢ − log(yᵢ) − lgamma(αᵢ)
     # Depends on φ = scale, which keeps the REML landscape correct when
@@ -1191,8 +1252,10 @@ function _log_saturated_likelihood(::Gamma, y::Vector{Float64},
     return ls
 end
 
-function _log_saturated_likelihood(::InverseGaussian, y::Vector{Float64},
-    weights::Vector{Float64}, scale::Float64)
+function _log_saturated_likelihood(
+        ::InverseGaussian, y::Vector{Float64},
+        weights::Vector{Float64}, scale::Float64
+    )
     # Exact: at μ = y the IG exponent vanishes, leaving
     #   lᵢ = 0.5·[log(wᵢ/φ) − log(2π·yᵢ³)]
     phi = max(scale, _scale_floor(y))
@@ -1203,8 +1266,10 @@ function _log_saturated_likelihood(::InverseGaussian, y::Vector{Float64},
     return ls
 end
 
-function _log_saturated_likelihood(::UnivariateDistribution, y::Vector{Float64},
-    weights::Vector{Float64}, scale::Float64)
+function _log_saturated_likelihood(
+        ::UnivariateDistribution, y::Vector{Float64},
+        weights::Vector{Float64}, scale::Float64
+    )
     # Fallback: assume known scale → constant ls (doesn't affect optimization)
     return 0.0
 end
@@ -1230,15 +1295,17 @@ the scale, because σ̂²(ρ) then varies with ρ and its chain term is omitted 
 see the `reml_score` docstring for the measured error and the two ways to
 fix it. `test/test_reml_gradient.jl` pins both regimes.
 """
-function _reml_gradient(X::Matrix{Float64}, w::Vector{Float64},
-    S_total::Matrix{Float64}, A_chol,
-    beta::Vector{Float64},
-    mu::Vector{Float64}, y::Vector{Float64},
-    penalty::PenaltySetup, log_sp::Vector{Float64},
-    dev::Float64, scale::Float64, n::Int, p::Int,
-    method::Symbol, gamma::Real,
-    family::UnivariateDistribution, link::GLM.Link,
-    weights::Vector{Float64})
+function _reml_gradient(
+        X::Matrix{Float64}, w::Vector{Float64},
+        S_total::Matrix{Float64}, A_chol,
+        beta::Vector{Float64},
+        mu::Vector{Float64}, y::Vector{Float64},
+        penalty::PenaltySetup, log_sp::Vector{Float64},
+        dev::Float64, scale::Float64, n::Int, p::Int,
+        method::Symbol, gamma::Real,
+        family::UnivariateDistribution, link::GLM.Link,
+        weights::Vector{Float64}
+    )
 
     n_sp = length(log_sp)
     grad = zeros(n_sp)
@@ -1261,8 +1328,10 @@ function _reml_gradient(X::Matrix{Float64}, w::Vector{Float64},
     w_score = w
     if use_newton
         wn = similar(w)
-        if _newton_score_weights!(wn, w, y, mu, GLM.linkfun.(Ref(link), mu),
-                                  family, link) && _newton_weights_differ(wn, w)
+        if _newton_score_weights!(
+                wn, w, y, mu, GLM.linkfun.(Ref(link), mu),
+                family, link
+            ) && _newton_weights_differ(wn, w)
             w_score = wn
         else
             use_newton = false      # canonical pair (alpha ≡ 1) or unusable
@@ -1325,7 +1394,7 @@ function _reml_gradient(X::Matrix{Float64}, w::Vector{Float64},
         if use_newton
             @inbounds for i in 1:n
                 eta_i = GLM.linkfun(link, mu[i])
-                h = max(1e-7, 1e-7 * abs(eta_i))
+                h = max(1.0e-7, 1.0e-7 * abs(eta_i))
                 wp = _newton_weight_at_eta(family, link, weights[i], y[i], eta_i + h)
                 wm = _newton_weight_at_eta(family, link, weights[i], y[i], eta_i - h)
                 d = (wp - wm) / (2h)
@@ -1342,8 +1411,10 @@ function _reml_gradient(X::Matrix{Float64}, w::Vector{Float64},
         # consistent with `_log_penalty_det`'s score — the plain eigen-solve in
         # `_block_logdet_derivs` drops sub-dominant components at the same
         # within-block λ ratios where the score used to lose them.
-        ldet_derivs = _stable_block_logdet_derivs(block,
-            view(log_sp, sp_idx:(sp_idx + length(block.S) - 1)))
+        ldet_derivs = _stable_block_logdet_derivs(
+            block,
+            view(log_sp, sp_idx:(sp_idx + length(block.S) - 1))
+        )
 
         for (j_pen, Si) in enumerate(block.S)
             λ = exp(log_sp[sp_idx])
@@ -1410,8 +1481,8 @@ function _reml_gradient(X::Matrix{Float64}, w::Vector{Float64},
 
             # REML1[j] = D1[j]/(2σ²γ) + trA1[j]/2 - det1[j]/2
             grad[sp_idx] = D1_j / (2 * scale * gamma) +
-                           0.5 * trA1_j -
-                           0.5 * d_log_det_S
+                0.5 * trA1_j -
+                0.5 * d_log_det_S
 
             sp_idx += 1
         end
@@ -1462,8 +1533,12 @@ _dvariance_scalar_mu(::UnivariateDistribution, mu::Float64) = 0.0
 # Only links with an analytic `_d2mu_deta2` may use this: the generic
 # fallback returns 0.0, which would yield a WRONG alpha rather than a safe
 # Fisher one, so probit/cloglog/cauchit stay on Fisher weights.
-_has_analytic_d2mu(::Union{GLM.LogLink, GLM.LogitLink, GLM.IdentityLink,
-                           GLM.InverseLink, GLM.SqrtLink}) = true
+_has_analytic_d2mu(
+    ::Union{
+        GLM.LogLink, GLM.LogitLink, GLM.IdentityLink,
+        GLM.InverseLink, GLM.SqrtLink,
+    }
+) = true
 _has_analytic_d2mu(::GLM.Link) = false
 
 # NOTE: there is deliberately NO canonical-link test here. With the correct
@@ -1490,9 +1565,11 @@ caller must take the log-determinant with an LU/`logabsdet`, never a Cholesky:
 `_protected_cholesky!` would silently ridge an indefinite matrix into a
 positive-definite one and return the determinant of a different matrix.
 """
-function _newton_score_weights!(wn::Vector{Float64}, w::Vector{Float64},
-    y::Vector{Float64}, mu::Vector{Float64}, eta::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link)
+function _newton_score_weights!(
+        wn::Vector{Float64}, w::Vector{Float64},
+        y::Vector{Float64}, mu::Vector{Float64}, eta::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link
+    )
 
     ok = true
     @inbounds for i in eachindex(y)
@@ -1531,8 +1608,10 @@ scalar function of the linear predictor, used to difference `dw/dη` for the
 score gradient without hand-deriving `dα/dη` (which needs V″ and a third link
 derivative).
 """
-function _newton_weight_at_eta(family::UnivariateDistribution, link::GLM.Link,
-    prior_w::Float64, y::Float64, eta::Float64)
+function _newton_weight_at_eta(
+        family::UnivariateDistribution, link::GLM.Link,
+        prior_w::Float64, y::Float64, eta::Float64
+    )
 
     mu = GLM.linkinv(link, eta)
     g1 = GLM.mueta(link, eta)
@@ -1570,9 +1649,11 @@ otherwise the Fisher `XtWX` passed in, returned unchanged. Falls back to the
 Fisher matrix whenever the Newton weights are not usable, so a fit can never
 be destabilized by this.
 """
-function _score_XtWX(X::Matrix{Float64}, XtWX::Matrix{Float64},
-    w::Vector{Float64}, y::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64}, family::UnivariateDistribution, link::GLM.Link)
+function _score_XtWX(
+        X::Matrix{Float64}, XtWX::Matrix{Float64},
+        w::Vector{Float64}, y::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64}, family::UnivariateDistribution, link::GLM.Link
+    )
 
     _use_newton_score_weights(family, link) || return XtWX
     wn = similar(w)
@@ -1600,16 +1681,18 @@ Key formulas:
 
 where D1[j] = ∂dev/∂(log_sp_j) via IFT and trA1[j] = ∂trA/∂(log_sp_j).
 """
-function _gcv_gradient(X::Matrix{Float64}, y::Vector{Float64},
-    w::Vector{Float64}, beta::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64},
-    S_total::Matrix{Float64},
-    A_chol, penalty::PenaltySetup,
-    log_sp::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link,
-    dev::Float64, edf::Float64,
-    n::Int, gamma::Real,
-    prior_weights::Vector{Float64} = ones(length(y)))
+function _gcv_gradient(
+        X::Matrix{Float64}, y::Vector{Float64},
+        w::Vector{Float64}, beta::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64},
+        S_total::Matrix{Float64},
+        A_chol, penalty::PenaltySetup,
+        log_sp::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link,
+        dev::Float64, edf::Float64,
+        n::Int, gamma::Real,
+        prior_weights::Vector{Float64} = ones(length(y))
+    )
 
     p = size(X, 2)
     n_sp = length(log_sp)
@@ -1699,7 +1782,7 @@ function _gcv_gradient(X::Matrix{Float64}, y::Vector{Float64},
                     mueta_i = GLM.mueta(link, eta_i)
                     vi = _variance_scalar(family, mu[i])
                     # Numerical dw/deta
-                    h = 1e-7
+                    h = 1.0e-7
                     eta_p = eta_i + h
                     mu_p = GLM.linkinv(link, eta_p)
                     mueta_p = GLM.mueta(link, eta_p)
@@ -1845,9 +1928,11 @@ end
 `dβ̂/dρ`, a `p × length(free)` matrix whose columns are
 `−A⁻¹ λⱼ Sⱼ β̂` for each free smoothing parameter `j`.
 """
-function _dbeta_drho(A_chol::Cholesky, beta::Vector{Float64},
-    penalty::PenaltySetup, log_sp::AbstractVector, p::Int,
-    free::Vector{Int})
+function _dbeta_drho(
+        A_chol::Cholesky, beta::Vector{Float64},
+        penalty::PenaltySetup, log_sp::AbstractVector, p::Int,
+        free::Vector{Int}
+    )
 
     db = zeros(p, length(free))
     v = zeros(p)
@@ -1864,8 +1949,10 @@ end
 
 Add `λⱼ Sⱼ β` (the `j`-th individual penalty, not the summed `S_λ`) into `out`.
 """
-function _accumulate_penalty_j!(out::Vector{Float64}, penalty::PenaltySetup,
-    log_sp::AbstractVector, j::Int, beta::Vector{Float64})
+function _accumulate_penalty_j!(
+        out::Vector{Float64}, penalty::PenaltySetup,
+        log_sp::AbstractVector, j::Int, beta::Vector{Float64}
+    )
 
     sp_idx = 1
     for block in penalty.blocks
@@ -1891,8 +1978,10 @@ end
 
 The `p × p` matrix `λⱼ Sⱼ` for a single penalty `j`, zero outside its block.
 """
-function _penalty_block_j(penalty::PenaltySetup, log_sp::AbstractVector,
-    j::Int, p::Int)
+function _penalty_block_j(
+        penalty::PenaltySetup, log_sp::AbstractVector,
+        j::Int, p::Int
+    )
 
     out = zeros(p, p)
     sp_idx = 1
@@ -1919,8 +2008,10 @@ end
 The quadratic form `λⱼ β'Sⱼβ` for a single penalty, which by the envelope
 theorem equals `∂Dp/∂ρⱼ`.
 """
-function _bSb_j(penalty::PenaltySetup, log_sp::AbstractVector, j::Int,
-    beta::Vector{Float64})
+function _bSb_j(
+        penalty::PenaltySetup, log_sp::AbstractVector, j::Int,
+        beta::Vector{Float64}
+    )
 
     sp_idx = 1
     for block in penalty.blocks
@@ -1960,10 +2051,12 @@ the scale, so profiling is a one-dimensional problem solved here by Newton on
 substituting a closed form keeps families whose saturated log-likelihood
 carries digamma terms — Gamma, inverse Gaussian — exact.
 """
-function _reml_score_scale_profiled(X::Matrix{Float64}, y::Vector{Float64},
-    penalty::PenaltySetup, lsp::AbstractVector,
-    family::UnivariateDistribution, link::GLM.Link,
-    weights::Vector{Float64}, res::PirlsResult, method::Symbol, gamma::Real)
+function _reml_score_scale_profiled(
+        X::Matrix{Float64}, y::Vector{Float64},
+        penalty::PenaltySetup, lsp::AbstractVector,
+        family::UnivariateDistribution, link::GLM.Link,
+        weights::Vector{Float64}, res::PirlsResult, method::Symbol, gamma::Real
+    )
 
     p = size(X, 2)
     S_total = total_penalty(penalty, lsp, p)
@@ -1992,14 +2085,14 @@ function _reml_score_scale_profiled(X::Matrix{Float64}, y::Vector{Float64},
     # is smooth and unimodal in u, and the bracket guards a bad Newton step.
     n = length(y)
     u = log(max(Dp / max(n - Mp, 1), _scale_floor(y)))
-    δ = 1e-5
+    δ = 1.0e-5
     for _ in 1:50
         g1 = (g(u + δ) - g(u - δ)) / (2δ)
         g2 = (g(u + δ) - 2 * g(u) + g(u - δ)) / δ^2
         (isfinite(g1) && isfinite(g2) && g2 > 0) || break
         step = clamp(g1 / g2, -1.0, 1.0)
         u -= step
-        abs(step) < 1e-12 && break
+        abs(step) < 1.0e-12 && break
     end
     return isfinite(g(u)) ? g(u) : Inf
 end
@@ -2032,12 +2125,14 @@ Two routes, chosen by whether the family's scale is estimated:
 The result is symmetrized: the two mixed partials are computed independently
 and agree only up to the differencing error.
 """
-function _profiled_reml_hessian(X::Matrix{Float64}, y::Vector{Float64},
-    penalty::PenaltySetup, log_sp::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link,
-    weights::Vector{Float64}, offset::Vector{Float64},
-    free::Vector{Int}, beta_start::Vector{Float64},
-    control::GamControl, method::Symbol, gamma::Real; h::Float64 = 1e-3)
+function _profiled_reml_hessian(
+        X::Matrix{Float64}, y::Vector{Float64},
+        penalty::PenaltySetup, log_sp::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link,
+        weights::Vector{Float64}, offset::Vector{Float64},
+        free::Vector{Int}, beta_start::Vector{Float64},
+        control::GamControl, method::Symbol, gamma::Real; h::Float64 = 1.0e-3
+    )
 
     p = size(X, 2)
     M = length(free)
@@ -2045,16 +2140,20 @@ function _profiled_reml_hessian(X::Matrix{Float64}, y::Vector{Float64},
 
     refit = function (lsp)
         S_total = total_penalty(penalty, lsp, p)
-        return pirls(X, y, S_total, family, link;
+        return pirls(
+            X, y, S_total, family, link;
             weights = weights, offset = offset, start = copy(beta_start),
-            control = control)
+            control = control
+        )
     end
 
     if !_needs_scale_estimate(family)
         grad_at = function (lsp)
-            _, g = reml_score(X, y, penalty, lsp, family, link, weights,
+            _, g = reml_score(
+                X, y, penalty, lsp, family, link, weights,
                 refit(lsp); method = method, gamma = gamma,
-                compute_gradient = true)
+                compute_gradient = true
+            )
             return g
         end
         lsp = copy(log_sp)
@@ -2078,8 +2177,10 @@ function _profiled_reml_hessian(X::Matrix{Float64}, y::Vector{Float64},
                 for (a, j) in enumerate(free)
                     lsp[j] = log_sp[j] + steps[a] * h
                 end
-                return _reml_score_scale_profiled(X, y, penalty, lsp, family,
-                    link, weights, refit(lsp), method, gamma)
+                return _reml_score_scale_profiled(
+                    X, y, penalty, lsp, family,
+                    link, weights, refit(lsp), method, gamma
+                )
             end
         end
         st = zeros(Int, M)
@@ -2148,13 +2249,15 @@ parameters, mgcv's `V.sp`. Returns `nothing` when there is no smoothing
 parameter uncertainty to propagate — every `sp` fixed, or a criterion for which
 mgcv itself leaves `Vc` unset (GCV/UBRE, where `reml.scale` is `NA`).
 """
-function corrected_covariance(X::Matrix{Float64}, y::Vector{Float64},
-    penalty::PenaltySetup, log_sp::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link,
-    weights::Vector{Float64}, offset::Vector{Float64},
-    beta::Vector{Float64}, XtWX::Matrix{Float64}, A_chol::Cholesky,
-    Vb::Matrix{Float64}, edf1::Vector{Float64}, scale::Float64,
-    deviance::Float64, control::GamControl, method::Symbol, gamma::Real)
+function corrected_covariance(
+        X::Matrix{Float64}, y::Vector{Float64},
+        penalty::PenaltySetup, log_sp::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link,
+        weights::Vector{Float64}, offset::Vector{Float64},
+        beta::Vector{Float64}, XtWX::Matrix{Float64}, A_chol::Cholesky,
+        Vb::Matrix{Float64}, edf1::Vector{Float64}, scale::Float64,
+        deviance::Float64, control::GamControl, method::Symbol, gamma::Real
+    )
 
     (method === :REML || method === :ML) || return nothing
 
@@ -2167,8 +2270,10 @@ function corrected_covariance(X::Matrix{Float64}, y::Vector{Float64},
     db = _dbeta_drho(A_chol, beta, penalty, log_sp, p, free)
 
     # --- Hessian of the profiled REML score
-    H_prof = _profiled_reml_hessian(X, y, penalty, log_sp, family, link,
-        weights, offset, free, beta, control, method, gamma)
+    H_prof = _profiled_reml_hessian(
+        X, y, penalty, log_sp, family, link,
+        weights, offset, free, beta, control, method, gamma
+    )
     all(isfinite, H_prof) || return nothing
 
     # --- Vc1 = db · Vρ · db',  Vρ = [hess⁻¹]₁:M,₁:M = H_prof⁻¹ (Schur)
@@ -2191,7 +2296,7 @@ function corrected_covariance(X::Matrix{Float64}, y::Vector{Float64},
             return s
         end
         u0 = log(scale)
-        δ = 1e-4
+        δ = 1.0e-4
         H_φφ = (φ_part(u0 + δ) - 2 * φ_part(u0) + φ_part(u0 - δ)) / δ^2
         hv = [-_bSb_j(penalty, log_sp, j, beta) / (2 * scale * gamma) for j in free]
 

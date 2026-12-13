@@ -21,13 +21,13 @@ using StatsAPI: deviance, nobs, dof_residual
     λ = exp.(0.5 .* sin.(x) .+ 0.3 .* cos.(z))
     y_pois = [rand(rng, Poisson(λ_i)) for λ_i in λ]
 
-    df = DataFrame(x=x, z=z, y=y_gauss, y_pois=Float64.(y_pois))
+    df = DataFrame(x = x, z = z, y = y_gauss, y_pois = Float64.(y_pois))
 
     # ========================================================================
     # 1. Single-model smooth significance (Gaussian / F-test)
     # ========================================================================
     @testset "Single model - Gaussian (F-test)" begin
-        m = gam(@formulak(y ~ s(x, k=10, bs=:cr) + s(z, k=10, bs=:cr)), df)
+        m = gam(@formulak(y ~ s(x, k = 10, bs = :cr) + s(z, k = 10, bs = :cr)), df)
 
         result = anova_gam(m)
 
@@ -68,8 +68,10 @@ using StatsAPI: deviance, nobs, dof_residual
     # 2. Single-model smooth significance (Poisson / Chi-sq test)
     # ========================================================================
     @testset "Single model - Poisson (Chi-sq test)" begin
-        m_pois = gam(@formulak(y_pois ~ s(x, k=10, bs=:cr) + s(z, k=10, bs=:cr)),
-                     df, family=Poisson(), link=LogLink())
+        m_pois = gam(
+            @formulak(y_pois ~ s(x, k = 10, bs = :cr) + s(z, k = 10, bs = :cr)),
+            df, family = Poisson(), link = LogLink()
+        )
 
         result = anova_gam(m_pois)
 
@@ -93,8 +95,8 @@ using StatsAPI: deviance, nobs, dof_residual
     # ========================================================================
     @testset "Multi-model comparison - Gaussian" begin
         # Intercept-only (no smooths — use a linear model via fixed smooth)
-        m1 = gam(@formulak(y ~ s(x, k=10, bs=:cr)), df)
-        m2 = gam(@formulak(y ~ s(x, k=10, bs=:cr) + s(z, k=10, bs=:cr)), df)
+        m1 = gam(@formulak(y ~ s(x, k = 10, bs = :cr)), df)
+        m2 = gam(@formulak(y ~ s(x, k = 10, bs = :cr) + s(z, k = 10, bs = :cr)), df)
 
         result = anova_gam(m1, m2)
 
@@ -137,12 +139,16 @@ using StatsAPI: deviance, nobs, dof_residual
         # Use stronger signal to ensure deviance decreases
         λ_strong = exp.(1.5 .* sin.(x) .+ 1.0 .* cos.(z))
         y_pois_strong = [rand(rng, Poisson(λ_i)) for λ_i in λ_strong]
-        df_p = DataFrame(x=x, z=z, y_pois=Float64.(y_pois_strong))
+        df_p = DataFrame(x = x, z = z, y_pois = Float64.(y_pois_strong))
 
-        m1_p = gam(@formulak(y_pois ~ s(x, k=10, bs=:cr)),
-                   df_p, family=Poisson(), link=LogLink())
-        m2_p = gam(@formulak(y_pois ~ s(x, k=10, bs=:cr) + s(z, k=10, bs=:cr)),
-                   df_p, family=Poisson(), link=LogLink())
+        m1_p = gam(
+            @formulak(y_pois ~ s(x, k = 10, bs = :cr)),
+            df_p, family = Poisson(), link = LogLink()
+        )
+        m2_p = gam(
+            @formulak(y_pois ~ s(x, k = 10, bs = :cr) + s(z, k = 10, bs = :cr)),
+            df_p, family = Poisson(), link = LogLink()
+        )
 
         result = anova_gam(m1_p, m2_p)
 
@@ -158,9 +164,9 @@ using StatsAPI: deviance, nobs, dof_residual
     # 5. Three-model comparison
     # ========================================================================
     @testset "Three-model comparison" begin
-        m_small = gam(@formulak(y ~ s(x, k=5, bs=:cr)), df)
-        m_med = gam(@formulak(y ~ s(x, k=10, bs=:cr)), df)
-        m_large = gam(@formulak(y ~ s(x, k=10, bs=:cr) + s(z, k=10, bs=:cr)), df)
+        m_small = gam(@formulak(y ~ s(x, k = 5, bs = :cr)), df)
+        m_med = gam(@formulak(y ~ s(x, k = 10, bs = :cr)), df)
+        m_large = gam(@formulak(y ~ s(x, k = 10, bs = :cr) + s(z, k = 10, bs = :cr)), df)
 
         result = anova_gam(m_small, m_med, m_large)
 

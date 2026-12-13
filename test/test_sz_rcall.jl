@@ -18,28 +18,38 @@
     # rescale). So this asserts on the penalty COUNT, the edf, the deviance and
     # the fitted values, never on sp itself.
 
-    df = CSV.read(joinpath(@__DIR__, "..", "vignettes", "16_seasonality",
-                           "data_region.csv"), DataFrame)
+    df = CSV.read(
+        joinpath(
+            @__DIR__, "..", "vignettes", "16_seasonality",
+            "data_region.csv"
+        ), DataFrame
+    )
     levs = sort(unique(df.region))
     L = length(levs)
 
-    m = gam(@formulak(y ~ s(week, k = 12, bs = :cc) +
-                          s(week, region, k = 12, bs = :sz)), df)
+    m = gam(
+        @formulak(
+            y ~ s(week, k = 12, bs = :cc) +
+                s(week, region, k = 12, bs = :sz)
+        ), df
+    )
 
     RCall.reval("suppressMessages(library(mgcv))")
     wk = df.week; rg = String.(df.region); yy = df.y
     @rput wk rg yy
-    RCall.reval("""
-        dsz <- data.frame(week = wk, region = factor(rg), y = yy)
-        msz <- gam(y ~ s(week, k = 12, bs = "cc") +
-                       s(week, region, k = 12, bs = "sz"),
-                   data = dsz, method = "REML")
-        r_nsp  <- length(msz\$sp)
-        r_edf  <- as.numeric(summary(msz)\$s.table[, "edf"])
-        r_dev  <- deviance(msz)
-        r_fit  <- as.numeric(fitted(msz))
-        r_ncf  <- length(coef(msz))
-    """)
+    RCall.reval(
+        """
+            dsz <- data.frame(week = wk, region = factor(rg), y = yy)
+            msz <- gam(y ~ s(week, k = 12, bs = "cc") +
+                           s(week, region, k = 12, bs = "sz"),
+                       data = dsz, method = "REML")
+            r_nsp  <- length(msz\$sp)
+            r_edf  <- as.numeric(summary(msz)\$s.table[, "edf"])
+            r_dev  <- deviance(msz)
+            r_fit  <- as.numeric(fitted(msz))
+            r_ncf  <- length(coef(msz))
+        """
+    )
     r_nsp = Int(first(rcopy(RCall.reval("r_nsp"))))
     r_edf = rcopy(RCall.reval("r_edf"))
     r_dev = Float64(first(rcopy(RCall.reval("r_dev"))))
@@ -56,15 +66,15 @@
     # The cyclic term was already correct and stays so; the deviation term is
     # what the fix moved, from 14.63 to mgcv's value.
     e = edf(m)
-    @test isapprox(e[1], r_edf[1]; atol = 5e-3)
-    @test isapprox(e[2], r_edf[2]; atol = 5e-2)
+    @test isapprox(e[1], r_edf[1]; atol = 5.0e-3)
+    @test isapprox(e[2], r_edf[2]; atol = 5.0e-2)
     @test e[2] < 11.0        # fails loudly on the old single-penalty code
 
-    @test isapprox(deviance(m), r_dev; rtol = 1e-4)
+    @test isapprox(deviance(m), r_dev; rtol = 1.0e-4)
 
     # Fitted values agree to ~1e-5 of the fitted range.
     f = fitted(m)
     rng = maximum(f) - minimum(f)
-    @test maximum(abs.(f .- r_fit)) / rng < 1e-3
+    @test maximum(abs.(f .- r_fit)) / rng < 1.0e-3
     @test cor(f, r_fit) > 0.999999
 end

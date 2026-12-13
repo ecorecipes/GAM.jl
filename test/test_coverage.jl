@@ -47,7 +47,7 @@
         end
 
         coverage = covered / total
-        @test 0.90 <= coverage <= 0.99
+        @test 0.9 <= coverage <= 0.99
     end
 
     # ------------------------------------------------------------------
@@ -87,7 +87,7 @@
 
         @test n_valid >= 0.9 * nrep      # the machinery produced usable p-values
         size_05 = rejections / n_valid
-        @test 0.01 <= size_05 <= 0.10
+        @test 0.01 <= size_05 <= 0.1
     end
 
     # ------------------------------------------------------------------
@@ -141,8 +141,10 @@
             x1 = rand(rng, n)
             x2 = rand(rng, n)
             y = sin.(2π .* x1) .+ 0.3 .* randn(rng, n)   # x2 has no effect
-            m = gam(@formulak(y ~ s(x1, k = 12, bs = :cr) + s(x2, k = 12, bs = :cr)),
-                (y = y, x1 = x1, x2 = x2); select = true)
+            m = gam(
+                @formulak(y ~ s(x1, k = 12, bs = :cr) + s(x2, k = 12, bs = :cr)),
+                (y = y, x1 = x1, x2 = x2); select = true
+            )
             e = edf(m)
             push!(real_edf, e[1])
             push!(null_edf, e[2])

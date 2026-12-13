@@ -67,9 +67,11 @@ using StatsAPI
     # ----------------------------------------------------------------
     @testset "side-constrained tensor keeps linear constraints aligned" begin
         df = DataFrame(y = y, x = x, z = z)
-        gf = @formulak(y ~ s(x, k = 8, bs = :cr) +
-                              s(z, k = 8, bs = :cr) +
-                              te(x, z, k = 5, bs = [:sc, :cr], xt = Any[["m+"], nothing]))
+        gf = @formulak(
+            y ~ s(x, k = 8, bs = :cr) +
+                s(z, k = 8, bs = :cr) +
+                te(x, z, k = 5, bs = [:sc, :cr], xt = Any[["m+"], nothing])
+        )
         _, _, _, smooths, _ = GAM.setup_gam(gf, df; family = Normal())
 
         sm_te = smooths[3]
@@ -113,7 +115,7 @@ using StatsAPI
         # predict on training data should match fitted values (CR + te reproduce exactly)
         pred = StatsAPI.predict(m, data; type = :response)
         @test length(pred) == n
-        @test pred ≈ m.fitted_values atol = 1e-8
+        @test pred ≈ m.fitted_values atol = 1.0e-8
 
         # predict_matrix should respect del_index for the constrained smooth
         Xp = predict_matrix(sm_te, data)

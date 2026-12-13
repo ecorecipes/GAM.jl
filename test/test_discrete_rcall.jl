@@ -19,8 +19,10 @@
     x2 = rand(rng_r, n)
     y = sin.(2π .* x1) .+ x2 .^ 2 .+ 0.3 .* randn(rng_r, n)
     df = DataFrame(x1 = x1, x2 = x2, y = y)
-    gf = GAM.GamFormula(:y, Symbol[], true,
-        [GAM.s(:x1; k = 20, bs = :cr), GAM.s(:x2; k = 20, bs = :cr)])
+    gf = GAM.GamFormula(
+        :y, Symbol[], true,
+        [GAM.s(:x1; k = 20, bs = :cr), GAM.s(:x2; k = 20, bs = :cr)]
+    )
 
     jd = bam(gf, df)
     jk = bam(gf, df; discrete = true)
@@ -39,15 +41,15 @@
     rng_f = maximum(rdf) - minimum(rdf)
 
     # Our discrete fit tracks mgcv's discrete fit.
-    @test maximum(abs.(fitted(jk) .- rkf)) / rng_f < 2e-3
+    @test maximum(abs.(fitted(jk) .- rkf)) / rng_f < 2.0e-3
     @test abs(jk.edf_total - rke) / rke < 0.02
 
     # ...and does so at least as well as it tracks its own dense fit, which
     # is the property that says the approximation is mgcv's and not ours.
     @test maximum(abs.(fitted(jk) .- rkf)) <=
-          2 * maximum(abs.(fitted(jk) .- fitted(jd)))
+        2 * maximum(abs.(fitted(jk) .- fitted(jd)))
 
     # mgcv's own dense-vs-discrete gap bounds what any faithful port can do.
     @test maximum(abs.(fitted(jk) .- fitted(jd))) / rng_f <
-          3 * maximum(abs.(rkf .- rdf)) / rng_f
+        3 * maximum(abs.(rkf .- rdf)) / rng_f
 end

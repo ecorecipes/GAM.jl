@@ -26,9 +26,11 @@
 
     function _mgcv_free(rformula)
         RCall.reval("bfree <- gam(as.formula(\"$rformula\"), data = dfr, method = \"REML\")")
-        (sp = rcopy(RCall.reval("as.numeric(bfree\$sp)")),
-         edf = rcopy(RCall.reval("sum(bfree\$edf)")),
-         fit = rcopy(RCall.reval("as.numeric(fitted(bfree))")))
+        (
+            sp = rcopy(RCall.reval("as.numeric(bfree\$sp)")),
+            edf = rcopy(RCall.reval("sum(bfree\$edf)")),
+            fit = rcopy(RCall.reval("as.numeric(fitted(bfree))")),
+        )
     end
 
     @testset "bs=:ad transfers exactly in both directions" begin
@@ -38,16 +40,20 @@
 
         # mgcv's sp -> GAM.jl, compared against mgcv's own fit at that sp
         m1 = _fit(GAM.s(:x; bs = :ad, k = 20, sp = r.sp))
-        @test abs((sum(GAM.edf(m1)) + 1) - r.edf) < 1e-8
-        @test maximum(abs.(fitted(m1) .- r.fit)) < 1e-8
+        @test abs((sum(GAM.edf(m1)) + 1) - r.edf) < 1.0e-8
+        @test maximum(abs.(fitted(m1) .- r.fit)) < 1.0e-8
 
         # GAM.jl's sp -> mgcv, compared against GAM.jl's own fit at that sp
         j_sp = exp.(m_free.sp)
         @rput j_sp
         RCall.reval("bfix <- gam(y ~ s(x, bs='ad', k=20), data = dfr, method = 'REML', sp = j_sp)")
-        @test abs(rcopy(RCall.reval("sum(bfix\$edf)")) - (sum(GAM.edf(m_free)) + 1)) < 1e-8
-        @test maximum(abs.(rcopy(RCall.reval("as.numeric(fitted(bfix))")) .-
-                           fitted(m_free))) < 1e-8
+        @test abs(rcopy(RCall.reval("sum(bfix\$edf)")) - (sum(GAM.edf(m_free)) + 1)) < 1.0e-8
+        @test maximum(
+            abs.(
+                rcopy(RCall.reval("as.numeric(fitted(bfix))")) .-
+                    fitted(m_free)
+            )
+        ) < 1.0e-8
     end
 
     @testset "t2 transfers to within its residual penalty-scale difference" begin
@@ -66,7 +72,7 @@
         # ...and transfer is at least as good as the free-fit agreement, i.e.
         # the vector is genuinely carrying information.
         @test abs((sum(GAM.edf(m1)) + 1) - r.edf) <=
-              abs((sum(GAM.edf(m_free)) + 1) - r.edf) + 1e-8
+            abs((sum(GAM.edf(m_free)) + 1) - r.edf) + 1.0e-8
     end
 
     @testset "bs=:fs sp does NOT transfer (penalty normalization differs)" begin

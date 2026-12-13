@@ -36,8 +36,10 @@
     yg = fg .+ 0.3 .* sin.(29.0 .* (1:n))
 
     df = DataFrame(x = xg, y = yg)
-    gf(sp) = GAM.GamFormula(:y, Symbol[], true,
-        GAM.SmoothSpec[GAM.s(:x; k = 10, bs = :cr, sp = sp)])
+    gf(sp) = GAM.GamFormula(
+        :y, Symbol[], true,
+        GAM.SmoothSpec[GAM.s(:x; k = 10, bs = :cr, sp = sp)]
+    )
 
     @testset "range-space determinant is used for ML, not the full one" begin
         m = gam(gf(nothing), df; method = :ML)
@@ -48,7 +50,7 @@
         # The basis must drop exactly the null-space directions.
         Mp = p - sum(b.rank for b in pen.blocks; init = 0)
         @test size(Y, 2) == p - Mp
-        @test Y' * Y ≈ I(p - Mp) atol = 1e-10
+        @test Y' * Y ≈ I(p - Mp) atol = 1.0e-10
 
         S = GAM.total_penalty(pen, m.sp, p)
         pr = GAM.pirls(m.X, df.y, S, Normal(), IdentityLink())
@@ -73,15 +75,15 @@
         P1 = Y1 * Y1'
         m2 = gam(gf(1000.0), df; method = :ML)
         Y2 = GAM._penalty_range_basis(m2.penalty, p)
-        @test Y2 * Y2' ≈ P1 atol = 1e-10
+        @test Y2 * Y2' ≈ P1 atol = 1.0e-10
     end
 
     @testset "Gaussian ML matches mgcv at mgcv's own sp" begin
         # mgcv 1.9-4: b$sp, then bf$gcv.ubre at that sp.
-        mgcv_sp = 4.0833751910
-        mgcv_ml = -10.173800
+        mgcv_sp = 4.083375191
+        mgcv_ml = -10.1738
         m = gam(gf(mgcv_sp), df; method = :ML)
-        @test isapprox(m.reml, mgcv_ml; rtol = 1e-5)
+        @test isapprox(m.reml, mgcv_ml; rtol = 1.0e-5)
     end
 
     @testset "ML profiled scale follows mgcv's criterion-specific rule" begin
@@ -96,7 +98,7 @@
 
         phi_ml = GAM._ml_profiled_scale(Normal(), df.y, ones(n), Dp, n, 1.0)
         @test phi_ml ≈ Dp / n
-        @test !isapprox(phi_ml, Dp / (n - Mp); rtol = 1e-8)
+        @test !isapprox(phi_ml, Dp / (n - Mp); rtol = 1.0e-8)
 
         # For a family with digamma terms in `ls` there is no closed form, so
         # the numeric solve must still land on a stationary point of the ML
@@ -104,9 +106,11 @@
         yg_pos = 0.5 .+ abs.(yg)
         phi_g = GAM._ml_profiled_scale(Gamma(), yg_pos, ones(n), Dp, n, Dp / n)
         @test isfinite(phi_g) && phi_g > 0
-        dls(phi) = (GAM._log_saturated_likelihood(Gamma(), yg_pos, ones(n), phi + 1e-7) -
-                    GAM._log_saturated_likelihood(Gamma(), yg_pos, ones(n), phi - 1e-7)) / 2e-7
-        @test abs(-Dp / (2 * phi_g) - phi_g * dls(phi_g)) < 1e-4 * max(1.0, Dp / phi_g)
+        dls(phi) = (
+            GAM._log_saturated_likelihood(Gamma(), yg_pos, ones(n), phi + 1.0e-7) -
+                GAM._log_saturated_likelihood(Gamma(), yg_pos, ones(n), phi - 1.0e-7)
+        ) / 2.0e-7
+        @test abs(-Dp / (2 * phi_g) - phi_g * dls(phi_g)) < 1.0e-4 * max(1.0, Dp / phi_g)
     end
 
     @testset "REML is unaffected by the ML fix" begin
@@ -115,14 +119,14 @@
         mgcv_sp = 4.0998963089
         mgcv_reml = -5.069955
         m = gam(gf(mgcv_sp), df; method = :REML)
-        @test isapprox(m.reml, mgcv_reml; rtol = 1e-5)
+        @test isapprox(m.reml, mgcv_reml; rtol = 1.0e-5)
 
         # REML must still use pearson/(n − edf), NOT the ML profiling scale.
         p = size(m.X, 2)
         S = GAM.total_penalty(m.penalty, m.sp, p)
         pr = GAM.pirls(m.X, df.y, S, Normal(), IdentityLink())
         Dp = pr.deviance + dot(pr.coefficients, S * pr.coefficients)
-        @test !isapprox(m.scale, Dp / n; rtol = 1e-8)
+        @test !isapprox(m.scale, Dp / n; rtol = 1.0e-8)
     end
 
     @testset "ML score is strictly below REML on the same fit" begin

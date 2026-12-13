@@ -83,8 +83,10 @@ optionally its gradient w.r.t. β for a fitted GamModel.
 
 Returns `(nll, grad)` where `nll` is on the negative log-likelihood scale.
 """
-function _logf(beta::Vector{Float64}, model::GamModel, X::Matrix{Float64};
-    deriv::Bool = false)
+function _logf(
+        beta::Vector{Float64}, model::GamModel, X::Matrix{Float64};
+        deriv::Bool = false
+    )
 
     n = length(model.y)
 
@@ -145,8 +147,10 @@ end
 Solve R'R a = b with pivoting and diagonal pre-conditioning.
 `R` is upper-triangular, `piv` is pivot order, `dpc` = 1/sqrt(diag(A)).
 """
-function _rsolve(R::Matrix{Float64}, b::AbstractVector{Float64},
-    piv::Vector{Int}, dpc::Vector{Float64})
+function _rsolve(
+        R::Matrix{Float64}, b::AbstractVector{Float64},
+        piv::Vector{Int}, dpc::Vector{Float64}
+    )
 
     n = length(b)
     # Pre-condition: b̃ = dpc .* b
@@ -174,8 +178,10 @@ function _rsolve(R::Matrix{Float64}, b::AbstractVector{Float64},
     return a
 end
 
-function _rsolve(R::Matrix{Float64}, B::AbstractMatrix{Float64},
-    piv::Vector{Int}, dpc::Vector{Float64})
+function _rsolve(
+        R::Matrix{Float64}, B::AbstractMatrix{Float64},
+        piv::Vector{Int}, dpc::Vector{Float64}
+    )
     # Matrix version
     result = similar(B)
     for j in axes(B, 2)
@@ -237,13 +243,15 @@ inla = ginla(m)
 Wood, S.N. (2020) "Simplified Integrated Nested Laplace Approximation."
 *Biometrika*, 107(1): 223-230.
 """
-function ginla(model::GamModel;
-    A::Union{Matrix{Float64}, Vector{Int}, Nothing} = nothing,
-    select::Union{Int, AbstractVector{Int}, Nothing} = nothing,
-    nk::Int = 16,
-    nb::Int = 100,
-    J::Int = 1,
-    approx::Int = 0)
+function ginla(
+        model::GamModel;
+        A::Union{Matrix{Float64}, Vector{Int}, Nothing} = nothing,
+        select::Union{Int, AbstractVector{Int}, Nothing} = nothing,
+        nk::Int = 16,
+        nb::Int = 100,
+        J::Int = 1,
+        approx::Int = 0
+    )
 
     @assert approx in (0, 1, 2) "approx must be 0, 1, or 2"
 
@@ -253,8 +261,11 @@ function ginla(model::GamModel;
         A === nothing || throw(ArgumentError("give either A or select, not both"))
         idxs = Int[]
         for si in (select isa Int ? (select,) : select)
-            1 <= si <= length(model.smooths) || throw(ArgumentError(
-                "select=$si out of range: model has $(length(model.smooths)) smooths"))
+            1 <= si <= length(model.smooths) || throw(
+                ArgumentError(
+                    "select=$si out of range: model has $(length(model.smooths)) smooths"
+                )
+            )
             sm = model.smooths[si]
             append!(idxs, sm.first_para:sm.last_para)
         end
@@ -360,7 +371,7 @@ function ginla(model::GamModel;
                     for j_newton in 1:20
                         # Check convergence
                         grad_k = grad[ik]
-                        if maximum(abs.(grad_k)) < 1e-4 * abs(nll)
+                        if maximum(abs.(grad_k)) < 1.0e-4 * abs(nll)
                             break
                         end
 
@@ -502,17 +513,17 @@ function ginla(model::GamModel;
             maxd = maximum(dens_grid)
             ok = true
             if extend_iter < 30
-                if dens_grid[1] > maxd * 5e-3
+                if dens_grid[1] > maxd * 5.0e-3
                     bg0 -= sd_gauss[k]
                     ok = false
                 end
-                if dens_grid[end] > maxd * 5e-3
+                if dens_grid[end] > maxd * 5.0e-3
                     bg1 += sd_gauss[k]
                     ok = false
                 end
             else
                 @warn "ginla: tail extension did not converge for coefficient $k; " *
-                      "returning the current grid" maxlog = 1
+                    "returning the current grid" maxlog = 1
             end
 
             if ok
@@ -530,8 +541,10 @@ end
 # ============================================================================
 
 """Compute logf with optional transform B."""
-function _logf_for_ginla(beta_t::Vector{Float64}, model::GamModel,
-    X::Matrix{Float64}, Bi, use_transform::Bool; deriv::Bool = false)
+function _logf_for_ginla(
+        beta_t::Vector{Float64}, model::GamModel,
+        X::Matrix{Float64}, Bi, use_transform::Bool; deriv::Bool = false
+    )
     if use_transform && Bi !== nothing
         beta_orig = Bi * beta_t
     else

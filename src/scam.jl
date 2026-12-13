@@ -110,13 +110,13 @@ end
     scam_control(; kwargs...) -> ScamControl
 """
 function scam_control(;
-    epsilon::Float64 = 1e-7,
-    maxit::Int = 200,
-    outer_maxit::Int = 200,
-    trace::Bool = false,
-    gamma::Float64 = 1.0,
-    not_exp::Bool = false,
-)
+        epsilon::Float64 = 1.0e-7,
+        maxit::Int = 200,
+        outer_maxit::Int = 200,
+        trace::Bool = false,
+        gamma::Float64 = 1.0,
+        not_exp::Bool = false,
+    )
     return ScamControl(epsilon, maxit, outer_maxit, trace, gamma, not_exp)
 end
 
@@ -135,17 +135,17 @@ EDF is computed using R's full Newton formula with E matrix correction
 and eigenvalue check for positive definiteness (Pya & Wood, 2015).
 """
 function scam_pirls(
-    X::Matrix{Float64},
-    y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::UnivariateDistribution,
-    link::GLM.Link,
-    p_ident::BitVector;
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    control::ScamControl = scam_control(),
-)
+        X::Matrix{Float64},
+        y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::UnivariateDistribution,
+        link::GLM.Link,
+        p_ident::BitVector;
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        control::ScamControl = scam_control(),
+    )
     n, p = size(X)
     use_softplus = control.not_exp
 
@@ -176,7 +176,8 @@ function scam_pirls(
     # unlike gam.fit3's absolute penalized-deviance threshold.
     step_spec = PirlsStepControl(;
         threshold = _pirls_relative_threshold(control.epsilon),
-        max_halvings = 25)
+        max_halvings = 25
+    )
 
     # Penalty square root for augmented system
     S_eig = eigen(Symmetric(S_total))
@@ -207,7 +208,7 @@ function scam_pirls(
             dm = GLM.mueta(link, eta[i])
             vm = _variance_scalar(family, mu[i])
             g_deriv = 1.0 / dm
-            w1[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+            w1[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
             dvar = _dvariance_scalar(family, mu[i])
             d2g = _d2link_scalar(link, mu[i])
             alpha[i] = 1.0 + (y[i] - mu[i]) * (dvar / max(vm, eps()) + d2g * dm)
@@ -336,8 +337,10 @@ function scam_pirls(
         end
 
         dev_new, valid_new, step_ok, _ =
-            pirls_halve!(beta_new, beta, recompute_scam!, step_spec,
-                dev_old, prev_valid)
+            pirls_halve!(
+            beta_new, beta, recompute_scam!, step_spec,
+            dev_old, prev_valid
+        )
 
         if !step_ok
             # Keep the last in-domain iterate rather than accept divergence
@@ -376,7 +379,7 @@ function scam_pirls(
         # step that had failed completely. Requiring `step_ok` closes that hole
         # while leaving legitimately damped steps alone.
         if (dev_change < control.epsilon || (coef_change < control.epsilon * 10.0)) &&
-           step_ok
+                step_ok
             converged = true
             break
         end
@@ -396,7 +399,7 @@ function scam_pirls(
         dm = GLM.mueta(link, eta[i])
         vm = _variance_scalar(family, mu[i])
         g_deriv = 1.0 / dm
-        w1_final[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+        w1_final[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
         dvar = _dvariance_scalar(family, mu[i])
         d2g = _d2link_scalar(link, mu[i])
         alpha_final[i] = 1.0 + (y[i] - mu[i]) * (dvar / max(vm, eps()) + d2g * dm)
@@ -503,8 +506,10 @@ function scam_pirls(
     R_factor = _protected_cholesky!(copy(A)).U
 
     # Pearson statistic
-    pearson = sum(i -> weights[i] * (y[i] - mu[i])^2 / max(_variance_scalar(family, mu[i]), eps()),
-        1:n)
+    pearson = sum(
+        i -> weights[i] * (y[i] - mu[i])^2 / max(_variance_scalar(family, mu[i]), eps()),
+        1:n
+    )
 
     # Honest reporting of family-domain violations (mirrors `pirls`): if the
     # final iterate still maps outside the family's mean domain, the fitted
@@ -513,10 +518,10 @@ function scam_pirls(
     n_invalid = count(i -> !_valid_mu_scalar(family, GLM.linkinv(link, eta[i])), 1:n)
     if n_invalid > 0
         @warn "SCAM P-IRLS finished with $n_invalid observation(s) whose " *
-              "linear predictor maps outside the $(nameof(typeof(family))) " *
-              "mean domain under $(nameof(typeof(link))); fitted values are " *
-              "clamped to the boundary there and the scale estimate is not " *
-              "usable. Consider a different link (e.g. LogLink)." maxlog = 1
+            "linear predictor maps outside the $(nameof(typeof(family))) " *
+            "mean domain under $(nameof(typeof(link))); fitted values are " *
+            "clamped to the boundary there and the scale estimate is not " *
+            "usable. Consider a different link (e.g. LogLink)." maxlog = 1
         converged = false
     end
 
@@ -538,10 +543,12 @@ function scam_pirls(
 end
 
 """Apply constraint transform in-place: exp (default) or softplus."""
-function _apply_transform!(beta_t::Vector{Float64}, beta::Vector{Float64},
-    iv::Vector{Int}, use_softplus::Bool)
+function _apply_transform!(
+        beta_t::Vector{Float64}, beta::Vector{Float64},
+        iv::Vector{Int}, use_softplus::Bool
+    )
     copyto!(beta_t, beta)
-    if use_softplus
+    return if use_softplus
         for j in iv
             beta_t[j] = softplus(beta[j])
         end
@@ -553,12 +560,14 @@ function _apply_transform!(beta_t::Vector{Float64}, beta::Vector{Float64},
 end
 
 """Update Cdiag (first derivative) and C1diag (second derivative) of the constraint transform."""
-function _update_Cdiag!(Cdiag::Vector{Float64}, C1diag::Vector{Float64},
-    beta::Vector{Float64}, beta_t::Vector{Float64},
-    iv::Vector{Int}, use_softplus::Bool)
+function _update_Cdiag!(
+        Cdiag::Vector{Float64}, C1diag::Vector{Float64},
+        beta::Vector{Float64}, beta_t::Vector{Float64},
+        iv::Vector{Int}, use_softplus::Bool
+    )
     fill!(C1diag, 0.0)
     fill!(Cdiag, 1.0)
-    if use_softplus
+    return if use_softplus
         for j in iv
             Cdiag[j] = softplus_d1(beta[j])
             C1diag[j] = softplus_d2(beta[j])
@@ -598,7 +607,7 @@ end
 
 function _dvariance_scalar(family::UnivariateDistribution, mu::Real)
     # Numerical fallback
-    h = max(abs(mu) * 1e-7, 1e-10)
+    h = max(abs(mu) * 1.0e-7, 1.0e-10)
     return (_variance_scalar(family, mu + h) - _variance_scalar(family, mu - h)) / (2h)
 end
 
@@ -624,7 +633,7 @@ end
 
 function _d2link_scalar(link::GLM.Link, mu::Real)
     # Numerical fallback
-    h = max(abs(mu) * 1e-7, 1e-10)
+    h = max(abs(mu) * 1.0e-7, 1.0e-10)
     g1_plus = 1.0 / GLM.mueta(link, GLM.linkfun(link, mu + h))
     g1_minus = 1.0 / GLM.mueta(link, GLM.linkfun(link, mu - h))
     return (g1_plus - g1_minus) / (2h)
@@ -649,40 +658,50 @@ Outer iteration for SCAM smoothing-parameter selection.
 Any other `method` throws an `ArgumentError`.
 """
 function scam_outer_iteration(
-    X::Matrix{Float64},
-    y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution,
-    link::GLM.Link,
-    p_ident::BitVector;
-    method::Symbol = :GCV,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    control::ScamControl = scam_control(),
-)
+        X::Matrix{Float64},
+        y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution,
+        link::GLM.Link,
+        p_ident::BitVector;
+        method::Symbol = :GCV,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        control::ScamControl = scam_control(),
+    )
     n, p = size(X)
     n_sp = length(penalty.sp)
 
-    method in (:GCV, :UBRE, :REML, :EFS) || throw(ArgumentError(
-        "SCAM method must be :GCV, :UBRE, :REML, or :EFS, got :$method"))
+    method in (:GCV, :UBRE, :REML, :EFS) || throw(
+        ArgumentError(
+            "SCAM method must be :GCV, :UBRE, :REML, or :EFS, got :$method"
+        )
+    )
     if method == :UBRE && _needs_scale_estimate(family)
-        throw(ArgumentError(
-            ":UBRE assumes a known scale parameter; use :GCV or :REML " *
-            "for families with an estimated scale."))
+        throw(
+            ArgumentError(
+                ":UBRE assumes a known scale parameter; use :GCV or :REML " *
+                    "for families with an estimated scale."
+            )
+        )
     end
 
     if n_sp == 0
         S_total = zeros(p, p)
-        result = scam_pirls(X, y, S_total, family, link, p_ident;
-            weights = weights, offset = offset, control = control)
+        result = scam_pirls(
+            X, y, S_total, family, link, p_ident;
+            weights = weights, offset = offset, control = control
+        )
         return Float64[], result, 0, NaN
     end
 
     if method == :GCV || method == :UBRE
-        return _scam_criterion_outer(X, y, penalty, family, link, p_ident;
+        return _scam_criterion_outer(
+            X, y, penalty, family, link, p_ident;
             method = method, weights = weights, offset = offset,
-            control = control)
+            control = control
+        )
     end
 
     log_sp = copy(penalty.sp)
@@ -696,10 +715,12 @@ function scam_outer_iteration(
         n_outer = outer
         S_total = total_penalty(penalty, log_sp, p)
 
-        result = scam_pirls(X, y, S_total, family, link, p_ident;
+        result = scam_pirls(
+            X, y, S_total, family, link, p_ident;
             weights = weights, offset = offset,
             start = prev_result === nothing ? nothing : prev_result.coefficients,
-            control = control)
+            control = control
+        )
 
         beta = result.coefficients
         w = result.working_weights
@@ -729,8 +750,10 @@ function scam_outer_iteration(
             # single-penalty blocks (all current SCAM smooths); the general
             # form future-proofs multi-penalty constrained blocks the same
             # way the core and bam EFS loops were fixed.
-            ldet_derivs = _block_logdet_derivs(block,
-                view(log_sp, sp_idx:(sp_idx + length(block.S) - 1)))
+            ldet_derivs = _block_logdet_derivs(
+                block,
+                view(log_sp, sp_idx:(sp_idx + length(block.S) - 1))
+            )
 
             for (jS, Si) in enumerate(block.S)
                 if penalty.fixed[sp_idx]
@@ -760,12 +783,15 @@ function scam_outer_iteration(
                 if a > 0 && bSb > eps() * max(sum(abs2, beta_block), eps())
                     r = scale_est * a / bSb
                     log_sp_new[sp_idx] = clamp(
-                        log_sp[sp_idx] + log(max(r, 1e-15)),
-                        -SCAM_LOG_SP_BOUND, SCAM_LOG_SP_BOUND)
+                        log_sp[sp_idx] + log(max(r, 1.0e-15)),
+                        -SCAM_LOG_SP_BOUND, SCAM_LOG_SP_BOUND
+                    )
                 end
 
-                max_change = max(max_change,
-                    abs(log_sp_new[sp_idx] - log_sp[sp_idx]))
+                max_change = max(
+                    max_change,
+                    abs(log_sp_new[sp_idx] - log_sp[sp_idx])
+                )
                 sp_idx += 1
             end
         end
@@ -778,9 +804,11 @@ function scam_outer_iteration(
         # in which case the sp-change test alone keeps walking the ridge
         # (and can reach the ±15 clamp) long after the fit stopped changing.
         score_cur = result.deviance / max(n - sum(result.edf_vec), 1.0)^2
-        if max_change < 1e-5 ||
-           (outer > 1 && abs(score_cur - score_prev) <
-                         1e-8 * (abs(score_prev) + 0.1))
+        if max_change < 1.0e-5 ||
+                (
+                outer > 1 && abs(score_cur - score_prev) <
+                    1.0e-8 * (abs(score_prev) + 0.1)
+            )
             break
         end
         score_prev = score_cur
@@ -788,10 +816,12 @@ function scam_outer_iteration(
 
     # Final fit at converged sp
     S_total = total_penalty(penalty, log_sp, p)
-    final_result = scam_pirls(X, y, S_total, family, link, p_ident;
+    final_result = scam_pirls(
+        X, y, S_total, family, link, p_ident;
         weights = weights, offset = offset,
         start = prev_result === nothing ? nothing : prev_result.coefficients,
-        control = control)
+        control = control
+    )
 
     return log_sp, final_result, n_outer, NaN
 end
@@ -810,17 +840,17 @@ from the incumbent coefficients. Returns
 `(log_sp, final_result, n_cycles, criterion)`.
 """
 function _scam_criterion_outer(
-    X::Matrix{Float64},
-    y::Vector{Float64},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution,
-    link::GLM.Link,
-    p_ident::BitVector;
-    method::Symbol = :GCV,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    control::ScamControl = scam_control(),
-)
+        X::Matrix{Float64},
+        y::Vector{Float64},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution,
+        link::GLM.Link,
+        p_ident::BitVector;
+        method::Symbol = :GCV,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        control::ScamControl = scam_control(),
+    )
     n, p = size(X)
     n_sp = length(penalty.sp)
     log_sp = copy(penalty.sp)
@@ -835,13 +865,17 @@ function _scam_criterion_outer(
     # update the warm start.
     fit_at = function (ls::Vector{Float64}; cold::Bool = false)
         S_total = total_penalty(penalty, ls, p)
-        result = scam_pirls(X, y, S_total, family, link, p_ident;
+        result = scam_pirls(
+            X, y, S_total, family, link, p_ident;
             weights = weights, offset = offset,
             start = cold ? nothing : warm[],
-            control = control)
+            control = control
+        )
         if !cold && !result.converged
-            result = scam_pirls(X, y, S_total, family, link, p_ident;
-                weights = weights, offset = offset, control = control)
+            result = scam_pirls(
+                X, y, S_total, family, link, p_ident;
+                weights = weights, offset = offset, control = control
+            )
         end
         if result.converged
             warm[] = result.coefficients
@@ -852,7 +886,7 @@ function _scam_criterion_outer(
     score_of = function (result)
         edf = sum(result.edf_vec)
         if method == :GCV
-            return n * result.deviance / max(n - control.gamma * edf, 1e-8)^2
+            return n * result.deviance / max(n - control.gamma * edf, 1.0e-8)^2
         else  # :UBRE with known scale φ = 1 (mgcv: D/n + 2γφ·edf/n − φ)
             return result.deviance / n + 2.0 * control.gamma * edf / n - 1.0
         end
@@ -912,7 +946,7 @@ function _scam_criterion_outer(
             log_sp[j] = xbest
         end
         if control.trace
-            @info "SCAM $method cycle $cycle: log_sp=$(round.(log_sp, digits=3)), max_change=$(round(max_change, sigdigits=3))"
+            @info "SCAM $method cycle $cycle: log_sp=$(round.(log_sp, digits = 3)), max_change=$(round(max_change, sigdigits = 3))"
         end
         max_change < 0.05 && break
     end
@@ -936,8 +970,10 @@ runs the SCAM outer iteration (EFS + constrained PIRLS), and assembles
 the `GamModel` result. Called by `gam()` when shape constraints are
 detected and by `scam()` directly.
 """
-function _fit_scam(y, X, smooths, n_parametric, f, data, family, link, method, weights, control;
-    offset = nothing)
+function _fit_scam(
+        y, X, smooths, n_parametric, f, data, family, link, method, weights, control;
+        offset = nothing
+    )
     n, p = size(X)
 
     # Build global p_ident
@@ -946,7 +982,8 @@ function _fit_scam(y, X, smooths, n_parametric, f, data, family, link, method, w
     if !any(p_ident)
         # No shape constraints — fall back to standard GAM (which accepts
         # :REML, :ML, :GCV, and :UBRE directly)
-        return _fit_gam(y, X, smooths, n_parametric, f, data, family, link,
+        return _fit_gam(
+            y, X, smooths, n_parametric, f, data, family, link,
             method in (:REML, :ML, :GCV, :UBRE) ? method : :REML,
             :pirls, weights,
             gam_control(
@@ -955,21 +992,30 @@ function _fit_scam(y, X, smooths, n_parametric, f, data, family, link, method, w
                 outer_maxit = control.outer_maxit,
                 trace = control.trace,
                 gamma = control.gamma,
-            ); offset = offset)
+            ); offset = offset
+        )
     end
 
     wts = weights === nothing ? ones(n) : Float64.(weights)
-    length(wts) == n || throw(DimensionMismatch(
-        "weights length $(length(wts)) ≠ data length $n"))
+    length(wts) == n || throw(
+        DimensionMismatch(
+            "weights length $(length(wts)) ≠ data length $n"
+        )
+    )
     off = offset === nothing ? zeros(n) : Float64.(offset)
-    length(off) == n || throw(DimensionMismatch(
-        "offset length $(length(off)) ≠ data length $n"))
+    length(off) == n || throw(
+        DimensionMismatch(
+            "offset length $(length(off)) ≠ data length $n"
+        )
+    )
 
     penalty = setup_penalties(smooths, n_parametric)
 
     # Outer iteration
-    log_sp, result, outer_iters, criterion_val = scam_outer_iteration(X, y, smooths, penalty, family, link, p_ident;
-        method = method, weights = wts, offset = off, control = control)
+    log_sp, result, outer_iters, criterion_val = scam_outer_iteration(
+        X, y, smooths, penalty, family, link, p_ident;
+        method = method, weights = wts, offset = off, control = control
+    )
 
     # Post-processing
     edf_per_smooth = smooth_edf(result.edf_vec, smooths)
@@ -1109,17 +1155,19 @@ function scam(f::FormulaTerm, data; kwargs...)
     return scam(gf, data; kwargs...)
 end
 
-function scam(gf::GamFormula, data;
-    family::UnivariateDistribution = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :GCV,
-    weights::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    control::ScamControl = scam_control(),
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing)
+function scam(
+        gf::GamFormula, data;
+        family::UnivariateDistribution = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :GCV,
+        weights::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        control::ScamControl = scam_control(),
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Input validation
     _validate_data_lengths(data)
@@ -1133,9 +1181,11 @@ function scam(gf::GamFormula, data;
 
     # Bayesian dispatch
     if priors !== nothing
-        return _fit_scam_bayes(gf, gf, data, family, link_eff, priors;
+        return _fit_scam_bayes(
+            gf, gf, data, family, link_eff, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            weights = weights, seed = seed)
+            weights = weights, seed = seed
+        )
     end
 
     method in (:GCV, :UBRE, :REML) ||
@@ -1144,6 +1194,8 @@ function scam(gf::GamFormula, data;
     y, X, X_para, smooths, n_parametric = setup_gam(gf, data; family = family)
     _validate_response(y, family)
 
-    return _fit_scam(y, X, smooths, n_parametric, gf, data, family, link_eff,
-        method, weights, control)
+    return _fit_scam(
+        y, X, smooths, n_parametric, gf, data, family, link_eff,
+        method, weights, control
+    )
 end

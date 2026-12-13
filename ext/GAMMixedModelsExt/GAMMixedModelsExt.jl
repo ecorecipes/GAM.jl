@@ -38,8 +38,10 @@ single "group" level (the smooth basis applies globally to all obs).
 Explicit random effects (e.g., `(1|subject)`) use their natural
 grouping structure.
 """
-function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
-    formula, data, family, link, method, weights, control)
+function GAM._fit_gamm_mm(
+        y, X, smooths, n_parametric, random_effects,
+        formula, data, family, link, method, weights, control
+    )
 
     n = length(y)
 
@@ -93,8 +95,12 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
 
             terms_str = join(string.(col_names), " + ")
             push!(re_formula_parts, "zerocorr(0 + $terms_str | $grp)")
-            push!(block_info, (type = :smooth, smooth_idx = si, z_idx = zi,
-                dim = size(Z, 2), grp = grp, cols = col_names))
+            push!(
+                block_info, (
+                    type = :smooth, smooth_idx = si, z_idx = zi,
+                    dim = size(Z, 2), grp = grp, cols = col_names,
+                )
+            )
         end
     end
 
@@ -125,8 +131,12 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
         end
 
         push!(re_formula_parts, "($re_lhs | $grp)")
-        push!(block_info, (type = :re, re_idx = ri, dim = cre.n_levels * cre.n_terms,
-            grp = grp, n_levels = cre.n_levels, n_terms = cre.n_terms))
+        push!(
+            block_info, (
+                type = :re, re_idx = ri, dim = cre.n_levels * cre.n_terms,
+                grp = grp, n_levels = cre.n_levels, n_terms = cre.n_terms,
+            )
+        )
     end
 
     # --- Build and fit MixedModels formula ---
@@ -142,8 +152,8 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
 
     if !is_gaussian
         @warn "MixedModels.jl backend currently best suited for Gaussian family. " *
-              "Non-Gaussian uses Gaussian approximation. For better results, " *
-              "use backend=:LAMS (default) or priors= for Bayesian."
+            "Non-Gaussian uses Gaussian approximation. For better results, " *
+            "use backend=:LAMS (default) or priors= for Bayesian."
     end
 
     mm_model = fit(MixedModel, mm_formula, df; REML = (method == :REML), progress = false)
@@ -187,9 +197,9 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
                     end
                 end
             catch
-                σ2_block = var(random_coefs_all[end]) + 1e-10
+                σ2_block = var(random_coefs_all[end]) + 1.0e-10
             end
-            push!(random_vars_all, max(σ2_block / max(bi.dim, 1), 1e-10))
+            push!(random_vars_all, max(σ2_block / max(bi.dim, 1), 1.0e-10))
 
         elseif bi.type == :re
             # Explicit RE: multiple group levels, extract BLUPs per level
@@ -221,9 +231,9 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
                     end
                 end
             catch
-                σ2_block = var(random_coefs_all[end]) + 1e-10
+                σ2_block = var(random_coefs_all[end]) + 1.0e-10
             end
-            push!(random_vars_all, max(σ2_block, 1e-10))
+            push!(random_vars_all, max(σ2_block, 1.0e-10))
         end
     end
 
@@ -239,7 +249,7 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
     smooth_block_idx = 0
     for (i, smm) in enumerate(sm_mixed)
         nf = size(smm.Xf, 2)
-        β_f = nf > 0 ? β_mm_fixed[fixed_offset+1:fixed_offset+nf] : Float64[]
+        β_f = nf > 0 ? β_mm_fixed[(fixed_offset + 1):(fixed_offset + nf)] : Float64[]
         fixed_offset += nf
 
         # Gather random parts for this smooth
@@ -290,7 +300,7 @@ function GAM._fit_gamm_mm(y, X, smooths, n_parametric, random_effects,
             smooth_block_counter += 1
             if smooth_block_counter <= length(random_vars_all)
                 σ2_block = random_vars_all[smooth_block_counter]
-                edf_i += size(Z, 2) * σ2_block / (σ2_block + scale_est + 1e-10)
+                edf_i += size(Z, 2) * σ2_block / (σ2_block + scale_est + 1.0e-10)
             end
         end
         push!(edf_per_smooth, edf_i)

@@ -34,11 +34,15 @@ Construct an [`MPFitControl`](@ref) with defaults for multi-parameter GAM
 fitting backends such as [`evgam`](@ref), [`gamlss`](@ref), and multi-parameter
 [`qgam`](@ref) fits.
 """
-function mp_control(; inner_maxit::Int=100, inner_tol::Real=1e-6,
-                      outer_maxit::Int=100, outer_tol::Real=1e-5,
-                      step_max::Real=1.0, trace::Bool=false)
-    MPFitControl(inner_maxit, Float64(inner_tol), outer_maxit, Float64(outer_tol),
-                 Float64(step_max), trace)
+function mp_control(;
+        inner_maxit::Int = 100, inner_tol::Real = 1.0e-6,
+        outer_maxit::Int = 100, outer_tol::Real = 1.0e-5,
+        step_max::Real = 1.0, trace::Bool = false
+    )
+    return MPFitControl(
+        inner_maxit, Float64(inner_tol), outer_maxit, Float64(outer_tol),
+        Float64(step_max), trace
+    )
 end
 
 """
@@ -47,14 +51,16 @@ end
 Penalized Newton optimization for coefficients β given penalty S.
 Minimizes NLL(β) + 0.5 β'Sβ.
 """
-function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
-                         X_list::Vector{Matrix{Float64}}, β::Vector{Float64},
-                         S::Matrix{Float64}, control::MPFitControl;
-                         Ain = nothing,
-                         bin = nothing,
-                         Aeq = nothing,
-                         beq = nothing,
-                         off_list = nothing)
+function mp_newton_inner(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}}, β::Vector{Float64},
+        S::Matrix{Float64}, control::MPFitControl;
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        off_list = nothing
+    )
     K = nparams(family)
     n = length(y)
     p = length(β)
@@ -96,7 +102,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
         # Check convergence: gradient norm
         grad_max = maximum(abs, g)
         if grad_max < control.inner_tol &&
-           (!has_constraints || _is_feasible(β, Ain, bin, Aeq, beq))
+                (!has_constraints || _is_feasible(β, Ain, bin, Aeq, beq))
             nll_pen = nll_pen_new
             converged = true
             break
@@ -105,8 +111,8 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
         # Check convergence: objective change (relative)
         if iter > 1 && isfinite(nll_pen_prev)
             obj_rel = abs(nll_pen_new - nll_pen_prev) / (abs(nll_pen_new) + 1.0)
-            if obj_rel < 1e-8 &&
-               (!has_constraints || _is_feasible(β, Ain, bin, Aeq, beq))
+            if obj_rel < 1.0e-8 &&
+                    (!has_constraints || _is_feasible(β, Ain, bin, Aeq, beq))
                 nll_pen = nll_pen_new
                 converged = true
                 break
@@ -119,7 +125,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
             # is meaningless and the step direction need not be descent).
             H_qp = H
             if _safe_cholesky(Symmetric(H)) === nothing
-                diag_base = max(1e-6 * maximum(abs, diag(H)), 1e-8)
+                diag_base = max(1.0e-6 * maximum(abs, diag(H)), 1.0e-8)
                 for attempt in 0:5
                     H_try = copy(H)
                     for i in 1:p
@@ -131,10 +137,12 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
                     end
                 end
             end
-            β_target = _solve_constrained_qp(H_qp, -g + H_qp * β, Ain, bin, Aeq, beq;
+            β_target = _solve_constrained_qp(
+                H_qp, -g + H_qp * β, Ain, bin, Aeq, beq;
                 warm_start = β,
-                eps_abs = max(control.inner_tol, 1e-8),
-                eps_rel = max(control.inner_tol, 1e-8))
+                eps_abs = max(control.inner_tol, 1.0e-8),
+                eps_rel = max(control.inner_tol, 1.0e-8)
+            )
             δ = β - β_target
         else
             # Newton step with Cholesky
@@ -142,7 +150,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
             F = _safe_cholesky(H_sym)
             if F === nothing
                 # Escalating diagonal perturbation
-                diag_base = max(1e-6 * maximum(abs, diag(H)), 1e-8)
+                diag_base = max(1.0e-6 * maximum(abs, diag(H)), 1.0e-8)
                 for attempt in 0:5
                     diag_add = diag_base * 10.0^attempt
                     H_pert = copy(H)
@@ -174,7 +182,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
                 break
             end
             step *= 0.5
-            if step < 1e-12
+            if step < 1.0e-12
                 break
             end
             β_new = β .- step .* δ
@@ -184,7 +192,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
 
         # Check step size convergence (matching evgam)
         step_mean = step * sum(abs, δ) / length(δ)
-        if step_mean < 1e-12
+        if step_mean < 1.0e-12
             nll_pen = isfinite(nll_new) ? nll_new : nll_pen_new
             converged = true
             break
@@ -193,7 +201,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
         # Accept step even if no decrease, as long as finite
         if !isfinite(nll_new)
             nll_pen = nll_pen_new
-            converged = grad_max < 1e-2
+            converged = grad_max < 1.0e-2
             break
         end
 
@@ -202,7 +210,7 @@ function mp_newton_inner(family::MultiParameterFamily, y::AbstractVector,
         nll_pen = nll_new
 
         if control.trace && iter % 10 == 0
-            @info "  Inner iteration $iter: nll_pen = $(round(nll_pen, digits=4)), max|g| = $(round(grad_max, sigdigits=3))"
+            @info "  Inner iteration $iter: nll_pen = $(round(nll_pen, digits = 4)), max|g| = $(round(grad_max, sigdigits = 3))"
         end
     end
 
@@ -231,34 +239,49 @@ function _normalize_mp_offset(offset, K::Int, n::Int)
     offset === nothing && return nothing
     if offset isa Real
         iszero(offset) && return nothing   # legacy scalar-0 convention
-        throw(ArgumentError(
-            "offset must be nothing, a length-n vector (first linear predictor), " *
-            "or a length-K vector of per-parameter offsets; got the scalar $offset"))
+        throw(
+            ArgumentError(
+                "offset must be nothing, a length-n vector (first linear predictor), " *
+                    "or a length-K vector of per-parameter offsets; got the scalar $offset"
+            )
+        )
     end
     if offset isa AbstractVector{<:Real}
-        length(offset) == n || throw(ArgumentError(
-            "offset length $(length(offset)) does not match number of observations $n"))
+        length(offset) == n || throw(
+            ArgumentError(
+                "offset length $(length(offset)) does not match number of observations $n"
+            )
+        )
         off_list = [zeros(n) for _ in 1:K]
         off_list[1] = Float64.(offset)
         return off_list
     end
     if offset isa AbstractVector
-        length(offset) == K || throw(ArgumentError(
-            "per-parameter offset must have one entry per distribution parameter " *
-            "(K = $K); got $(length(offset)) entries"))
+        length(offset) == K || throw(
+            ArgumentError(
+                "per-parameter offset must have one entry per distribution parameter " *
+                    "(K = $K); got $(length(offset)) entries"
+            )
+        )
         off_list = Vector{Vector{Float64}}(undef, K)
         for k in 1:K
             ok = offset[k]
             if ok === nothing
                 off_list[k] = zeros(n)
             elseif ok isa AbstractVector{<:Real}
-                length(ok) == n || throw(ArgumentError(
-                    "offset for parameter $k has length $(length(ok)); expected $n"))
+                length(ok) == n || throw(
+                    ArgumentError(
+                        "offset for parameter $k has length $(length(ok)); expected $n"
+                    )
+                )
                 off_list[k] = Float64.(ok)
             else
-                throw(ArgumentError(
-                    "offset entry for parameter $k must be nothing or a length-$n " *
-                    "vector; got $(typeof(ok))"))
+                throw(
+                    ArgumentError(
+                        "offset entry for parameter $k must be nothing or a length-$n " *
+                            "vector; got $(typeof(ok))"
+                    )
+                )
             end
         end
         return off_list
@@ -279,8 +302,10 @@ function _compute_eta(X_list, β, param_offsets, K, off_list = nothing)
     return η_list
 end
 
-function _compute_eta!(η_list::Vector{Vector{Float64}}, X_list, β, param_offsets, K,
-                       off_list = nothing)
+function _compute_eta!(
+        η_list::Vector{Vector{Float64}}, X_list, β, param_offsets, K,
+        off_list = nothing
+    )
     for k in 1:K
         s = param_offsets[k] + 1
         e = param_offsets[k + 1]
@@ -307,12 +332,14 @@ Initialize log smoothing parameters using the unpenalized Hessian diagonal,
 following R evgam's approach: λ_j ≈ H_diag / S_diag × scaling_factor.
 This avoids under-/over-smoothing parameters with different curvature scales.
 """
-function _init_log_sp_hessian(family::MultiParameterFamily, y::AbstractVector,
-                               X_list::Vector{Matrix{Float64}},
-                               Sl::Vector{Matrix{Float64}},
-                               β_init::Vector{Float64},
-                               param_offsets::Vector{Int}, nsp::Int;
-                               off_list = nothing)
+function _init_log_sp_hessian(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}},
+        Sl::Vector{Matrix{Float64}},
+        β_init::Vector{Float64},
+        param_offsets::Vector{Int}, nsp::Int;
+        off_list = nothing
+    )
     if nsp == 0
         return Float64[]
     end
@@ -337,7 +364,7 @@ function _init_log_sp_hessian(family::MultiParameterFamily, y::AbstractVector,
         h_diag = diag(H)
 
         # Find overlap: indices where penalty has non-zero entries
-        nz = findall(d -> abs(d) > 1e-12, s_diag)
+        nz = findall(d -> abs(d) > 1.0e-12, s_diag)
         if isempty(nz)
             log_sp[j] = 0.0
             continue
@@ -346,7 +373,7 @@ function _init_log_sp_hessian(family::MultiParameterFamily, y::AbstractVector,
         h_mean = mean(abs.(h_diag[nz]))
         s_mean = mean(abs.(s_diag[nz]))
 
-        if s_mean > 1e-12 && h_mean > 1e-12
+        if s_mean > 1.0e-12 && h_mean > 1.0e-12
             # Scale factor of 1.5 matches R evgam's .guess heuristic
             log_sp[j] = log(h_mean * 1.5 / s_mean)
         end
@@ -366,16 +393,18 @@ end
 Compute REML criterion for given log smoothing parameters.
 REML = NLL_pen(β*) + 0.5 log|H*| - 0.5 log|S| + const
 """
-function mp_reml(log_sp::Vector{Float64}, family::MultiParameterFamily,
-                 y::AbstractVector, X_list::Vector{Matrix{Float64}},
-                 Sl::Vector{Matrix{Float64}}, β_init::Vector{Float64},
-                 param_offsets::Vector{Int}, control::MPFitControl;
-                 Mp::Int=0,
-                 Ain = nothing,
-                 bin = nothing,
-                 Aeq = nothing,
-                 beq = nothing,
-                 off_list = nothing)
+function mp_reml(
+        log_sp::Vector{Float64}, family::MultiParameterFamily,
+        y::AbstractVector, X_list::Vector{Matrix{Float64}},
+        Sl::Vector{Matrix{Float64}}, β_init::Vector{Float64},
+        param_offsets::Vector{Int}, control::MPFitControl;
+        Mp::Int = 0,
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        off_list = nothing
+    )
     p = length(β_init)
     K = nparams(family)
 
@@ -386,13 +415,15 @@ function mp_reml(log_sp::Vector{Float64}, family::MultiParameterFamily,
     end
 
     # Inner Newton
-    β_opt, nll_pen, g, H, conv = mp_newton_inner(family, y, X_list, β_init, S, control;
-        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+    β_opt, nll_pen, g, H, conv = mp_newton_inner(
+        family, y, X_list, β_init, S, control;
+        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+    )
 
     # log|H| — penalized Hessian determinant
     F_H = _safe_cholesky(Symmetric(H))
     if F_H === nothing
-        return 1e20, β_opt, zeros(length(log_sp))
+        return 1.0e20, β_opt, zeros(length(log_sp))
     end
     logdetH = 2.0 * sum(log.(diag(F_H.L)))
 
@@ -405,7 +436,7 @@ function mp_reml(log_sp::Vector{Float64}, family::MultiParameterFamily,
     reml_val = nll_pen + 0.5 * logdetH - 0.5 * logdetS - 0.5 * Mp * log(2π)
 
     if !isfinite(reml_val)
-        reml_val = 1e20
+        reml_val = 1.0e20
     end
 
     return reml_val, β_opt, g
@@ -451,11 +482,13 @@ Compute the Laplace Approximate Marginal Likelihood (LAML):
 LAML = -REML, so maximizing LAML is equivalent to minimizing REML.
 Useful for model comparison (higher LAML = better fit).
 """
-function mp_laml(family::MultiParameterFamily, y::AbstractVector,
-                 X_list::Vector{Matrix{Float64}}, β::Vector{Float64},
-                 S::Matrix{Float64}, Sl::Vector{Matrix{Float64}},
-                 log_sp::Vector{Float64}, param_offsets::Vector{Int};
-                 Mp::Int=0, off_list = nothing)
+function mp_laml(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}}, β::Vector{Float64},
+        S::Matrix{Float64}, Sl::Vector{Matrix{Float64}},
+        log_sp::Vector{Float64}, param_offsets::Vector{Int};
+        Mp::Int = 0, off_list = nothing
+    )
     K = nparams(family)
     n = length(y)
     p = length(β)
@@ -499,25 +532,29 @@ EFS optimization of smoothing parameters for multi-parameter models.
 Each outer iteration: 1 inner Newton solve + closed-form SP update.
 Much faster than BFGS+FD which requires 2×nsp inner solves per outer step.
 """
-function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
-                      X_list::Vector{Matrix{Float64}},
-                      Sl::Vector{Matrix{Float64}},
-                      β_init::Vector{Float64},
-                      log_sp_init::Vector{Float64},
-                      param_offsets::Vector{Int},
-                      control::MPFitControl;
-                      Mp::Int=0,
-                      Ain = nothing,
-                      bin = nothing,
-                      Aeq = nothing,
-                      beq = nothing,
-                      off_list = nothing)
+function mp_efs_outer(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}},
+        Sl::Vector{Matrix{Float64}},
+        β_init::Vector{Float64},
+        log_sp_init::Vector{Float64},
+        param_offsets::Vector{Int},
+        control::MPFitControl;
+        Mp::Int = 0,
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        off_list = nothing
+    )
     nsp = length(log_sp_init)
     if nsp == 0
         p = length(β_init)
         S = zeros(p, p)
-        β_opt, nll_pen, g, H, conv = mp_newton_inner(family, y, X_list, β_init, S, control;
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+        β_opt, nll_pen, g, H, conv = mp_newton_inner(
+            family, y, X_list, β_init, S, control;
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+        )
         return Float64[], β_opt, nll_pen, 0, conv
     end
 
@@ -537,8 +574,10 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
         end
 
         # Inner Newton solve
-        β_opt, nll_pen, g, H, conv = mp_newton_inner(family, y, X_list, β_current, S, control;
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+        β_opt, nll_pen, g, H, conv = mp_newton_inner(
+            family, y, X_list, β_current, S, control;
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+        )
 
         # H is the penalized Hessian = H0 + S
         # For EFS we need A⁻¹ where A = H (the penalized Hessian).
@@ -547,7 +586,7 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
         # mp_newton_inner rather than abandoning smoothing-parameter selection.
         F = _safe_cholesky(Symmetric(H))
         if F === nothing
-            diag_base = max(1e-6 * maximum(abs, diag(H)), 1e-8)
+            diag_base = max(1.0e-6 * maximum(abs, diag(H)), 1.0e-8)
             for attempt in 0:5
                 H_pert = copy(H)
                 for i in 1:p
@@ -586,7 +625,7 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
 
             if a > 0 && bSb > eps()
                 r = a / bSb  # scale_est = 1 for multi-parameter
-                log_sp_new[j] = clamp(log_sp[j] + log(max(r, 1e-15)), -LOG_SP_BOUND, LOG_SP_BOUND)
+                log_sp_new[j] = clamp(log_sp[j] + log(max(r, 1.0e-15)), -LOG_SP_BOUND, LOG_SP_BOUND)
             end
 
             max_change = max(max_change, abs(log_sp_new[j] - log_sp[j]))
@@ -594,7 +633,7 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
 
         if control.trace
             sp_str = join([@sprintf("%.4f", exp(s)) for s in log_sp_new], ", ")
-            @info "Outer iteration $outer_iter: sp=[$sp_str], max_change=$(round(max_change, sigdigits=3))"
+            @info "Outer iteration $outer_iter: sp=[$sp_str], max_change=$(round(max_change, sigdigits = 3))"
         end
 
         # Score-based convergence (as in the core EFS loops): the criterion
@@ -616,13 +655,13 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
         logdetH = 2.0 * sum(log, diag(F.U))
         score = nll_pen + 0.5 * logdetH - 0.5 * logdetS
         score_converged = outer_iter > 1 && isfinite(score_prev) &&
-                          abs(score - score_prev) < 1e-6 * (abs(score_prev) + 0.1)
+            abs(score - score_prev) < 1.0e-6 * (abs(score_prev) + 0.1)
         score_prev = score
 
         log_sp .= log_sp_new
         β_current .= β_opt
 
-        if max_change < 1e-4 || score_converged
+        if max_change < 1.0e-4 || score_converged
             sp_converged = true
             if control.trace
                 @info "Outer converged at iteration $outer_iter"
@@ -638,7 +677,8 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
     end
     β_final, nll_pen_final, _, H_final, conv_final = mp_newton_inner(
         family, y, X_list, β_current, S_final, control;
-        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+        Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+    )
 
     F_final = _safe_cholesky(Symmetric(H_final))
     logdetH = F_final !== nothing ? 2.0 * sum(log.(diag(F_final.L))) : 0.0
@@ -650,14 +690,16 @@ function mp_efs_outer(family::MultiParameterFamily, y::AbstractVector,
 end
 
 # Keep BFGS as fallback (legacy, not used by default)
-function mp_bfgs_outer(family::MultiParameterFamily, y::AbstractVector,
-                       X_list::Vector{Matrix{Float64}},
-                       Sl::Vector{Matrix{Float64}},
-                       β_init::Vector{Float64},
-                       log_sp_init::Vector{Float64},
-                       param_offsets::Vector{Int},
-                       control::MPFitControl;
-                       Mp::Int=0)
+function mp_bfgs_outer(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}},
+        Sl::Vector{Matrix{Float64}},
+        β_init::Vector{Float64},
+        log_sp_init::Vector{Float64},
+        param_offsets::Vector{Int},
+        control::MPFitControl;
+        Mp::Int = 0
+    )
     nsp = length(log_sp_init)
     if nsp == 0
         p = length(β_init)
@@ -669,13 +711,17 @@ function mp_bfgs_outer(family::MultiParameterFamily, y::AbstractVector,
     log_sp = copy(log_sp_init)
     β_current = copy(β_init)
 
-    reml_val, β_current, _ = mp_reml(log_sp, family, y, X_list, Sl, β_current,
-                                      param_offsets, control; Mp=Mp)
+    reml_val, β_current, _ = mp_reml(
+        log_sp, family, y, X_list, Sl, β_current,
+        param_offsets, control; Mp = Mp
+    )
     B = Matrix{Float64}(I, nsp, nsp)
 
     for outer_iter in 1:control.outer_maxit
-        grad = _fd_reml_gradient(log_sp, family, y, X_list, Sl, β_current,
-                                 param_offsets, control, reml_val; Mp=Mp)
+        grad = _fd_reml_gradient(
+            log_sp, family, y, X_list, Sl, β_current,
+            param_offsets, control, reml_val; Mp = Mp
+        )
 
         if maximum(abs, grad) < control.outer_tol
             break
@@ -685,25 +731,31 @@ function mp_bfgs_outer(family::MultiParameterFamily, y::AbstractVector,
 
         step = 1.0
         log_sp_new = clamp.(log_sp .+ step .* direction, -30.0, 30.0)
-        reml_new, β_new, _ = mp_reml(log_sp_new, family, y, X_list, Sl, β_current,
-                                      param_offsets, control; Mp=Mp)
+        reml_new, β_new, _ = mp_reml(
+            log_sp_new, family, y, X_list, Sl, β_current,
+            param_offsets, control; Mp = Mp
+        )
 
         for _ in 1:20
-            if isfinite(reml_new) && reml_new < reml_val - 1e-4 * step * dot(grad, direction)
+            if isfinite(reml_new) && reml_new < reml_val - 1.0e-4 * step * dot(grad, direction)
                 break
             end
             step *= 0.5
-            step < 1e-10 && break
+            step < 1.0e-10 && break
             log_sp_new = clamp.(log_sp .+ step .* direction, -30.0, 30.0)
-            reml_new, β_new, _ = mp_reml(log_sp_new, family, y, X_list, Sl, β_current,
-                                          param_offsets, control; Mp=Mp)
+            reml_new, β_new, _ = mp_reml(
+                log_sp_new, family, y, X_list, Sl, β_current,
+                param_offsets, control; Mp = Mp
+            )
         end
 
         if !isfinite(reml_new) || reml_new >= reml_val
             step = 0.01
             log_sp_new = clamp.(log_sp .- step .* grad, -30.0, 30.0)
-            reml_new, β_new, _ = mp_reml(log_sp_new, family, y, X_list, Sl, β_current,
-                                          param_offsets, control; Mp=Mp)
+            reml_new, β_new, _ = mp_reml(
+                log_sp_new, family, y, X_list, Sl, β_current,
+                param_offsets, control; Mp = Mp
+            )
             (!isfinite(reml_new) || reml_new >= reml_val) && break
         end
 
@@ -711,12 +763,14 @@ function mp_bfgs_outer(family::MultiParameterFamily, y::AbstractVector,
         sp_change = maximum(abs, log_sp_new .- log_sp)
 
         s_vec = log_sp_new .- log_sp
-        grad_new = _fd_reml_gradient(log_sp_new, family, y, X_list, Sl, β_new,
-                                     param_offsets, control, reml_new; Mp=Mp)
+        grad_new = _fd_reml_gradient(
+            log_sp_new, family, y, X_list, Sl, β_new,
+            param_offsets, control, reml_new; Mp = Mp
+        )
         y_vec = grad_new .- grad
         sy = dot(s_vec, y_vec)
 
-        if sy > 1e-10
+        if sy > 1.0e-10
             ρ = 1.0 / sy
             I_mat = Matrix{Float64}(I, nsp, nsp)
             B = (I_mat - ρ * s_vec * y_vec') * B * (I_mat - ρ * y_vec * s_vec') + ρ * s_vec * s_vec'
@@ -726,23 +780,23 @@ function mp_bfgs_outer(family::MultiParameterFamily, y::AbstractVector,
         β_current .= β_new
         reml_val = reml_new
 
-        (reml_rel_change < 1e-8 && sp_change < 1e-4) && break
+        (reml_rel_change < 1.0e-8 && sp_change < 1.0e-4) && break
     end
 
     return log_sp, β_current, reml_val
 end
 
-function _fd_reml_gradient(log_sp, family, y, X_list, Sl, β, param_offsets, control, f0; Mp=0, off_list=nothing)
+function _fd_reml_gradient(log_sp, family, y, X_list, Sl, β, param_offsets, control, f0; Mp = 0, off_list = nothing)
     nsp = length(log_sp)
     grad = Vector{Float64}(undef, nsp)
-    h = 1e-3
+    h = 1.0e-3
     for i in 1:nsp
         log_sp_p = copy(log_sp)
         log_sp_m = copy(log_sp)
         log_sp_p[i] += h
         log_sp_m[i] -= h
-        fp, _, _ = mp_reml(log_sp_p, family, y, X_list, Sl, β, param_offsets, control; Mp=Mp, off_list=off_list)
-        fm, _, _ = mp_reml(log_sp_m, family, y, X_list, Sl, β, param_offsets, control; Mp=Mp, off_list=off_list)
+        fp, _, _ = mp_reml(log_sp_p, family, y, X_list, Sl, β, param_offsets, control; Mp = Mp, off_list = off_list)
+        fm, _, _ = mp_reml(log_sp_m, family, y, X_list, Sl, β, param_offsets, control; Mp = Mp, off_list = off_list)
         grad[i] = (fp - fm) / (2h)
     end
     return grad
@@ -753,10 +807,12 @@ end
 # ============================================================================
 
 """Compute Vp (posterior covariance) and Ve (frequentist covariance)."""
-function mp_covariance(family::MultiParameterFamily, y::AbstractVector,
-                       X_list::Vector{Matrix{Float64}}, β::Vector{Float64},
-                       S::Matrix{Float64}, param_offsets::Vector{Int};
-                       off_list = nothing)
+function mp_covariance(
+        family::MultiParameterFamily, y::AbstractVector,
+        X_list::Vector{Matrix{Float64}}, β::Vector{Float64},
+        S::Matrix{Float64}, param_offsets::Vector{Int};
+        off_list = nothing
+    )
     K = nparams(family)
     n = length(y)
     p = length(β)
@@ -839,13 +895,17 @@ m = evgam(
 )
 ```
 """
-function evgam(formulas, data, family::MultiParameterFamily;
-               control::MPFitControl=mp_control(),
-               sp=nothing, trace::Bool=control.trace,
-               offset=nothing)
-    ctrl = MPFitControl(control.inner_maxit, control.inner_tol,
-                        control.outer_maxit, control.outer_tol,
-                        control.step_max, trace)
+function evgam(
+        formulas, data, family::MultiParameterFamily;
+        control::MPFitControl = mp_control(),
+        sp = nothing, trace::Bool = control.trace,
+        offset = nothing
+    )
+    ctrl = MPFitControl(
+        control.inner_maxit, control.inner_tol,
+        control.outer_maxit, control.outer_tol,
+        control.step_max, trace
+    )
     K = nparams(family)
 
     formulas = _normalize_mp_formulas(formulas, K, family)
@@ -888,7 +948,7 @@ function evgam(formulas, data, family::MultiParameterFamily;
     for k in 1:K
         s = param_offsets[k] + 1
         init_k = off_list === nothing ? mean(η_init[k]) :
-                 mean(η_init[k]) - mean(off_list[k])
+            mean(η_init[k]) - mean(off_list[k])
         if formulas[k] isa GamFormula || formulas[k] isa FormulaTerm
             _formula_has_intercept(formulas[k]) && (β_init[s] = init_k)
         else
@@ -900,8 +960,10 @@ function evgam(formulas, data, family::MultiParameterFamily;
     if sp !== nothing
         log_sp = Float64.(sp)
     else
-        log_sp = _init_log_sp_hessian(family, y, X_list, Sl, β_init, param_offsets, nsp;
-                                      off_list = off_list)
+        log_sp = _init_log_sp_hessian(
+            family, y, X_list, Sl, β_init, param_offsets, nsp;
+            off_list = off_list
+        )
     end
 
     # Fit
@@ -911,15 +973,19 @@ function evgam(formulas, data, family::MultiParameterFamily;
         for (j, Sj) in enumerate(Sl)
             S .+= exp(log_sp[j]) .* Sj
         end
-        β_opt, nll_pen, g, H, conv = mp_newton_inner(family, y, X_list, β_init, S, ctrl;
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+        β_opt, nll_pen, g, H, conv = mp_newton_inner(
+            family, y, X_list, β_init, S, ctrl;
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+        )
         reml_val = nll_pen
         iterations = 0
     else
         # Estimate smoothing parameters via EFS
-        log_sp, β_opt, reml_val, iterations, conv = mp_efs_outer(family, y, X_list, Sl, β_init,
+        log_sp, β_opt, reml_val, iterations, conv = mp_efs_outer(
+            family, y, X_list, Sl, β_init,
             log_sp, param_offsets, ctrl;
-            Mp=Mp, Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+            Mp = Mp, Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+        )
     end
 
     # Final fitted values
@@ -934,8 +1000,10 @@ function evgam(formulas, data, family::MultiParameterFamily;
     end
 
     # Covariance
-    Vp, Ve, H0 = mp_covariance(family, y, X_list, β_opt, S, param_offsets;
-                               off_list = off_list)
+    Vp, Ve, H0 = mp_covariance(
+        family, y, X_list, β_opt, S, param_offsets;
+        off_list = off_list
+    )
 
     # EDF
     edf = diag(Vp * H0)
@@ -952,8 +1020,10 @@ function evgam(formulas, data, family::MultiParameterFamily;
     end
 
     # LAML for model comparison
-    laml = mp_laml(family, y, X_list, β_opt, S, Sl, log_sp, param_offsets;
-                   Mp=Mp, off_list=off_list)
+    laml = mp_laml(
+        family, y, X_list, β_opt, S, Sl, log_sp, param_offsets;
+        Mp = Mp, off_list = off_list
+    )
 
     return MultiParameterModel(
         family, β_opt, η_fit, X_list, smooths_list, log_sp,
@@ -982,8 +1052,11 @@ function _normalize_mp_formulas(formulas, K::Int, family)
     else
         collect(formulas)
     end
-    length(formula_vec) == K || throw(ArgumentError(
-        "Expected $K formulas for $(typeof(family)), got $(length(formula_vec))"))
+    length(formula_vec) == K || throw(
+        ArgumentError(
+            "Expected $K formulas for $(typeof(family)), got $(length(formula_vec))"
+        )
+    )
     return Any[formula_vec...]
 end
 

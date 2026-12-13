@@ -23,7 +23,7 @@ using Distributions: Beta, cdf as dist_cdf, logpdf as dist_logpdf
 # Threshold below which |ξ| is treated as 0 (exponential limit of the GPD).
 # Used consistently by nll_obs AND the exact-derivative routines so the
 # objective and its derivatives agree on which branch is active.
-const _EGPD_XI_EPS = 1e-6
+const _EGPD_XI_EPS = 1.0e-6
 
 """
     _egpd_zero_row!(out, j)
@@ -47,9 +47,11 @@ ForwardDiff through `nll_obs` (which contains the small-|ξ| exponential-limit
 branch). Used as the small-|ξ| fallback for the hand-coded exact derivative
 routines: correctness over speed near ξ = 0.
 """
-function _egpd_ad_derivs_row!(out::Matrix{Float64}, j::Int,
-                              fam::MultiParameterFamily, yj::Real,
-                              ηv::Vector{Float64})
+function _egpd_ad_derivs_row!(
+        out::Matrix{Float64}, j::Int,
+        fam::MultiParameterFamily, yj::Real,
+        ηv::Vector{Float64}
+    )
     K = length(ηv)
     f = η -> nll_obs(fam, yj, η)
     g = ForwardDiff.gradient(f, ηv)
@@ -99,12 +101,12 @@ function nll_obs(::EGPD1Family, yi::Real, η::AbstractVector)
     κ = exp(lκ)
 
     t = ξ * yi / σ
-    t <= -1 && return oftype(η[1], 1e20)
+    t <= -1 && return oftype(η[1], 1.0e20)
 
     if abs(ξ) < _EGPD_XI_EPS
         z = yi / σ
         F_gpd = 1 - exp(-z)
-        F_gpd <= 0 && return oftype(η[1], 1e20)
+        F_gpd <= 0 && return oftype(η[1], 1.0e20)
         log_F = log(F_gpd)
         nll_gpd = ψ + z
     else
@@ -112,7 +114,7 @@ function nll_obs(::EGPD1Family, yi::Real, η::AbstractVector)
         log1pt = log1p(t)
         surv = (1 + t)^(-inv_xi)
         F_gpd = 1 - surv
-        F_gpd <= 0 && return oftype(η[1], 1e20)
+        F_gpd <= 0 && return oftype(η[1], 1.0e20)
         log_F = log(F_gpd)
         nll_gpd = ψ + (inv_xi + 1) * log1pt
     end
@@ -124,7 +126,7 @@ end
 
 function initial_eta(::EGPD1Family, y::AbstractVector)
     n = length(y)
-    σ0 = max(mean(y), 1e-4)
+    σ0 = max(mean(y), 1.0e-4)
     ψ0 = log(σ0)
     ξ0 = 0.1
     lκ0 = 0.0  # κ = 1 (standard GPD)
@@ -172,7 +174,7 @@ function nll_obs(::EGPD2Family, yi::Real, η::AbstractVector)
     p = 1 / (1 + exp(-logit_p))
 
     t = ξ * yi / σ
-    t <= -1 && return oftype(η[1], 1e20)
+    t <= -1 && return oftype(η[1], 1.0e20)
 
     if abs(ξ) < _EGPD_XI_EPS
         z = yi / σ
@@ -185,18 +187,18 @@ function nll_obs(::EGPD2Family, yi::Real, η::AbstractVector)
         nll_gpd = ψ + (inv_xi + 1) * log1pt
     end
 
-    F_gpd <= 0 && return oftype(η[1], 1e20)
+    F_gpd <= 0 && return oftype(η[1], 1.0e20)
 
     # g(u) = p·κ₁·u^(κ₁-1) + (1-p)·κ₂·u^(κ₂-1)
     g_val = p * κ1 * F_gpd^(κ1 - 1) + (1 - p) * κ2 * F_gpd^(κ2 - 1)
-    g_val <= 0 && return oftype(η[1], 1e20)
+    g_val <= 0 && return oftype(η[1], 1.0e20)
 
     return nll_gpd - log(g_val)
 end
 
 function initial_eta(::EGPD2Family, y::AbstractVector)
     n = length(y)
-    σ0 = max(mean(y), 1e-4)
+    σ0 = max(mean(y), 1.0e-4)
     ψ0 = log(σ0)
     ξ0 = 0.05
     lκ1_0 = 0.0   # κ₁ = 1
@@ -240,7 +242,7 @@ function nll_obs(::EGPD3Family, yi::Real, η::AbstractVector)
     δ = exp(lδ)
 
     t = ξ * yi / σ
-    t <= -1 && return oftype(η[1], 1e20)
+    t <= -1 && return oftype(η[1], 1.0e20)
 
     if abs(ξ) < _EGPD_XI_EPS
         # Exponential limit: (1+ξz)^(-1/ξ) → exp(-z) as ξ → 0
@@ -256,14 +258,14 @@ function nll_obs(::EGPD3Family, yi::Real, η::AbstractVector)
 
     # NLL = (1/ξ+1)log(1+t) + log(δ) + ψ - log(1 - (1+t)^(-δ/ξ)) - log(1+δ)
     one_minus_sp = 1 - surv_pow
-    one_minus_sp <= 0 && return oftype(η[1], 1e20)
+    one_minus_sp <= 0 && return oftype(η[1], 1.0e20)
 
     return nll_base + lδ - log(one_minus_sp) - log1p(δ)
 end
 
 function initial_eta(::EGPD3Family, y::AbstractVector)
     n = length(y)
-    σ0 = max(mean(y), 1e-4)
+    σ0 = max(mean(y), 1.0e-4)
     ψ0 = log(σ0)
     ξ0 = 0.1
     lδ0 = 0.0  # δ = 1
@@ -311,7 +313,7 @@ function nll_obs(::EGPD4Family, yi::Real, η::AbstractVector)
     κ = exp(lκ)
 
     t = ξ * yi / σ
-    t <= -1 && return oftype(η[1], 1e20)
+    t <= -1 && return oftype(η[1], 1.0e20)
 
     if abs(ξ) < _EGPD_XI_EPS
         z = yi / σ
@@ -329,13 +331,13 @@ function nll_obs(::EGPD4Family, yi::Real, η::AbstractVector)
 
     δ_plus_1 = 1 + δ
     one_minus_sdx = 1 - s_delta_xi
-    one_minus_sdx <= 0 && return oftype(η[1], 1e20)
+    one_minus_sdx <= 0 && return oftype(η[1], 1.0e20)
 
     # The beta-type CDF contribution: I_beta((1-F)^δ; 1/δ, 2)
     # Simplified: inner = 1 - (1 - 1/(δ_plus_1 · s^(δ/ξ))) · δ_plus_1 / (s^(1/ξ) · δ)
     inner_beta = (1 - 1 / (δ_plus_1 * (1 / s_delta_xi))) * δ_plus_1 / ((1 / s_inv_xi) * δ)
     G3_val = 1 - inner_beta
-    G3_val <= 0 && return oftype(η[1], 1e20)
+    G3_val <= 0 && return oftype(η[1], 1.0e20)
 
     # NLL = (1 - κ/2)·log(G3) + nll_base + log(2) + lδ - lκ - log(1 - s^(-δ/ξ)) - log(1+δ)
     return (1 - κ / 2) * log(G3_val) + nll_base + log(2) + lδ - lκ - log(one_minus_sdx) - log(δ_plus_1)
@@ -343,7 +345,7 @@ end
 
 function initial_eta(::EGPD4Family, y::AbstractVector)
     n = length(y)
-    σ0 = max(mean(y), 1e-4)
+    σ0 = max(mean(y), 1.0e-4)
     ψ0 = log(σ0)
     ξ0 = 0.1
     lδ0 = 0.0  # δ = 1
@@ -364,9 +366,11 @@ Hand-coded EGPD1 per-obs derivatives. Translation of egpd1d12 from egpd.cpp,
 with Hessian columns written in the `hess_col` (column-major upper-triangle)
 order: out is n×9: [d_ψ, d_ξ, d_lκ, d_ψψ, d_ψξ, d_ξξ, d_ψlκ, d_ξlκ, d_lκlκ]
 """
-function egpd1_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
-                                  ψvec::AbstractVector, ξvec::AbstractVector,
-                                  lκvec::AbstractVector)
+function egpd1_nll_derivs_exact!(
+        out::Matrix{Float64}, y::AbstractVector,
+        ψvec::AbstractVector, ξvec::AbstractVector,
+        lκvec::AbstractVector
+    )
     n = length(y)
     @inbounds for j in 1:n
         yj = y[j]
@@ -417,14 +421,30 @@ function egpd1_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
         out[j, 2] = ee28 - (ee14 * ee16 / ee8 + ee17) / xi
         out[j, 3] = -(1 + ee25)
         # Hessian — column-major upper triangle: H[ψψ], H[ψξ], H[ξξ], H[ψlκ], H[ξlκ], H[lκlκ]
-        out[j, 4] = yj * (ee14 * (ee23 - yj * (1 / (ee8 * ee4^(2 * ee6)) +
-            ee20 / ee19) / ee1) / ee8 - ee20 * (ee27 - 1) / ee4) / ee1
-        out[j, 5] = -(yj * (((ee16 / ee21 + ee26) / xi - ee29) * ee14 / ee8 +
-            ((1 - ee27) * ee6 - ee5) / ee4) / ee1)
+        out[j, 4] = yj * (
+            ee14 * (
+                ee23 - yj * (
+                    1 / (ee8 * ee4^(2 * ee6)) +
+                        ee20 / ee19
+                ) / ee1
+            ) / ee8 - ee20 * (ee27 - 1) / ee4
+        ) / ee1
+        out[j, 5] = -(
+            yj * (
+                ((ee16 / ee21 + ee26) / xi - ee29) * ee14 / ee8 +
+                    ((1 - ee27) * ee6 - ee5) / ee4
+            ) / ee1
+        )
         # Swap cols 6,7 from C++ row-major to Julia column-major
-        out[j, 6] = -(((((ee16 / ee8 + ee17) * ee16 + ee31 / ee7) / xi +
-            yj * ((ee23 - ee26) / xi + ee29) / ee1) * ee14 / ee8 + ee31 / xi) / xi +
-            yj * (1 / (xi^2) + ee28) / ee12)
+        out[j, 6] = -(
+            (
+                (
+                    ((ee16 / ee8 + ee17) * ee16 + ee31 / ee7) / xi +
+                        yj * ((ee23 - ee26) / xi + ee29) / ee1
+                ) * ee14 / ee8 + ee31 / xi
+            ) / xi +
+                yj * (1 / (xi^2) + ee28) / ee12
+        )
         out[j, 7] = yj * ee11 / (ee21 * ee1)
         out[j, 8] = ee11 * ee16 / (xi * ee8)
         out[j, 9] = -ee25
@@ -439,9 +459,11 @@ Hand-coded EGPD3 per-obs derivatives. Translation of egpd3d12 from egpd.cpp,
 with Hessian columns written in the `hess_col` (column-major upper-triangle)
 order: out is n×9: [d_ψ, d_ξ, d_lδ, d_ψψ, d_ψξ, d_ξξ, d_ψlδ, d_ξlδ, d_lδlδ]
 """
-function egpd3_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
-                                  ψvec::AbstractVector, ξvec::AbstractVector,
-                                  lδvec::AbstractVector)
+function egpd3_nll_derivs_exact!(
+        out::Matrix{Float64}, y::AbstractVector,
+        ψvec::AbstractVector, ξvec::AbstractVector,
+        lδvec::AbstractVector
+    )
     n = length(y)
     @inbounds for j in 1:n
         yj = y[j]
@@ -500,22 +522,66 @@ function egpd3_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
             ee11 / ee28
         out[j, 3] = 1 - (1 / ee26 + ee11 / (ee22 * ee8)) * ee5
         # Hessian — column-major upper triangle: H[ψψ], H[ψξ], H[ξξ], H[ψlδ], H[ξlδ], H[lδlδ]
-        out[j, 4] = -(yj * (((ee32 - ee2 * ee9 / ee25) / ee18 - yj * (ee13 / ee4^(2 +
-            ee7) + ee5 / (ee12 * ee4^(2 * ee27))) / ee1) * ee5 / ee12 +
-            ee36 * (ee37 - 1) / ee4) / ee1)
-        out[j, 5] = -(yj * (((1 - ee37) * ee9 - ee6) / ee4 - ((ee13 / ee4^(ee15 +
-            1) + ee5 / (ee12 * ee4^(ee30 + 1))) * ee21 / xi +
-            (ee11 / (ee28 * ee14) - ee38) / ee18) * ee5 / ee12) / ee1)
+        out[j, 4] = -(
+            yj * (
+                (
+                    (ee32 - ee2 * ee9 / ee25) / ee18 - yj * (
+                        ee13 / ee4^(
+                            2 +
+                                ee7
+                        ) + ee5 / (ee12 * ee4^(2 * ee27))
+                    ) / ee1
+                ) * ee5 / ee12 +
+                    ee36 * (ee37 - 1) / ee4
+            ) / ee1
+        )
+        out[j, 5] = -(
+            yj * (
+                ((1 - ee37) * ee9 - ee6) / ee4 - (
+                    (
+                        ee13 / ee4^(
+                            ee15 +
+                                1
+                        ) + ee5 / (ee12 * ee4^(ee30 + 1))
+                    ) * ee21 / xi +
+                        (ee11 / (ee28 * ee14) - ee38) / ee18
+                ) * ee5 / ee12
+            ) / ee1
+        )
         # Swap cols 6,7 from C++ row-major to Julia column-major
-        out[j, 6] = ((((ee40 / ee17 + ee11 * ee21 / xi) / xi + yj * ((ee32 -
-            ee11 / (xi * ee14)) / xi + ee38) / ee1) / ee18 + (ee13 / ee4^((ee5 -
-            2) / xi) + ee5 / (ee12 * ee4^(2 * ee15))) * ee21^2 / xi) * ee5 / ee12 -
-            ee40 / xi) / xi - yj * (1 / ee28 + ee23 / ee16) / ee16
-        out[j, 7] = -(yj * ((1 / (ee12 * ee4^(1 + ee34)) + ee33) * ee5 * ee11 / xi -
-            ee33) * ee5 / (ee12 * ee1))
+        out[j, 6] = (
+            (
+                (
+                    (ee40 / ee17 + ee11 * ee21 / xi) / xi + yj * (
+                        (
+                            ee32 -
+                                ee11 / (xi * ee14)
+                        ) / xi + ee38
+                    ) / ee1
+                ) / ee18 + (
+                    ee13 / ee4^(
+                        (
+                            ee5 -
+                                2
+                        ) / xi
+                    ) + ee5 / (ee12 * ee4^(2 * ee15))
+                ) * ee21^2 / xi
+            ) * ee5 / ee12 -
+                ee40 / xi
+        ) / xi - yj * (1 / ee28 + ee23 / ee16) / ee16
+        out[j, 7] = -(
+            yj * (
+                (1 / (ee12 * ee4^(1 + ee34)) + ee33) * ee5 * ee11 / xi -
+                    ee33
+            ) * ee5 / (ee12 * ee1)
+        )
         out[j, 8] = (ee31 - (1 / (ee12 * ee4^ee30) + ee31) * ee5 * ee11 / xi) * ee5 * ee21 / ee22
-        out[j, 9] = (((1 / (ee12 * ee4^ee34) + ee10) * ee5 * ee11 / xi -
-            ee10) * ee11 / ee22 - (1 - ee5 / ee26) / ee26) * ee5
+        out[j, 9] = (
+            (
+                (1 / (ee12 * ee4^ee34) + ee10) * ee5 * ee11 / xi -
+                    ee10
+            ) * ee11 / ee22 - (1 - ee5 / ee26) / ee26
+        ) * ee5
     end
     return out
 end
@@ -527,9 +593,11 @@ Hand-coded EGPD4 per-obs derivatives. Translation of egpd4d12 from egpd.cpp,
 with Hessian columns written in the `hess_col` (column-major upper-triangle)
 order: out is n×14: [d_ψ, d_ξ, d_lδ, d_lκ, d_ψψ, d_ψξ, d_ξξ, d_ψlδ, d_ξlδ, d_lδlδ, d_ψlκ, d_ξlκ, d_lδlκ, d_lκlκ]
 """
-function egpd4_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
-                                  ψvec::AbstractVector, ξvec::AbstractVector,
-                                  lδvec::AbstractVector, lκvec::AbstractVector)
+function egpd4_nll_derivs_exact!(
+        out::Matrix{Float64}, y::AbstractVector,
+        ψvec::AbstractVector, ξvec::AbstractVector,
+        lδvec::AbstractVector, lκvec::AbstractVector
+    )
     n = length(y)
     @inbounds for j in 1:n
         yj = y[j]
@@ -545,8 +613,10 @@ function egpd4_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
         end
         # Small-|ξ| exponential-limit branch via AD through nll_obs
         if abs(xi) < _EGPD_XI_EPS
-            _egpd_ad_derivs_row!(out, j, EGPD4Family(), yj,
-                                 [lpsi, xi, ldelta, lkappa])
+            _egpd_ad_derivs_row!(
+                out, j, EGPD4Family(), yj,
+                [lpsi, xi, ldelta, lkappa]
+            )
             continue
         end
 
@@ -637,50 +707,146 @@ function egpd4_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
         # Hessian — compute in C++ row-major order, then assign to Julia column-major cols
         # C++ order: H11(5), H12(6), H13(7), H14(8), H22(9), H23(10), H24(11), H33(12), H34(13), H44(14)
         # Julia order: H11(5), H12(6), H22(7), H13(8), H23(9), H33(10), H14(11), H24(12), H34(13), H44(14)
-        h11 = -(yj * (((ee84 - ee3 * ee22 / ee64) / ee49 - yj * (ee36 / ee45 +
-            ee1 / (ee30 * ee5^(2 * ee15))) / ee2) * ee1 / ee30 +
-            (ee85 / ee12 + yj * (ee57^2 / ee28 - 2 / ee5^(ee44 +
-            2)) / ee2 - (ee85 / ee27 - yj * ee19 * ee1 / ee64) * ee14 * ee7 / ee1) * ee41 / ee28 +
-            ee92 * (ee93 - 1) / ee5) / ee2)
-        h12 = -(yj * (((ee55 * ee57 / ee28 - 2 / ee29) * ee35 / xi +
-            (ee20 * ee35 / (xi * ee5^(ee25 + 1)) + ee90 / ee27) * ee14 * ee7 / ee1 -
-            ee90 / ee12) * ee41 / ee28 + ((1 - ee93) * ee22 -
-            ee9) / ee5 - ((ee36 / ee5^(ee43 + 1) + ee1 / (ee30 * ee5^(ee80 +
-            1))) * ee61 / xi + (ee10 / (ee66 * ee29) - ee95) / ee49) * ee1 / ee30) / ee2)
-        h13 = -(yj * (((((ee33 - ee86) / ee27 - ee72 / ee46) * ee7 / ee1 +
-            ee38 / ee29) * ee14 + ee53 * ee57 / ee28 + ee42 / ee29 - (ee78 / (ee7 * ee48) +
-            (ee33 - (1 / (ee7 * ee16) + ee10 / ee46) * ee1) / ee12)) * ee41 / ee28 +
-            ((1 / (ee30 * ee5^(1 + ee88)) +
-            ee33) * ee1 * ee10 / xi - ee33) * ee1 / ee30) / ee2)
+        h11 = -(
+            yj * (
+                (
+                    (ee84 - ee3 * ee22 / ee64) / ee49 - yj * (
+                        ee36 / ee45 +
+                            ee1 / (ee30 * ee5^(2 * ee15))
+                    ) / ee2
+                ) * ee1 / ee30 +
+                    (
+                    ee85 / ee12 + yj * (
+                        ee57^2 / ee28 - 2 / ee5^(
+                            ee44 +
+                                2
+                        )
+                    ) / ee2 - (ee85 / ee27 - yj * ee19 * ee1 / ee64) * ee14 * ee7 / ee1
+                ) * ee41 / ee28 +
+                    ee92 * (ee93 - 1) / ee5
+            ) / ee2
+        )
+        h12 = -(
+            yj * (
+                (
+                    (ee55 * ee57 / ee28 - 2 / ee29) * ee35 / xi +
+                        (ee20 * ee35 / (xi * ee5^(ee25 + 1)) + ee90 / ee27) * ee14 * ee7 / ee1 -
+                        ee90 / ee12
+                ) * ee41 / ee28 + (
+                    (1 - ee93) * ee22 -
+                        ee9
+                ) / ee5 - (
+                    (
+                        ee36 / ee5^(ee43 + 1) + ee1 / (
+                            ee30 * ee5^(
+                                ee80 +
+                                    1
+                            )
+                        )
+                    ) * ee61 / xi + (ee10 / (ee66 * ee29) - ee95) / ee49
+                ) * ee1 / ee30
+            ) / ee2
+        )
+        h13 = -(
+            yj * (
+                (
+                    (
+                        ((ee33 - ee86) / ee27 - ee72 / ee46) * ee7 / ee1 +
+                            ee38 / ee29
+                    ) * ee14 + ee53 * ee57 / ee28 + ee42 / ee29 - (
+                        ee78 / (ee7 * ee48) +
+                            (ee33 - (1 / (ee7 * ee16) + ee10 / ee46) * ee1) / ee12
+                    )
+                ) * ee41 / ee28 +
+                    (
+                    (
+                        1 / (ee30 * ee5^(1 + ee88)) +
+                            ee33
+                    ) * ee1 * ee10 / xi - ee33
+                ) * ee1 / ee30
+            ) / ee2
+        )
         h14 = 0.5 * (yj * ee57 * ee31 / (ee28 * ee2))
-        h22 = -((((ee77 / ee27 + ee20 * ee81 / (xi * ee5^((ee18 -
-            2) * ee1 / xi))) * ee14 * ee7 / ee1 + (ee55^2 / ee28 -
-            2 / ee27) * ee81 / xi - ee77 / ee12) * ee41 / ee28 + ee71 / xi -
-            (((ee71 / ee12 + ee10 * ee61 / xi) / xi + yj * ((ee84 - ee10 / (xi * ee29)) / xi +
-            ee95) / ee2) / ee49 + (ee36 / ee5^((ee1 - 2) / xi) +
-            ee1 / (ee30 * ee5^(2 * ee43))) * ee61^2 / xi) * ee1 / ee30) / xi +
-            yj * (1 / ee66 + ee94) / ee39)
-        h23 = -((((((ee87 * ee10 / xi + yj * (ee86 - ee33) / ee2) / ee27 -
-            ee72 * ee35 / xi) * ee7 / ee1 + ee38 * ee35 / ee27) * ee14 +
-            (ee53 * ee55 / ee28 + ee42 / ee27 - ee78 / ee79) * ee35 - ((ee23 -
-            ee75) * ee10 / xi - (ee1 * ee35 / ee7 + yj * ee73 / ee2)) / ee12) * ee41 / ee28 -
-            (ee83 - (1 / (ee30 * ee5^ee80) + ee83) * ee1 * ee10 / xi) * ee1 * ee61 / ee30) / xi)
+        h22 = -(
+            (
+                (
+                    (
+                        ee77 / ee27 + ee20 * ee81 / (
+                            xi * ee5^(
+                                (
+                                    ee18 -
+                                        2
+                                ) * ee1 / xi
+                            )
+                        )
+                    ) * ee14 * ee7 / ee1 + (
+                        ee55^2 / ee28 -
+                            2 / ee27
+                    ) * ee81 / xi - ee77 / ee12
+                ) * ee41 / ee28 + ee71 / xi -
+                    (
+                    (
+                        (ee71 / ee12 + ee10 * ee61 / xi) / xi + yj * (
+                            (ee84 - ee10 / (xi * ee29)) / xi +
+                                ee95
+                        ) / ee2
+                    ) / ee49 + (
+                        ee36 / ee5^((ee1 - 2) / xi) +
+                            ee1 / (ee30 * ee5^(2 * ee43))
+                    ) * ee61^2 / xi
+                ) * ee1 / ee30
+            ) / xi +
+                yj * (1 / ee66 + ee94) / ee39
+        )
+        h23 = -(
+            (
+                (
+                    (
+                        (
+                            (ee87 * ee10 / xi + yj * (ee86 - ee33) / ee2) / ee27 -
+                                ee72 * ee35 / xi
+                        ) * ee7 / ee1 + ee38 * ee35 / ee27
+                    ) * ee14 +
+                        (ee53 * ee55 / ee28 + ee42 / ee27 - ee78 / ee79) * ee35 - (
+                        (
+                            ee23 -
+                                ee75
+                        ) * ee10 / xi - (ee1 * ee35 / ee7 + yj * ee73 / ee2)
+                    ) / ee12
+                ) * ee41 / ee28 -
+                    (ee83 - (1 / (ee30 * ee5^ee80) + ee83) * ee1 * ee10 / xi) * ee1 * ee61 / ee30
+            ) / xi
+        )
         h24 = 0.5 * (ee55 * ee31 * ee35 / (xi * ee28))
-        h33 = (((1 / (ee30 * ee5^ee88) + ee23) * ee1 * ee10 / xi -
-            ee23) * ee10 / ee91 - (1 - ee1 / ee7) / ee7) * ee1 - (ee53^2 / ee28 +
-            ((ee23 - ee42 * ee1) * ee10 / xi + (ee23 -
-            (2 / ee11 + ee24) * ee1) / ee7) / ee12 + 2 * (ee38 * ee42 * ee1 / ee79) -
-            ((ee87 / ee27 - ee72 / ee21) * ee7 * ee10 / xi + (1 + ee74 -
-            2 * ee7) / ee12) * ee14 / ee1) * ee41 / ee28
+        h33 = (
+            (
+                (1 / (ee30 * ee5^ee88) + ee23) * ee1 * ee10 / xi -
+                    ee23
+            ) * ee10 / ee91 - (1 - ee1 / ee7) / ee7
+        ) * ee1 - (
+            ee53^2 / ee28 +
+                (
+                (ee23 - ee42 * ee1) * ee10 / xi + (
+                    ee23 -
+                        (2 / ee11 + ee24) * ee1
+                ) / ee7
+            ) / ee12 + 2 * (ee38 * ee42 * ee1 / ee79) -
+                (
+                (ee87 / ee27 - ee72 / ee21) * ee7 * ee10 / xi + (
+                    1 + ee74 -
+                        2 * ee7
+                ) / ee12
+            ) * ee14 / ee1
+        ) * ee41 / ee28
         h34 = 0.5 * (ee53 * ee31 / ee28)
         h44 = -ee82
 
         # Assign in Julia column-major order: H11, H12, H22, H13, H23, H33, H14, H24, H34, H44
-        out[j, 5]  = h11
-        out[j, 6]  = h12
-        out[j, 7]  = h22
-        out[j, 8]  = h13
-        out[j, 9]  = h23
+        out[j, 5] = h11
+        out[j, 6] = h12
+        out[j, 7] = h22
+        out[j, 8] = h13
+        out[j, 9] = h23
         out[j, 10] = h33
         out[j, 11] = h14
         out[j, 12] = h24
@@ -694,20 +860,26 @@ end
 # nll_derivs! overrides using hand-coded exact derivatives
 # ============================================================================
 
-function nll_derivs!(::EGPD1Family, out::Matrix{Float64}, y::AbstractVector,
-                     η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        ::EGPD1Family, out::Matrix{Float64}, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     egpd1_nll_derivs_exact!(out, y, η_list[1], η_list[2], η_list[3])
     return out
 end
 
-function nll_derivs!(::EGPD3Family, out::Matrix{Float64}, y::AbstractVector,
-                     η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        ::EGPD3Family, out::Matrix{Float64}, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     egpd3_nll_derivs_exact!(out, y, η_list[1], η_list[2], η_list[3])
     return out
 end
 
-function nll_derivs!(::EGPD4Family, out::Matrix{Float64}, y::AbstractVector,
-                     η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        ::EGPD4Family, out::Matrix{Float64}, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     egpd4_nll_derivs_exact!(out, y, η_list[1], η_list[2], η_list[3], η_list[4])
     return out
 end

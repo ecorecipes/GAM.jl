@@ -33,7 +33,7 @@ using LinearAlgebra: diag
         X_col = GAM.smooth_matrix(sm)
         x_orig = _extract_x(m, sm)
         x_lo, x_hi = extrema(x_orig)
-        x_grid = range(x_lo, x_hi; length=gp.n_grid) |> collect
+        x_grid = range(x_lo, x_hi; length = gp.n_grid) |> collect
 
         newdata = NamedTuple{(var,)}((x_grid,))
         X_pred = GAM.predict_matrix(sm, newdata)
@@ -42,7 +42,7 @@ using LinearAlgebra: diag
         @series begin
             subplot := panel
             xguide --> string(var)
-            yguide --> string("s(", var, ",", round(m.edf[si]; digits=1), ")")
+            yguide --> string("s(", var, ",", round(m.edf[si]; digits = 1), ")")
             seriestype := :line
             linewidth --> 2
             linecolor --> :steelblue
@@ -86,7 +86,7 @@ end
 # ─── GamModel recipe (convenience) ──────────────────────────────────────────
 
 @recipe function f(m::GAM.GamModel)
-    GAM.gamplot(m; se=true, residuals=false)
+    GAM.gamplot(m; se = true, residuals = false)
 end
 
 # ─── 2D contour plot recipe ─────────────────────────────────────────────────
@@ -119,7 +119,7 @@ end
     seriestype --> :contourf
     xguide --> string(var1)
     yguide --> string(var2)
-    title --> "$(spec.label), edf=$(round(m.edf[gcp.select]; digits=1))"
+    title --> "$(spec.label), edf=$(round(m.edf[gcp.select]; digits = 1))"
     colorbar_title --> "Effect"
     fillalpha --> 0.8
     # Plots' contour expects z[j, i] over (x[i], y[j]): transpose so rows
@@ -260,7 +260,7 @@ end
         seriestype := :line
         linecolor --> :red
         linewidth --> 1
-        rng = range(minimum(ad.qq_theoretical), maximum(ad.qq_theoretical); length=2)
+        rng = range(minimum(ad.qq_theoretical), maximum(ad.qq_theoretical); length = 2)
         collect(rng), collect(rng)
     end
 
@@ -316,7 +316,7 @@ end
         seriestype := :line
         linecolor --> :red
         linewidth --> 1
-        rng = range(minimum(ad.fitted), maximum(ad.fitted); length=2)
+        rng = range(minimum(ad.fitted), maximum(ad.fitted); length = 2)
         collect(rng), collect(rng)
     end
 end

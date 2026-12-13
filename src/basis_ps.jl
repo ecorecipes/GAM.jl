@@ -100,8 +100,10 @@ so `m = 2` gives a cubic spline with a second-order difference penalty.
 mgcv's `bs="ps"` accepts a two-element `m` to decouple them; that is not
 currently supported here.
 """
-function _smooth_construct(::PSpline, spec::SmoothSpec, data, user_knots;
-    absorb_cons::Bool = true)
+function _smooth_construct(
+        ::PSpline, spec::SmoothSpec, data, user_knots;
+        absorb_cons::Bool = true
+    )
     length(spec.term_vars) == 1 ||
         throw(ArgumentError("P-splines only support 1d smooths"))
     var = spec.term_vars[1]
@@ -154,8 +156,10 @@ function _smooth_construct(::PSpline, spec::SmoothSpec, data, user_knots;
     )
 end
 
-function _smooth_construct(::BSplineBasis, spec::SmoothSpec, data, user_knots;
-    absorb_cons::Bool = true)
+function _smooth_construct(
+        ::BSplineBasis, spec::SmoothSpec, data, user_knots;
+        absorb_cons::Bool = true
+    )
     # B-spline basis with integrated squared derivative penalty
     length(spec.term_vars) == 1 ||
         throw(ArgumentError("B-splines only support 1d smooths"))
@@ -211,8 +215,10 @@ grid. (The integrand is piecewise polynomial, so this is an approximation
 to the exact banded penalty mgcv computes; the grid is fine enough that the
 error is negligible relative to smoothing-parameter scales.)
 """
-function _derivative_penalty(knots::Vector{Float64}, order::Int,
-    deriv_order::Int, n_basis::Int)
+function _derivative_penalty(
+        knots::Vector{Float64}, order::Int,
+        deriv_order::Int, n_basis::Int
+    )
     # Use a fine grid for numerical integration
     lo = knots[order]
     hi = knots[end - order + 1]
@@ -240,8 +246,10 @@ end
 Evaluate the deriv_order-th derivative of all n_basis B-splines at point x.
 Uses the recursive derivative formula for B-splines.
 """
-function _bspline_deriv_at(x::Float64, knots::Vector{Float64},
-    order::Int, deriv_order::Int, n_basis::Int)
+function _bspline_deriv_at(
+        x::Float64, knots::Vector{Float64},
+        order::Int, deriv_order::Int, n_basis::Int
+    )
     if deriv_order == 0
         return vec(_bspline_basis([x], knots, order))
     end
@@ -272,8 +280,10 @@ value and exact first derivative at the boundary (mgcv's
 `Predict.matrix.pspline.smooth` behaviour). Inside the interval this is
 identical to `_bspline_basis`.
 """
-function _bspline_basis_extrap(x::AbstractVector{<:Real}, knots::Vector{Float64},
-    order::Int)
+function _bspline_basis_extrap(
+        x::AbstractVector{<:Real}, knots::Vector{Float64},
+        order::Int
+    )
     n = length(x)
     n_basis = length(knots) - order
     lo = knots[order]
@@ -308,8 +318,10 @@ function _bspline_basis_extrap(x::AbstractVector{<:Real}, knots::Vector{Float64}
     return X
 end
 
-function _predict_matrix(::Union{PSpline, BSplineBasis},
-    smooth::ConstructedSmooth, newdata)
+function _predict_matrix(
+        ::Union{PSpline, BSplineBasis},
+        smooth::ConstructedSmooth, newdata
+    )
     var = smooth.spec.term_vars[1]
     x_new = Float64.(Tables.getcolumn(newdata, var))
     knots = smooth.knots
@@ -352,8 +364,10 @@ function _cyclic_diff_penalty(k::Int, d::Int)
     return D' * D
 end
 
-function _smooth_construct(::CyclicPSpline, spec::SmoothSpec, data, user_knots;
-    absorb_cons::Bool = true)
+function _smooth_construct(
+        ::CyclicPSpline, spec::SmoothSpec, data, user_knots;
+        absorb_cons::Bool = true
+    )
     length(spec.term_vars) == 1 ||
         throw(ArgumentError("Cyclic P-splines only support 1d smooths"))
     var = spec.term_vars[1]
@@ -366,8 +380,11 @@ function _smooth_construct(::CyclicPSpline, spec::SmoothSpec, data, user_knots;
     degree = spline_order - 1
 
     ndx = k  # number of intervals = number of basis functions after wrapping
-    ndx >= 2 || throw(ArgumentError(
-        "k=$k too small for cyclic P-spline (need k ≥ 2)"))
+    ndx >= 2 || throw(
+        ArgumentError(
+            "k=$k too small for cyclic P-spline (need k ≥ 2)"
+        )
+    )
 
     lo, hi = minimum(x), maximum(x)
     period = hi - lo

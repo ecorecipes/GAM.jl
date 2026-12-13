@@ -8,17 +8,17 @@ using Random
         # Drop column/row 2 → should give Cholesky of A[[1,3],[1,3]]
         R_drop = GAM.choldrop(R, 2)
         A_sub = A[[1, 3], [1, 3]]
-        @test R_drop' * R_drop ≈ A_sub atol = 1e-10
+        @test R_drop' * R_drop ≈ A_sub atol = 1.0e-10
 
         # Drop column 1
         R_drop1 = GAM.choldrop(R, 1)
         A_sub1 = A[[2, 3], [2, 3]]
-        @test R_drop1' * R_drop1 ≈ A_sub1 atol = 1e-10
+        @test R_drop1' * R_drop1 ≈ A_sub1 atol = 1.0e-10
 
         # Drop last column
         R_drop3 = GAM.choldrop(R, 3)
         A_sub3 = A[[1, 2], [1, 2]]
-        @test R_drop3' * R_drop3 ≈ A_sub3 atol = 1e-10
+        @test R_drop3' * R_drop3 ≈ A_sub3 atol = 1.0e-10
 
         # Larger matrix. `rng` was previously undefined in this file and the
         # test only ran because another included file leaked a global of that
@@ -32,7 +32,7 @@ using Random
             R_dk = GAM.choldrop(R_big, k)
             idx = [1:(k - 1); (k + 1):n]
             A_dk = A_big[idx, idx]
-            @test R_dk' * R_dk ≈ A_dk atol = 1e-8
+            @test R_dk' * R_dk ≈ A_dk atol = 1.0e-8
         end
     end
 
@@ -78,7 +78,7 @@ using Random
         @test size(B) == (3, 3)
         @test size(Bi) == (3, 3)
         # B * Bi should be identity
-        @test B * Bi ≈ I(3) atol = 1e-10
+        @test B * Bi ≈ I(3) atol = 1.0e-10
 
         # First rows of B should be A
         @test B[1:2, :] ≈ A
@@ -169,8 +169,10 @@ using Random
         y = Float64[rand(rng_g, Poisson(m)) for m in mu_true]
         df = DataFrame(x = x, y = y)
 
-        m = gam(@formulak(y ~ s(x, k = 8, bs = :cr)), df;
-            family = Poisson(), link = LogLink())
+        m = gam(
+            @formulak(y ~ s(x, k = 8, bs = :cr)), df;
+            family = Poisson(), link = LogLink()
+        )
 
         result = ginla(m; A = [1, 2], nk = 10, nb = 40, approx = 1)
 

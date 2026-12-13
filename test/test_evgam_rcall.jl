@@ -36,7 +36,7 @@ using StatsAPI: fitted
         y_r = rcopy(R"y")
 
         # Fit in Julia with same data
-        df = DataFrame(y=Float64.(y_r))
+        df = DataFrame(y = Float64.(y_r))
         m_j = evgam(
             [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
             df, GEVFamily()
@@ -46,14 +46,14 @@ using StatsAPI: fitted
         @test length(m_j.coefficients) == 3
 
         # Location
-        @test m_j.coefficients[1] ≈ coef_r[1] atol=0.1
+        @test m_j.coefficients[1] ≈ coef_r[1] atol = 0.1
         # Log-scale
-        @test param_coef(m_j, 2)[1] ≈ coef_r[2] atol=0.1
+        @test param_coef(m_j, 2)[1] ≈ coef_r[2] atol = 0.1
         # Shape
-        @test param_coef(m_j, 3)[1] ≈ coef_r[3] atol=0.1
+        @test param_coef(m_j, 3)[1] ≈ coef_r[3] atol = 0.1
 
         # NLL should be very close (both are MLE)
-        @test m_j.nll ≈ nll_r atol=0.5
+        @test m_j.nll ≈ nll_r atol = 0.5
     end
 
     # ================================================================
@@ -79,11 +79,13 @@ using StatsAPI: fitted
         y_r = rcopy(R"dat$y")
         x_r = rcopy(R"dat$x")
 
-        df = DataFrame(y=Float64.(y_r), x=Float64.(x_r))
+        df = DataFrame(y = Float64.(y_r), x = Float64.(x_r))
         m_j = evgam(
-            [@formulak(y ~ s(x, bs=:cr, k=10)),
-             @formulak(y ~ 1),
-             @formulak(y ~ 1)],
+            [
+                @formulak(y ~ s(x, bs = :cr, k = 10)),
+                @formulak(y ~ 1),
+                @formulak(y ~ 1),
+            ],
             df, GEVFamily()
         )
 
@@ -93,8 +95,8 @@ using StatsAPI: fitted
         @test abs(m_j.nll - nll_r) / abs(nll_r) < 0.05
 
         # Log-scale and shape should agree
-        @test param_coef(m_j, 2)[1] ≈ coef_r[end-1] atol=0.15
-        @test param_coef(m_j, 3)[1] ≈ coef_r[end] atol=0.15
+        @test param_coef(m_j, 2)[1] ≈ coef_r[end - 1] atol = 0.15
+        @test param_coef(m_j, 3)[1] ≈ coef_r[end] atol = 0.15
     end
 
     # ================================================================
@@ -120,7 +122,7 @@ using StatsAPI: fitted
         nll_r = rcopy(R"nll_r")
         y_r = rcopy(R"y")
 
-        df = DataFrame(y=Float64.(y_r))
+        df = DataFrame(y = Float64.(y_r))
         m_j = evgam(
             [@formulak(y ~ 1), @formulak(y ~ 1)],
             df, GPDFamily()
@@ -129,11 +131,11 @@ using StatsAPI: fitted
         @test length(m_j.coefficients) == 2
 
         # Log-scale
-        @test param_coef(m_j, 1)[1] ≈ coef_r[1] atol=0.1
+        @test param_coef(m_j, 1)[1] ≈ coef_r[1] atol = 0.1
         # Shape
-        @test param_coef(m_j, 2)[1] ≈ coef_r[2] atol=0.1
+        @test param_coef(m_j, 2)[1] ≈ coef_r[2] atol = 0.1
 
-        @test m_j.nll ≈ nll_r atol=0.5
+        @test m_j.nll ≈ nll_r atol = 0.5
     end
 
     # ================================================================
@@ -158,10 +160,12 @@ using StatsAPI: fitted
         y_r = rcopy(R"dat$y")
         x_r = rcopy(R"dat$x")
 
-        df = DataFrame(y=Float64.(y_r), x=Float64.(x_r))
+        df = DataFrame(y = Float64.(y_r), x = Float64.(x_r))
         m_j = evgam(
-            [@formulak(y ~ s(x, bs=:cr, k=8)),
-             @formulak(y ~ 1)],
+            [
+                @formulak(y ~ s(x, bs = :cr, k = 8)),
+                @formulak(y ~ 1),
+            ],
             df, GPDFamily()
         )
 
@@ -171,7 +175,7 @@ using StatsAPI: fitted
         @test abs(m_j.nll - nll_r) / abs(nll_r) < 0.05
 
         # Shape should agree well
-        @test param_coef(m_j, 2)[1] ≈ coef_r[end] atol=0.15
+        @test param_coef(m_j, 2)[1] ≈ coef_r[end] atol = 0.15
     end
 
     # ================================================================
@@ -193,7 +197,7 @@ using StatsAPI: fitted
         η = [fill(2.0, 5), fill(0.3, 5), fill(0.15, 5)]
         nll_j = nll_total(fam, y, η)
 
-        @test nll_j ≈ nll_r atol=1e-8
+        @test nll_j ≈ nll_r atol = 1.0e-8
     end
 
     # ================================================================
@@ -214,7 +218,7 @@ using StatsAPI: fitted
         η = [fill(0.2, 5), fill(0.2, 5)]
         nll_j = nll_total(fam, y, η)
 
-        @test nll_j ≈ nll_r atol=1e-8
+        @test nll_j ≈ nll_r atol = 1.0e-8
     end
     # ── Round-4 parity: fitted GEV location curve vs evgam ─────────────────
     # Measured: elementwise max-abs 1.85e-4, cor 1.000000 on the fitted
@@ -227,18 +231,24 @@ using StatsAPI: fitted
         xe = rand(rng, n)
         muloc = 2.0 .+ sin.(2π .* xe)
         ye = [rand(rng, GeneralizedExtremeValue(m, 0.8, 0.1)) for m in muloc]
-        dfe = (y=ye, x=xe)
-        me = evgam([GAM.@formula(y ~ s(x, k=8, bs=:cr)), GAM.@formula(y ~ 1),
-                    GAM.@formula(y ~ 1)], dfe, GEVFamily())
+        dfe = (y = ye, x = xe)
+        me = evgam(
+            [
+                GAM.@formula(y ~ s(x, k = 8, bs = :cr)), GAM.@formula(y ~ 1),
+                GAM.@formula(y ~ 1),
+            ], dfe, GEVFamily()
+        )
         eta_loc_j = param_eta(me, 1)
         @rput ye xe
-        RCall.reval("""
-        dre <- data.frame(y=ye, x=xe)
-        mre <- evgam(list(y ~ s(x, k=8, bs="cr"), ~1, ~1), data=dre, family="gev")
-        eta_loc_r <- as.vector(predict(mre)[,1])
-        """)
+        RCall.reval(
+            """
+            dre <- data.frame(y=ye, x=xe)
+            mre <- evgam(list(y ~ s(x, k=8, bs="cr"), ~1, ~1), data=dre, family="gev")
+            eta_loc_r <- as.vector(predict(mre)[,1])
+            """
+        )
         eta_loc_r = rcopy(Vector{Float64}, R"eta_loc_r")
-        @test maximum(abs.(eta_loc_j .- eta_loc_r)) < 5e-3
+        @test maximum(abs.(eta_loc_j .- eta_loc_r)) < 5.0e-3
         @test cor(eta_loc_j, eta_loc_r) > 0.9999
     end
 end
@@ -256,21 +266,27 @@ end
     y = off .+ sin.(2π .* x) .+ 0.25 .* randn(rng, n)
     df = (y = y, x = x)
 
-    m_jl = gamlss([GAM.@formulak(y ~ s(x, k = 12, bs = :cr)),
-                   GAM.@formulak(y ~ 1)],
-                  df, GaussianLS(); offset = off)
+    m_jl = gamlss(
+        [
+            GAM.@formulak(y ~ s(x, k = 12, bs = :cr)),
+            GAM.@formulak(y ~ 1),
+        ],
+        df, GaussianLS(); offset = off
+    )
     eta_jl = m_jl.fitted_eta[1]
 
     @rput y x off
-    RCall.reval("""
-    suppressMessages(library(mgcv))
-    d_off <- data.frame(y = y, x = x, off = off)
-    m_r_off <- gam(list(y ~ s(x, k = 12, bs = "cr") + offset(off), ~ 1),
-                   family = gaulss(), data = d_off, method = "REML")
-    fit_r_off <- fitted(m_r_off)[, 1]
-    """)
+    RCall.reval(
+        """
+        suppressMessages(library(mgcv))
+        d_off <- data.frame(y = y, x = x, off = off)
+        m_r_off <- gam(list(y ~ s(x, k = 12, bs = "cr") + offset(off), ~ 1),
+                       family = gaulss(), data = d_off, method = "REML")
+        fit_r_off <- fitted(m_r_off)[, 1]
+        """
+    )
     fit_r = rcopy(Vector{Float64}, R"fit_r_off")
 
-    @test maximum(abs.(eta_jl .- fit_r)) < 5e-4      # ~25× observed 2.1e-5
+    @test maximum(abs.(eta_jl .- fit_r)) < 5.0e-4      # ~25× observed 2.1e-5
     @test cor(eta_jl, fit_r) > 0.99999
 end

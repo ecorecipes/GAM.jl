@@ -16,7 +16,7 @@
 
         # Identical to @formulak
         m_g = gam(@formulak(y ~ s(x)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "@formula diverts keyword smooth syntax to @formulak" begin
@@ -34,7 +34,7 @@
         m_kw = gam(f_kw, df)
         m_k = gam(f_k, df)
         @test coefnames(m_kw) == coefnames(m_k)
-        @test coef(m_kw) ≈ coef(m_k) atol = 1e-10
+        @test coef(m_kw) ≈ coef(m_k) atol = 1.0e-10
     end
 
     @testset "s(x, k) positional k" begin
@@ -42,7 +42,7 @@
         @test length(coef(m)) == 20
 
         m_g = gam(@formulak(y ~ s(x, k = 20)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "Multiple smooths" begin
@@ -50,7 +50,7 @@
         @test length(coef(m)) == 19  # 1 intercept + 9 + 9
 
         m_g = gam(@formulak(y ~ s(x) + s(x2)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "Parametric + smooth" begin
@@ -72,9 +72,9 @@
         X_new = predict_matrix(m.smooths[1], newdf)
         X_new_g = predict_matrix(m_g.smooths[1], newdf)
 
-        @test pred ≈ X_new * coef(m) atol = 1e-8
-        @test pred_g ≈ X_new_g * coef(m_g) atol = 1e-8
-        @test pred ≈ pred_g atol = 1e-8
+        @test pred ≈ X_new * coef(m) atol = 1.0e-8
+        @test pred_g ≈ X_new_g * coef(m_g) atol = 1.0e-8
+        @test pred ≈ pred_g atol = 1.0e-8
     end
 
     @testset "Parametric terms affect prediction" begin
@@ -99,32 +99,32 @@
             predict_matrix(m_g.smooths[1], newdf),
         )
 
-        @test pred ≈ vec(X_new * coef(m)) atol = 1e-8
-        @test pred_g ≈ vec(X_new_g * coef(m_g)) atol = 1e-8
+        @test pred ≈ vec(X_new * coef(m)) atol = 1.0e-8
+        @test pred_g ≈ vec(X_new_g * coef(m_g)) atol = 1.0e-8
         @test pred[1] != pred[3]
-        @test pred ≈ pred_g atol = 1e-8
+        @test pred ≈ pred_g atol = 1.0e-8
     end
 
     @testset "Basis-type aliases" begin
         # cr()
         m_cr = gam(@formula(y ~ cr(x)), df)
         m_cr_g = gam(@formulak(y ~ s(x, bs = :cr)), df)
-        @test isapprox(coef(m_cr), coef(m_cr_g), atol = 1e-10)
+        @test isapprox(coef(m_cr), coef(m_cr_g), atol = 1.0e-10)
 
         # cr(x, 20)
         m_cr20 = gam(@formula(y ~ cr(x, 20)), df)
         m_cr20_g = gam(@formulak(y ~ s(x, bs = :cr, k = 20)), df)
-        @test isapprox(coef(m_cr20), coef(m_cr20_g), atol = 1e-10)
+        @test isapprox(coef(m_cr20), coef(m_cr20_g), atol = 1.0e-10)
 
         # tp()
         m_tp = gam(@formula(y ~ tp(x, 15)), df)
         m_tp_g = gam(@formulak(y ~ s(x, bs = :tp, k = 15)), df)
-        @test isapprox(coef(m_tp), coef(m_tp_g), atol = 1e-10)
+        @test isapprox(coef(m_tp), coef(m_tp_g), atol = 1.0e-10)
 
         # ps()
         m_ps = gam(@formula(y ~ ps(x)), df)
         m_ps_g = gam(@formulak(y ~ s(x, bs = :ps)), df)
-        @test isapprox(coef(m_ps), coef(m_ps_g), atol = 1e-10)
+        @test isapprox(coef(m_ps), coef(m_ps_g), atol = 1.0e-10)
 
         # ts() — thin plate with shrinkage
         m_ts = gam(@formula(y ~ ts(x)), df)
@@ -142,19 +142,19 @@
     @testset "te() in @formula" begin
         m = gam(@formula(y ~ te(x, x2)), df)
         m_g = gam(@formulak(y ~ te(x, x2)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "ti() in @formula" begin
         m = gam(@formula(y ~ ti(x, x2)), df)
         m_g = gam(@formulak(y ~ ti(x, x2)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "t2() in @formula" begin
         m = gam(@formula(y ~ t2(x, x2)), df)
         m_g = gam(@formulak(y ~ t2(x, x2)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "te() with positional k" begin
@@ -162,7 +162,7 @@
         # SAME value. Under mgcv's per-marginal semantics that is 8×8 = 64.
         m = gam(@formula(y ~ te(x, x2, 8)), df)
         m_g = gam(@formulak(y ~ te(x, x2, k = 8)), df)
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "Smooth + tensor product" begin
@@ -185,7 +185,7 @@
 
         m = gam(@formula(count ~ s(x)), df; family = Poisson())
         m_g = gam(@formulak(count ~ s(x)), df; family = Poisson())
-        @test isapprox(coef(m), coef(m_g), atol = 1e-10)
+        @test isapprox(coef(m), coef(m_g), atol = 1.0e-10)
     end
 
     @testset "apply_schema pipeline" begin

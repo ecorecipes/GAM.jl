@@ -43,7 +43,7 @@
 
             Xrec = GAM.reconstruct_dense(rep, base_sm.X)
             @test size(Xrec) == size(sm_dense.X)
-            @test maximum(abs, Xrec .- sm_dense.X) < 1e-15
+            @test maximum(abs, Xrec .- sm_dense.X) < 1.0e-15
             # Every row lands in exactly one block, so the sparsity pattern
             # must agree too — not just the values.
             @test (Xrec .!= 0.0) == (sm_dense.X .!= 0.0)
@@ -70,8 +70,9 @@
         dfp = df[perm, :]
         sm_dense = smooth_construct(GAM.s(:x; k = 8, bs = :cr, by = :f), dfp)
         base_sm, rep = GAM.by_marginal_representation(
-            GAM.s(:x; k = 8, bs = :cr, by = :f), dfp)
-        @test maximum(abs, GAM.reconstruct_dense(rep, base_sm.X) .- sm_dense.X) < 1e-15
+            GAM.s(:x; k = 8, bs = :cr, by = :f), dfp
+        )
+        @test maximum(abs, GAM.reconstruct_dense(rep, base_sm.X) .- sm_dense.X) < 1.0e-15
     end
 
     @testset "unseen level yields a zero row" begin
@@ -126,7 +127,8 @@
         spec_dense = GAM.s(:x; k = 8, bs = :cr, by = :f)
         sm_dense = smooth_construct(spec_dense, df)
         base_sm, _ = GAM.by_marginal_representation(
-            GAM.s(:x; k = 8, bs = :cr, by = :f), df)
+            GAM.s(:x; k = 8, bs = :cr, by = :f), df
+        )
         k_eff = size(base_sm.X, 2)
 
         @test length(sm_dense.S) == L * length(base_sm.S)
@@ -143,8 +145,10 @@
         @test sum(Sw) ≈ kron(Matrix{Float64}(I, L, L), base_sm.S[1])
         # And the exported accessor keeps its documented block-width contract
         # (it silently returned narrow matrices before being routed).
-        @test all(size(Si) == (k_eff * L, k_eff * L)
-                  for Si in GAM.penalty_matrix(sm_dense))
+        @test all(
+            size(Si) == (k_eff * L, k_eff * L)
+                for Si in GAM.penalty_matrix(sm_dense)
+        )
     end
 
     @testset "total_penalty tiles narrow sub-penalties via offsets" begin
@@ -165,7 +169,7 @@
         block = GAM.PenaltyBlock(wide, k_small * L, 1, k_small * L)
         setup = GAM.PenaltySetup([block], zeros(L), falses(L))
         @test GAM.total_penalty(setup, zeros(L), k_small * L) ≈
-              kron(Matrix{Float64}(I, L, L), S_k)
+            kron(Matrix{Float64}(I, L, L), S_k)
 
         # Narrow sub-penalties without offsets used to be accepted silently:
         # the accumulation loop is `@inbounds`, so it read past the end of
@@ -173,7 +177,8 @@
         # a construction-time error, so it is assertable rather than UB.
         narrow = [copy(S_k) for _ in 1:L]
         @test_throws DimensionMismatch GAM.PenaltyBlock(
-            narrow, k_small * L, 1, k_small * L)
+            narrow, k_small * L, 1, k_small * L
+        )
 
         # With explicit offsets the narrow form is exact, not approximate:
         # elementwise equal to the materialised I_L ⊗ S_k.
@@ -181,6 +186,6 @@
         blk_narrow = GAM.PenaltyBlock(narrow, k_small * L, 1, k_small * L, offs)
         setup_narrow = GAM.PenaltySetup([blk_narrow], zeros(L), falses(L))
         @test GAM.total_penalty(setup_narrow, zeros(L), k_small * L) ==
-              GAM.total_penalty(setup, zeros(L), k_small * L)
+            GAM.total_penalty(setup, zeros(L), k_small * L)
     end
 end

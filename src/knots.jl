@@ -48,16 +48,21 @@ observations sit strictly inside the outer interior knots.
 If `user_knots` is supplied it is used as the interior knot sequence
 (no range extension is applied to user knots).
 """
-function _bspline_knot_vector(x::AbstractVector{<:Real}, k::Int, m2::Int;
-    user_knots = nothing, extend_frac::Float64 = 0.001)
+function _bspline_knot_vector(
+        x::AbstractVector{<:Real}, k::Int, m2::Int;
+        user_knots = nothing, extend_frac::Float64 = 0.001
+    )
     nk = k - m2 + 1
-    nk >= 2 || throw(ArgumentError(
-        "k=$k too small for B-spline of degree $m2 (need k ≥ $(m2 + 1))"))
+    nk >= 2 || throw(
+        ArgumentError(
+            "k=$k too small for B-spline of degree $m2 (need k ≥ $(m2 + 1))"
+        )
+    )
 
     if user_knots !== nothing
         interior = Float64.(user_knots)
         dk = length(interior) > 1 ? interior[2] - interior[1] :
-             (maximum(x) - minimum(x))
+            (maximum(x) - minimum(x))
         return vcat(
             [interior[1] - dk * i for i in m2:-1:1],
             interior,

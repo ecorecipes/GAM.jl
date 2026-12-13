@@ -4,34 +4,34 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
 
     @testset "Softplus and derivatives" begin
         # softplus(0) = log(2) ≈ 0.6931
-        @test GAM.softplus(0.0) ≈ log(2) atol = 1e-12
+        @test GAM.softplus(0.0) ≈ log(2) atol = 1.0e-12
         # softplus(x) → x for large x
-        @test GAM.softplus(100.0) ≈ 100.0 atol = 1e-6
+        @test GAM.softplus(100.0) ≈ 100.0 atol = 1.0e-6
         # softplus(x) → exp(x) for very negative x
-        @test GAM.softplus(-100.0) ≈ 0.0 atol = 1e-30
+        @test GAM.softplus(-100.0) ≈ 0.0 atol = 1.0e-30
         # Always positive
         @test GAM.softplus(-10.0) > 0.0
 
         # First derivative: sigmoid
-        @test GAM.softplus_d1(0.0) ≈ 0.5 atol = 1e-12
-        @test GAM.softplus_d1(100.0) ≈ 1.0 atol = 1e-6
-        @test GAM.softplus_d1(-100.0) ≈ 0.0 atol = 1e-30
+        @test GAM.softplus_d1(0.0) ≈ 0.5 atol = 1.0e-12
+        @test GAM.softplus_d1(100.0) ≈ 1.0 atol = 1.0e-6
+        @test GAM.softplus_d1(-100.0) ≈ 0.0 atol = 1.0e-30
 
         # Second derivative
-        @test GAM.softplus_d2(0.0) ≈ 0.25 atol = 1e-12
-        @test GAM.softplus_d2(100.0) ≈ 0.0 atol = 1e-6
+        @test GAM.softplus_d2(0.0) ≈ 0.25 atol = 1.0e-12
+        @test GAM.softplus_d2(100.0) ≈ 0.0 atol = 1.0e-6
 
         # Third derivative
-        @test GAM.softplus_d3(0.0) ≈ 0.0 atol = 1e-12  # inflection point
+        @test GAM.softplus_d3(0.0) ≈ 0.0 atol = 1.0e-12  # inflection point
 
         # Check derivatives numerically
-        h = 1e-7
+        h = 1.0e-7
         for x in [-5.0, -1.0, 0.0, 1.0, 5.0]
             d1_num = (GAM.softplus(x + h) - GAM.softplus(x - h)) / (2h)
-            @test GAM.softplus_d1(x) ≈ d1_num atol = 1e-5
+            @test GAM.softplus_d1(x) ≈ d1_num atol = 1.0e-5
 
             d2_num = (GAM.softplus_d1(x + h) - GAM.softplus_d1(x - h)) / (2h)
-            @test GAM.softplus_d2(x) ≈ d2_num atol = 1e-4
+            @test GAM.softplus_d2(x) ≈ d2_num atol = 1.0e-4
         end
     end
 
@@ -55,7 +55,7 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
             # Round-trip: invert the transform and recover β exactly.
             # exp⁻¹ = log; softplus⁻¹(y) = log(expm1(y)).
             inv_t = use_softplus ? (y -> log(expm1(y))) : log
-            @test maximum(abs.(inv_t.(beta_t[iv]) .- beta[iv])) < 1e-12
+            @test maximum(abs.(inv_t.(beta_t[iv]) .- beta[iv])) < 1.0e-12
 
             # Cdiag/C1diag must be the actual first/second derivatives of
             # the scalar transform (the round-trip above has pinned
@@ -66,11 +66,14 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
             GAM._update_Cdiag!(Cdiag, C1diag, beta, beta_t, iv, use_softplus)
             T = use_softplus ? GAM.softplus : exp
             for j in iv
-                @test abs(Cdiag[j] -
-                    GAM.ForwardDiff.derivative(T, beta[j])) < 1e-12
+                @test abs(
+                    Cdiag[j] -
+                        GAM.ForwardDiff.derivative(T, beta[j])
+                ) < 1.0e-12
                 d2 = GAM.ForwardDiff.derivative(
-                    b -> GAM.ForwardDiff.derivative(T, b), beta[j])
-                @test abs(C1diag[j] - d2) < 1e-12
+                    b -> GAM.ForwardDiff.derivative(T, b), beta[j]
+                )
+                @test abs(C1diag[j] - d2) < 1.0e-12
             end
             # Unconstrained entries: identity transform, zero curvature
             @test Cdiag[[1, 3, 6]] == [1.0, 1.0, 1.0]
@@ -109,11 +112,13 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         data = DataFrame(x = x)
 
         for (bs, label) in [
-            (:mpi, "mpi"), (:mpd, "mpd"), (:cx, "cx"), (:cv, "cv"),
-            (:micx, "micx"), (:micv, "micv"), (:mdcx, "mdcx"), (:mdcv, "mdcv"),
-        ]
-            spec = GAM.SmoothSpec([:x], GAM.resolve_basis_type(bs), 10, nothing, nothing,
-                nothing, false, nothing, "s(x)")
+                (:mpi, "mpi"), (:mpd, "mpd"), (:cx, "cx"), (:cv, "cv"),
+                (:micx, "micx"), (:micv, "micv"), (:mdcx, "mdcx"), (:mdcv, "mdcv"),
+            ]
+            spec = GAM.SmoothSpec(
+                [:x], GAM.resolve_basis_type(bs), 10, nothing, nothing,
+                nothing, false, nothing, "s(x)"
+            )
             sm = smooth_construct(spec, data)
 
             @test size(sm.X, 1) == n
@@ -142,14 +147,16 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         data = DataFrame(x = x)
 
         for bs in [:mpi, :mpd, :cx, :cv]
-            spec = GAM.SmoothSpec([:x], GAM.resolve_basis_type(bs), 10, nothing, nothing,
-                nothing, false, nothing, "s(x)")
+            spec = GAM.SmoothSpec(
+                [:x], GAM.resolve_basis_type(bs), 10, nothing, nothing,
+                nothing, false, nothing, "s(x)"
+            )
             sm = smooth_construct(spec, data)
 
             # Prediction at same data should give same matrix
             Xp = predict_matrix(sm, data)
             @test size(Xp) == size(sm.X)
-            @test Xp ≈ sm.X atol = 1e-10
+            @test Xp ≈ sm.X atol = 1.0e-10
         end
     end
 
@@ -160,9 +167,15 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         data = DataFrame(x = x, y = randn(n))
 
         # Build model setup with constrained smooth
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.SmoothSpec([:x], GAM.MonoIncBasis(), 10, nothing, nothing,
-                nothing, false, nothing, "s(x)")])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            [
+                GAM.SmoothSpec(
+                    [:x], GAM.MonoIncBasis(), 10, nothing, nothing,
+                    nothing, false, nothing, "s(x)"
+                ),
+            ]
+        )
         y, X, X_para, smooths, n_parametric = GAM.setup_gam(gf, data; family = Normal())
 
         p_ident = GAM.build_p_ident(smooths, n_parametric, size(X, 2))
@@ -184,7 +197,7 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         # Check monotonicity of predictions
         xp = collect(0.01:0.01:0.99)
         pred = StatsAPI.predict(m, DataFrame(x = xp))
-        @test all(diff(pred) .>= -1e-8)  # monotone increasing
+        @test all(diff(pred) .>= -1.0e-8)  # monotone increasing
 
         # Good fit (correlation with true function)
         @test cor(pred, 3.0 .* xp) > 0.99
@@ -202,7 +215,7 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
 
         xp = collect(0.01:0.01:0.99)
         pred = StatsAPI.predict(m, DataFrame(x = xp))
-        @test all(diff(pred) .<= 1e-8)  # monotone decreasing
+        @test all(diff(pred) .<= 1.0e-8)  # monotone decreasing
     end
 
     @testset "SCAM fitting - convex" begin
@@ -222,7 +235,7 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         # is tolerated.
         xp = collect(0.01:0.01:0.99)
         pred = StatsAPI.predict(m, DataFrame(x = xp))
-        @test all(diff(diff(pred)) .>= -1e-8)  # convex
+        @test all(diff(diff(pred)) .>= -1.0e-8)  # convex
     end
 
     @testset "SCAM fitting - concave" begin
@@ -240,7 +253,7 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         # smooth data would also pass — this asserts the actual constraint.
         xp = collect(0.01:0.01:0.99)
         pred = StatsAPI.predict(m, DataFrame(x = xp))
-        @test all(diff(diff(pred)) .<= 1e-8)  # concave
+        @test all(diff(diff(pred)) .<= 1.0e-8)  # concave
     end
 
     @testset "SCAM fitting - combined constraints" begin
@@ -260,24 +273,24 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         m_micx = scam(@formulak(y ~ s(x, bs = :micx, k = 10)), DataFrame(x = x, y = y))
         @test m_micx.deviance_val < 10.0
         p_micx = StatsAPI.predict(m_micx, DataFrame(x = xp))
-        @test all(diff(p_micx) .>= -1e-8)        # increasing
-        @test all(diff(diff(p_micx)) .>= -1e-8)  # convex
+        @test all(diff(p_micx) .>= -1.0e-8)        # increasing
+        @test all(diff(diff(p_micx)) .>= -1.0e-8)  # convex
 
         # Monotone increasing + concave
         y = sqrt.(x) .+ 0.1 .* randn(n)
         m_micv = scam(@formulak(y ~ s(x, bs = :micv, k = 10)), DataFrame(x = x, y = y))
         @test m_micv.deviance_val < 10.0
         p_micv = StatsAPI.predict(m_micv, DataFrame(x = xp))
-        @test all(diff(p_micv) .>= -1e-8)        # increasing
-        @test all(diff(diff(p_micv)) .<= 1e-8)   # concave
+        @test all(diff(p_micv) .>= -1.0e-8)        # increasing
+        @test all(diff(diff(p_micv)) .<= 1.0e-8)   # concave
 
         # Monotone decreasing + concave
         y = -x .^ 2 .+ 0.1 .* randn(n)
         m_mdcv = scam(@formulak(y ~ s(x, bs = :mdcv, k = 10)), DataFrame(x = x, y = y))
         @test m_mdcv.deviance_val < 10.0
         p_mdcv = StatsAPI.predict(m_mdcv, DataFrame(x = xp))
-        @test all(diff(p_mdcv) .<= 1e-8)         # decreasing
-        @test all(diff(diff(p_mdcv)) .<= 1e-8)   # concave
+        @test all(diff(p_mdcv) .<= 1.0e-8)         # decreasing
+        @test all(diff(diff(p_mdcv)) .<= 1.0e-8)   # concave
     end
 
     @testset "SCAM supports parametric terms with constrained smooths" begin
@@ -290,7 +303,7 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
 
         f = @formulak(y ~ z + s(x, bs = :mpi, k = 12))
         # Pin method=:REML so scam() (default :GCV) matches gam()'s routing.
-        m_scam = scam(f, df; method=:REML)
+        m_scam = scam(f, df; method = :REML)
         m_gam = gam(f, df)
 
         @test m_scam.converged
@@ -301,12 +314,12 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         newdf_z = DataFrame(x = fill(0.5, 5), z = [-2.0, -1.0, 0.0, 1.0, 2.0])
         pred_scam_z = StatsAPI.predict(m_scam, newdf_z)
         pred_gam_z = StatsAPI.predict(m_gam, newdf_z)
-        @test pred_scam_z ≈ pred_gam_z atol = 1e-8
+        @test pred_scam_z ≈ pred_gam_z atol = 1.0e-8
         @test all(diff(pred_scam_z) .> 0)
 
         newdf_x = DataFrame(x = collect(range(0.01, 0.99; length = 50)), z = fill(0.0, 50))
         pred_scam_x = StatsAPI.predict(m_scam, newdf_x)
-        @test all(diff(pred_scam_x) .>= -1e-8)
+        @test all(diff(pred_scam_x) .>= -1.0e-8)
     end
 
     @testset "SCAM falls back to GAM for unconstrained smooths" begin
@@ -324,12 +337,12 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
 
     @testset "ScamControl parameters" begin
         ctrl = scam_control()
-        @test ctrl.epsilon == 1e-7
+        @test ctrl.epsilon == 1.0e-7
         @test ctrl.maxit == 200
         @test ctrl.not_exp == false
 
-        ctrl2 = scam_control(epsilon = 1e-5, not_exp = true)
-        @test ctrl2.epsilon == 1e-5
+        ctrl2 = scam_control(epsilon = 1.0e-5, not_exp = true)
+        @test ctrl2.epsilon == 1.0e-5
         @test ctrl2.not_exp == true
     end
 
@@ -340,14 +353,18 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         data = DataFrame(x = x)
 
         # Constrained smooth
-        spec_c = GAM.SmoothSpec([:x], GAM.MonoIncBasis(), 10, nothing, nothing,
-            nothing, false, nothing, "s(x)")
+        spec_c = GAM.SmoothSpec(
+            [:x], GAM.MonoIncBasis(), 10, nothing, nothing,
+            nothing, false, nothing, "s(x)"
+        )
         sm_c = smooth_construct(spec_c, data)
         @test GAM.has_shape_constraints([sm_c])
 
         # Unconstrained smooth
-        spec_u = GAM.SmoothSpec([:x], GAM.CubicSpline(), 10, nothing, nothing,
-            nothing, false, nothing, "s(x)")
+        spec_u = GAM.SmoothSpec(
+            [:x], GAM.CubicSpline(), 10, nothing, nothing,
+            nothing, false, nothing, "s(x)"
+        )
         sm_u = smooth_construct(spec_u, data)
         @test !GAM.has_shape_constraints([sm_u])
     end
@@ -363,9 +380,11 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         @test isnan(m_gcv.reml)
         # the stored criterion matches its definition at the stored fit
         @test m_gcv.criterion ≈ n_c * m_gcv.deviance_val /
-                                (n_c - m_gcv.edf_total)^2 rtol = 1e-6
-        m_reml = scam(GAM.@formulak(y ~ s(x, bs = :mpi, k = 10)), df_c;
-            method = :REML)
+            (n_c - m_gcv.edf_total)^2 rtol = 1.0e-6
+        m_reml = scam(
+            GAM.@formulak(y ~ s(x, bs = :mpi, k = 10)), df_c;
+            method = :REML
+        )
         @test isnan(m_reml.criterion)
         @test m_gcv.iterations > 0 && m_reml.iterations > 0
     end
@@ -390,11 +409,12 @@ using Test, GAM, DataFrames, Random, Statistics, StatsAPI, LinearAlgebra
         # Shape-constrained SmoothTerm wrapped in a FormulaTerm (as programmatic callers build)
         ft_scam = GAM.StatsModels.FormulaTerm(
             GAM.StatsModels.Term(:y),
-            GAM.SmoothTerm(s(:x; bs = :mpi, k = 8)))
+            GAM.SmoothTerm(s(:x; bs = :mpi, k = 8))
+        )
         m_ft = scam(ft_scam, df_f)
         @test m_ft.converged
         preds = StatsAPI.predict(m_ft, df_f)
-        @test all(diff(preds) .>= -1e-8)
+        @test all(diff(preds) .>= -1.0e-8)
 
         # @formula with unconstrained smooth falls back to gam cleanly
         m_u = scam(GAM.@formula(y ~ s(x, 8)), df_f)

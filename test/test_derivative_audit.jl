@@ -32,13 +32,13 @@ audit_sym_ok = try
     true
 catch e
     @warn "Symbolics unavailable — symbolic legs of the audit are skipped, " *
-          "ForwardDiff legs still run" exception = e
+        "ForwardDiff legs still run" exception = e
     false
 end
 
 # Mixed tolerance: absolute at true zeros, relative elsewhere.
-relerr(a, b) = abs(a - b) / max(abs(a), abs(b), 1e-12)
-agree(a, b; rtol = 1e-8, atol = 1e-10) = abs(a - b) < atol || relerr(a, b) < rtol
+relerr(a, b) = abs(a - b) / max(abs(a), abs(b), 1.0e-12)
+agree(a, b; rtol = 1.0e-8, atol = 1.0e-10) = abs(a - b) < atol || relerr(a, b) < rtol
 
 # Nested scalar ForwardDiff derivatives
 d1(f, x) = FDiff.derivative(f, x)
@@ -65,38 +65,48 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
             Dexpr = ws * (nus + 1) * log(1 + ((ys - mus) / sig)^2 / nus)
             dd(e, v) = Symbolics.derivative(e, v)
             e_Dmu = dd(Dexpr, mus); e_Dmu2 = dd(e_Dmu, mus); e_Dmu3 = dd(e_Dmu2, mus)
-            exprs = [e_Dmu, e_Dmu2, e_Dmu3,
-                     dd(Dexpr, th1), dd(Dexpr, th2),
-                     dd(e_Dmu, th1), dd(e_Dmu, th2),
-                     dd(e_Dmu2, th1), dd(e_Dmu2, th2)]
-            fsym = eval(Symbolics.build_function(exprs, [ys, mus, ws, th1, th2];
-                expression = Val{true})[1])
+            exprs = [
+                e_Dmu, e_Dmu2, e_Dmu3,
+                dd(Dexpr, th1), dd(Dexpr, th2),
+                dd(e_Dmu, th1), dd(e_Dmu, th2),
+                dd(e_Dmu2, th1), dd(e_Dmu2, th2),
+            ]
+            fsym = eval(
+                Symbolics.build_function(
+                    exprs, [ys, mus, ws, th1, th2];
+                    expression = Val{true}
+                )[1]
+            )
         end
 
         cases = [  # (y, mu, w, nu, sigma) incl. near-Gaussian ν and far tail
-            (1.30, 0.20, 1.0, 5.7, 1.3),
-            (-0.40, 0.90, 0.7, 4.0, 0.4),
-            (3.10, 0.00, 1.4, 30.0, 2.2),
-            (0.05, 0.00, 1.0, 3.5, 0.05),
-            (12.00, 0.00, 1.0, 5.0, 1.0),
+            (1.3, 0.2, 1.0, 5.7, 1.3),
+            (-0.4, 0.9, 0.7, 4.0, 0.4),
+            (3.1, 0.0, 1.4, 30.0, 2.2),
+            (0.05, 0.0, 1.0, 3.5, 0.05),
+            (12.0, 0.0, 1.0, 5.0, 1.0),
         ]
         worst = 0.0
         for (y, mu, w, nu, sg) in cases
             t1 = log(nu - min_df); t2 = log(sg)
             fam = GAM.ScatFamily(; nu = nu, sigma = sg, min_df = min_df)
             t = GAM.scat_Dd(fam, [y], [mu], [w]; level = 1)
-            hand = [t[:Dmu][1], t[:Dmu2][1], t[:Dmu3][1],
-                    t[:Dth][1, 1], t[:Dth][1, 2],
-                    t[:Dmuth][1, 1], t[:Dmuth][1, 2],
-                    t[:Dmu2th][1, 1], t[:Dmu2th][1, 2]]
+            hand = [
+                t[:Dmu][1], t[:Dmu2][1], t[:Dmu3][1],
+                t[:Dth][1, 1], t[:Dth][1, 2],
+                t[:Dmuth][1, 1], t[:Dmuth][1, 2],
+                t[:Dmu2th][1, 1], t[:Dmu2th][1, 2],
+            ]
             g(m) = unit_dev(y, m, w, t1, t2)
-            ad = [d1(g, mu), d2(g, mu), d3(g, mu),
-                  d1(a -> unit_dev(y, mu, w, a, t2), t1),
-                  d1(b -> unit_dev(y, mu, w, t1, b), t2),
-                  d1(a -> d1(m -> unit_dev(y, m, w, a, t2), mu), t1),
-                  d1(b -> d1(m -> unit_dev(y, m, w, t1, b), mu), t2),
-                  d1(a -> d2(m -> unit_dev(y, m, w, a, t2), mu), t1),
-                  d1(b -> d2(m -> unit_dev(y, m, w, t1, b), mu), t2)]
+            ad = [
+                d1(g, mu), d2(g, mu), d3(g, mu),
+                d1(a -> unit_dev(y, mu, w, a, t2), t1),
+                d1(b -> unit_dev(y, mu, w, t1, b), t2),
+                d1(a -> d1(m -> unit_dev(y, m, w, a, t2), mu), t1),
+                d1(b -> d1(m -> unit_dev(y, m, w, t1, b), mu), t2),
+                d1(a -> d2(m -> unit_dev(y, m, w, a, t2), mu), t1),
+                d1(b -> d2(m -> unit_dev(y, m, w, t1, b), mu), t2),
+            ]
             for k in 1:9
                 @test agree(hand[k], ad[k])
                 worst = max(worst, min(relerr(hand[k], ad[k]), abs(hand[k] - ad[k])))
@@ -122,51 +132,65 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
         function elf_dev(y, mu, w, th; tau, lam)
             z = y - mu
             core = (1 - tau) * lam * log1p(-tau) + lam * tau * log(tau) -
-                   (1 - tau) * z + lam * log(1 + exp(z / lam))
+                (1 - tau) * z + lam * log(1 + exp(z / lam))
             return 2 * w * core / exp(th)
         end
 
-        keysyms = [:Dmu, :Dmu2, :Dmu3, :Dmu4, :Dth, :Dmuth, :Dmu2th,
-                   :Dth2, :Dmuth2, :Dmu2th2, :Dmu3th]
+        keysyms = [
+            :Dmu, :Dmu2, :Dmu3, :Dmu4, :Dth, :Dmuth, :Dmu2th,
+            :Dth2, :Dmuth2, :Dmu2th2, :Dmu3th,
+        ]
 
         fsym = nothing
         if audit_sym_ok
             @variables ye me we the tauv lamv
             zz = ye - me
             core = (1 - tauv) * lamv * log(1 - tauv) + lamv * tauv * log(tauv) -
-                   (1 - tauv) * zz + lamv * log(1 + exp(zz / lamv))
+                (1 - tauv) * zz + lamv * log(1 + exp(zz / lamv))
             De = 2 * we * core / exp(the)
             dd(e, v) = Symbolics.derivative(e, v)
             eDmu = dd(De, me); eDmu2 = dd(eDmu, me); eDmu3 = dd(eDmu2, me)
-            exprs = [eDmu, eDmu2, eDmu3, dd(eDmu3, me),
-                     dd(De, the), dd(eDmu, the), dd(eDmu2, the),
-                     dd(dd(De, the), the), dd(dd(eDmu, the), the),
-                     dd(dd(eDmu2, the), the), dd(eDmu3, the)]
-            fsym = eval(Symbolics.build_function(exprs,
-                [ye, me, we, the, tauv, lamv]; expression = Val{true})[1])
+            exprs = [
+                eDmu, eDmu2, eDmu3, dd(eDmu3, me),
+                dd(De, the), dd(eDmu, the), dd(eDmu2, the),
+                dd(dd(De, the), the), dd(dd(eDmu, the), the),
+                dd(dd(eDmu2, the), the), dd(eDmu3, the),
+            ]
+            fsym = eval(
+                Symbolics.build_function(
+                    exprs,
+                    [ye, me, we, the, tauv, lamv]; expression = Val{true}
+                )[1]
+            )
         end
 
         worst = 0.0
-        for (tau, co, th) in [(0.5, 0.1, 0.0), (0.25, 0.05, 0.4),
-                              (0.9, 0.2, -0.7), (0.05, 0.3, 1.1)]
+        for (tau, co, th) in [
+                (0.5, 0.1, 0.0), (0.25, 0.05, 0.4),
+                (0.9, 0.2, -0.7), (0.05, 0.3, 1.1),
+            ]
             fam = GAM.ELFFamily(; qu = tau, co = co, theta = th)
             for (y, mu, w) in [(1.7, 1.2, 1.0), (0.4, 0.9, 0.7), (-0.3, 0.1, 1.3)]
                 t = GAM.elf_Dd(fam, [y], [mu], [w]; level = 2)
                 hand = [t[k][1] for k in keysyms]
                 f_mu(m) = elf_dev(y, m, w, th; tau = tau, lam = co)
                 f_th(a) = elf_dev(y, mu, w, a; tau = tau, lam = co)
-                ad = [d1(f_mu, mu), d2(f_mu, mu), d3(f_mu, mu), d4(f_mu, mu),
-                      d1(f_th, th),
-                      d1(a -> d1(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
-                      d1(a -> d2(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
-                      d2(f_th, th),
-                      d2(a -> d1(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
-                      d2(a -> d2(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
-                      d1(a -> d3(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th)]
+                ad = [
+                    d1(f_mu, mu), d2(f_mu, mu), d3(f_mu, mu), d4(f_mu, mu),
+                    d1(f_th, th),
+                    d1(a -> d1(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
+                    d1(a -> d2(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
+                    d2(f_th, th),
+                    d2(a -> d1(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
+                    d2(a -> d2(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
+                    d1(a -> d3(m -> elf_dev(y, m, w, a; tau, lam = co), mu), th),
+                ]
                 for k in eachindex(keysyms)
                     @test agree(hand[k], ad[k])
-                    worst = max(worst,
-                        min(relerr(hand[k], ad[k]), abs(hand[k] - ad[k])))
+                    worst = max(
+                        worst,
+                        min(relerr(hand[k], ad[k]), abs(hand[k] - ad[k]))
+                    )
                 end
                 if fsym !== nothing
                     sym = Base.invokelatest(fsym, [y, mu, w, th, tau, co])
@@ -184,8 +208,10 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
                 a = co * (1 - tau) / sg
                 b = co * tau / sg
                 lb = loggamma(a) + loggamma(b) - loggamma(a + b)
-                return w * ((1 - tau) * co * log1p(-tau) / sg +
-                            co * tau * log(tau) / sg - log(co) - lb)
+                return w * (
+                    (1 - tau) * co * log1p(-tau) / sg +
+                        co * tau * log(tau) / sg - log(co) - lb
+                )
             end
             y_ = [1.7, 0.4]; w_ = [1.0, 0.7]
             hand_ls = GAM.elf_ls(fam, y_, w_)
@@ -216,23 +242,33 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
             @test agree(nb_score(y, mu, th), d1(t -> nb_ll(y, mu, t), th))
             # the Newton curvature used by the code (MASS::theta.ml form)
             curv = trigamma(y + th) - trigamma(th) + 1 / th - 2 / (mu + th) +
-                   (th + y) / (mu + th)^2
+                (th + y) / (mu + th)^2
             @test agree(curv, d2(t -> nb_ll(y, mu, t), th))
         end
 
         mu_v = 1.0 .+ 4.0 .* rand(rng, 400)
-        y_v = Float64.([rand(rng, GAM.Distributions.NegativeBinomial(2.5,
-            2.5 / (2.5 + m))) for m in mu_v])
+        y_v = Float64.(
+            [
+                rand(
+                    rng, GAM.Distributions.NegativeBinomial(
+                        2.5,
+                        2.5 / (2.5 + m)
+                    )
+                ) for m in mu_v
+            ]
+        )
         fam = GAM.NegBinFamily(; theta = 1.0, estimate_theta = true)
         GAM.estimate_theta!(fam, y_v, mu_v, ones(400), 1.0)
         th_hat = fam.theta
-        score(t) = sum(d1(tt -> nb_ll(y_v[i], mu_v[i], tt), t)
-                       for i in eachindex(y_v))
+        score(t) = sum(
+            d1(tt -> nb_ll(y_v[i], mu_v[i], tt), t)
+                for i in eachindex(y_v)
+        )
         # At an interior optimum the mean per-observation score is 0 up to the
         # Newton convergence tolerance (1e-6 relative on θ) times the local
         # curvature. |score|/n < 1e-4 is ~100× that; a dropped term in the
         # inlined g1 shifts it by O(1).
-        @test abs(score(th_hat)) / length(y_v) < 1e-4
+        @test abs(score(th_hat)) / length(y_v) < 1.0e-4
         @test 0.5 < th_hat < 15.0   # sane neighbourhood of the true 2.5
 
         beta_ll(y, mu, phi) = loggamma(phi) - loggamma(mu * phi) -
@@ -245,20 +281,30 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
         for (y, mu, phi) in [(0.3, 0.4, 5.0), (0.9, 0.6, 2.0), (0.05, 0.2, 11.0)]
             @test agree(beta_score(y, mu, phi), d1(p -> beta_ll(y, mu, p), phi))
             curv = -mu^2 * trigamma(mu * phi) -
-                   (1 - mu)^2 * trigamma((1 - mu) * phi) + trigamma(phi)
+                (1 - mu)^2 * trigamma((1 - mu) * phi) + trigamma(phi)
             @test agree(curv, d2(p -> beta_ll(y, mu, p), phi))
         end
 
         mu_b = clamp.(0.2 .+ 0.6 .* rand(rng, 400), 0.05, 0.95)
         phi_true = 8.0
-        y_b = [clamp(rand(rng, GAM.Distributions.Beta(m * phi_true,
-            (1 - m) * phi_true)), 1e-6, 1 - 1e-6) for m in mu_b]
+        y_b = [
+            clamp(
+                rand(
+                    rng, GAM.Distributions.Beta(
+                        m * phi_true,
+                        (1 - m) * phi_true
+                    )
+                ), 1.0e-6, 1 - 1.0e-6
+            ) for m in mu_b
+        ]
         famb = GAM.BetaFamily(; phi = 1.0, estimate_phi = true)
         GAM.estimate_theta!(famb, y_b, mu_b, ones(400), 1.0)
         phi_hat = famb.phi
-        score_b(p) = sum(d1(pp -> beta_ll(y_b[i], mu_b[i], pp), p)
-                         for i in eachindex(y_b))
-        @test abs(score_b(phi_hat)) / length(y_b) < 1e-4
+        score_b(p) = sum(
+            d1(pp -> beta_ll(y_b[i], mu_b[i], pp), p)
+                for i in eachindex(y_b)
+        )
+        @test abs(score_b(phi_hat)) / length(y_b) < 1.0e-4
         @test 3.0 < phi_hat < 20.0
     end
 
@@ -278,21 +324,25 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
         ]
         for (link, invf, etas) in links, eta in etas
             mu = GLM.linkinv(link, eta)
-            @test agree(invf(eta), mu; rtol = 1e-12)  # anchor
+            @test agree(invf(eta), mu; rtol = 1.0e-12)  # anchor
             @test agree(GAM._d2mu_deta2(link, mu, eta), d2(invf, eta))
         end
         if audit_sym_ok
             # symbolic confirmation of the four nontrivial closed forms
             @variables e_
             for (expr, table) in [
-                (exp(e_), (m, e) -> m),
-                (1 / (1 + exp(-e_)), (m, e) -> m * (1 - m) * (1 - 2m)),
-                (1 / e_, (m, e) -> 2m^3),
-                (e_^2, (m, e) -> 2.0),
-            ]
+                    (exp(e_), (m, e) -> m),
+                    (1 / (1 + exp(-e_)), (m, e) -> m * (1 - m) * (1 - 2m)),
+                    (1 / e_, (m, e) -> 2m^3),
+                    (e_^2, (m, e) -> 2.0),
+                ]
                 dd2 = Symbolics.derivative(Symbolics.derivative(expr, e_), e_)
-                fpair = eval(Symbolics.build_function([expr, dd2], [e_];
-                    expression = Val{true})[1])
+                fpair = eval(
+                    Symbolics.build_function(
+                        [expr, dd2], [e_];
+                        expression = Val{true}
+                    )[1]
+                )
                 for ev in [0.4, 1.3]
                     mv, sv = Base.invokelatest(fpair, [ev])
                     @test agree(table(mv, ev), sv)
@@ -314,8 +364,10 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
         function ad_gev(y, eta)
             g = FDiff.gradient(v -> gev_nll(y, v), eta)
             H = FDiff.hessian(v -> gev_nll(y, v), eta)
-            return [g[1], g[2], g[3], H[1, 1], H[1, 2], H[2, 2],
-                    H[1, 3], H[2, 3], H[3, 3]]
+            return [
+                g[1], g[2], g[3], H[1, 1], H[1, 2], H[2, 2],
+                H[1, 3], H[2, 3], H[3, 3],
+            ]
         end
 
         worst = 0.0
@@ -327,16 +379,20 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
             # why the threshold was raised from 1e-7 to 1e-4. The ξ=1e-6
             # checks below now exercise the limit branch and must be tight.
             (1.4, 0.5, 0.2, 0.25), (0.1, 0.5, -0.5, -0.2),
-            (3.7, 0.0, 0.0, 0.12), (0.9, 1.1, 0.3, 1e-3),
+            (3.7, 0.0, 0.0, 0.12), (0.9, 1.1, 0.3, 1.0e-3),
         ]
         for (y, mu, psi, xi) in cases
             out = zeros(1, 9)
             GAM.gev_nll_derivs_exact!(out, [y], [mu], [psi], [xi])
             ad = ad_gev(y, [mu, psi, xi])
             for k in 1:9
-                @test agree(out[1, k], ad[k]; rtol = 1e-6)
-                worst = max(worst, min(relerr(out[1, k], ad[k]),
-                    abs(out[1, k] - ad[k])))
+                @test agree(out[1, k], ad[k]; rtol = 1.0e-6)
+                worst = max(
+                    worst, min(
+                        relerr(out[1, k], ad[k]),
+                        abs(out[1, k] - ad[k])
+                    )
+                )
             end
         end
         # Gumbel-limit branch (|ξ| < _EV_XI_EPS = 1e-7): validated against
@@ -346,29 +402,37 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
         gev_exact(y, eta) = eta[2] +
             (1 / eta[3] + 1) * log(1 + eta[3] * (y - eta[1]) / exp(eta[2])) +
             (1 + eta[3] * (y - eta[1]) / exp(eta[2]))^(-1 / eta[3])
-        @test agree(gev_exact(1.4, [0.5, 0.2, 0.25]),
-            gev_nll(1.4, [0.5, 0.2, 0.25]); rtol = 1e-12)
+        @test agree(
+            gev_exact(1.4, [0.5, 0.2, 0.25]),
+            gev_nll(1.4, [0.5, 0.2, 0.25]); rtol = 1.0e-12
+        )
         setprecision(BigFloat, 256) do
             eta_b = [big"0.5", big"0.2", big"5e-8"]
             gb = FDiff.gradient(v -> gev_exact(big"1.4", v), eta_b)
             Hb = FDiff.hessian(v -> gev_exact(big"1.4", v), eta_b)
-            truth = Float64.([gb[1], gb[2], gb[3], Hb[1, 1], Hb[1, 2],
-                Hb[2, 2], Hb[1, 3], Hb[2, 3], Hb[3, 3]])
+            truth = Float64.(
+                [
+                    gb[1], gb[2], gb[3], Hb[1, 1], Hb[1, 2],
+                    Hb[2, 2], Hb[1, 3], Hb[2, 3], Hb[3, 3],
+                ]
+            )
             out_lim = zeros(1, 9)
-            GAM.gev_nll_derivs_exact!(out_lim, [1.4], [0.5], [0.2], [5e-8])
+            GAM.gev_nll_derivs_exact!(out_lim, [1.4], [0.5], [0.2], [5.0e-8])
             for k in 1:9
-                @test agree(out_lim[1, k], truth[k]; rtol = 1e-6)
+                @test agree(out_lim[1, k], truth[k]; rtol = 1.0e-6)
             end
             # KNOWN ISSUE (reported, not fixed): the exact branch is used for
             # all |ξ| > 1e-7, but between ~1e-7 and ~1e-5 its ξξ entry loses
             # 3+ significant digits to cancellation (measured 9.2e-4 relative
             # here, up to O(1) at other points) while the limit branch is
             # accurate to ~1e-7. The switch threshold is too small.
-            gb6 = FDiff.hessian(v -> gev_exact(big"1.4", v),
-                [big"0.5", big"0.2", big"1e-6"])
+            gb6 = FDiff.hessian(
+                v -> gev_exact(big"1.4", v),
+                [big"0.5", big"0.2", big"1e-6"]
+            )
             out_mid = zeros(1, 9)
-            GAM.gev_nll_derivs_exact!(out_mid, [1.4], [0.5], [0.2], [1e-6])
-            @test relerr(out_mid[1, 9], Float64(gb6[3, 3])) < 1e-4
+            GAM.gev_nll_derivs_exact!(out_mid, [1.4], [0.5], [0.2], [1.0e-6])
+            @test relerr(out_mid[1, 9], Float64(gb6[3, 3])) < 1.0e-4
         end
 
         fam_gpd = GAM.GPDFamily()
@@ -378,38 +442,48 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
             H = FDiff.hessian(v -> gpd_nll(y, v), eta)
             return [g[1], g[2], H[1, 1], H[1, 2], H[2, 2]]
         end
-        for (y, psi, xi) in [(1.4, 0.2, 0.25), (0.1, -0.5, -0.15),
-                             (3.7, 0.0, 0.12), (0.9, 0.3, 1e-3)]
+        for (y, psi, xi) in [
+                (1.4, 0.2, 0.25), (0.1, -0.5, -0.15),
+                (3.7, 0.0, 0.12), (0.9, 0.3, 1.0e-3),
+            ]
             out = zeros(1, 5)
             GAM.gpd_nll_derivs_exact!(out, [y], [psi], [xi])
             ad = ad_gpd(y, [psi, xi])
             for k in 1:5
-                @test agree(out[1, k], ad[k]; rtol = 1e-6)
-                worst = max(worst, min(relerr(out[1, k], ad[k]),
-                    abs(out[1, k] - ad[k])))
+                @test agree(out[1, k], ad[k]; rtol = 1.0e-6)
+                worst = max(
+                    worst, min(
+                        relerr(out[1, k], ad[k]),
+                        abs(out[1, k] - ad[k])
+                    )
+                )
             end
         end
         # GPD limit branch validated the same way (measured ~1e-7 agreement);
         # same known cancellation issue in the exact branch just above 1e-7.
         gpd_exact(y, eta) = eta[1] +
             (1 / eta[2] + 1) * log(1 + eta[2] * y / exp(eta[1]))
-        @test agree(gpd_exact(1.4, [0.2, 0.25]),
-            gpd_nll(1.4, [0.2, 0.25]); rtol = 1e-12)
+        @test agree(
+            gpd_exact(1.4, [0.2, 0.25]),
+            gpd_nll(1.4, [0.2, 0.25]); rtol = 1.0e-12
+        )
         setprecision(BigFloat, 256) do
             eta_b = [big"0.2", big"5e-8"]
             gb = FDiff.gradient(v -> gpd_exact(big"1.4", v), eta_b)
             Hb = FDiff.hessian(v -> gpd_exact(big"1.4", v), eta_b)
             truth = Float64.([gb[1], gb[2], Hb[1, 1], Hb[1, 2], Hb[2, 2]])
             out_lim = zeros(1, 5)
-            GAM.gpd_nll_derivs_exact!(out_lim, [1.4], [0.2], [5e-8])
+            GAM.gpd_nll_derivs_exact!(out_lim, [1.4], [0.2], [5.0e-8])
             for k in 1:5
-                @test agree(out_lim[1, k], truth[k]; rtol = 1e-6)
+                @test agree(out_lim[1, k], truth[k]; rtol = 1.0e-6)
             end
-            Hb6 = FDiff.hessian(v -> gpd_exact(big"1.4", v),
-                [big"0.2", big"1e-6"])
+            Hb6 = FDiff.hessian(
+                v -> gpd_exact(big"1.4", v),
+                [big"0.2", big"1e-6"]
+            )
             out_mid = zeros(1, 5)
-            GAM.gpd_nll_derivs_exact!(out_mid, [1.4], [0.2], [1e-6])
-            @test relerr(out_mid[1, 5], Float64(Hb6[2, 2])) < 1e-4
+            GAM.gpd_nll_derivs_exact!(out_mid, [1.4], [0.2], [1.0e-6])
+            @test relerr(out_mid[1, 5], Float64(Hb6[2, 2])) < 1.0e-4
         end
         @info "GEV/GPD audit worst disagreement (hand vs AD)" worst
 
@@ -420,13 +494,17 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
             tt = 1 + xiv * zc
             nll_e = psiv + (1 / xiv + 1) * log(tt) + tt^(-1 / xiv)
             grads = [Symbolics.derivative(nll_e, v) for v in (muv, psiv, xiv)]
-            fg = eval(Symbolics.build_function(grads, [yv, muv, psiv, xiv];
-                expression = Val{true})[1])
+            fg = eval(
+                Symbolics.build_function(
+                    grads, [yv, muv, psiv, xiv];
+                    expression = Val{true}
+                )[1]
+            )
             sv = Base.invokelatest(fg, [1.4, 0.5, 0.2, 0.25])
             out = zeros(1, 9)
             GAM.gev_nll_derivs_exact!(out, [1.4], [0.5], [0.2], [0.25])
             for i in 1:3
-                @test agree(out[1, i], sv[i]; rtol = 1e-9)
+                @test agree(out[1, i], sv[i]; rtol = 1.0e-9)
             end
         end
     end
@@ -436,10 +514,14 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
     #   d(y,μ) = 2[y^{2−p}/((1−p)(2−p)) − y μ^{1−p}/(1−p) + μ^{2−p}/(2−p)]
     # ════════════════════════════════════════════════════════════════════
     @testset "tweedie_Dd via AD" begin
-        for p in (1.2, 1.5, 1.8), (y, mu, w) in [(2.0, 1.5, 1.0), (0.0, 0.8, 0.7),
-                                                 (5.5, 3.0, 1.3)]
-            dev(m) = 2 * w * (y^(2 - p) / ((1 - p) * (2 - p)) -
-                              y * m^(1 - p) / (1 - p) + m^(2 - p) / (2 - p))
+        for p in (1.2, 1.5, 1.8), (y, mu, w) in [
+                    (2.0, 1.5, 1.0), (0.0, 0.8, 0.7),
+                    (5.5, 3.0, 1.3),
+                ]
+            dev(m) = 2 * w * (
+                y^(2 - p) / ((1 - p) * (2 - p)) -
+                    y * m^(1 - p) / (1 - p) + m^(2 - p) / (2 - p)
+            )
             fam = GAM.TweedieFamily(; p = p)
             t = GAM.tweedie_Dd(fam, [y], [mu], [w])
             @test agree(t[:Dmu][1], d1(dev, mu))
@@ -468,18 +550,26 @@ d4(f, x) = FDiff.derivative(y -> d3(f, y), x)
         end
         worst_anchor = 0.0; worst_fd = 0.0
         for (pw, y, eta) in [(1.0, 2.0, 0.4), (0.6, 0.3, -0.9), (1.4, 7.0, 1.7)]
-            @test agree(w_generic(pw, y, eta),
-                GAM._newton_weight_at_eta(fam, link, pw, y, eta); rtol = 1e-12)
-            worst_anchor = max(worst_anchor, relerr(w_generic(pw, y, eta),
-                GAM._newton_weight_at_eta(fam, link, pw, y, eta)))
-            h = max(1e-7, 1e-7 * abs(eta))   # the production stencil
-            fd = (GAM._newton_weight_at_eta(fam, link, pw, y, eta + h) -
-                  GAM._newton_weight_at_eta(fam, link, pw, y, eta - h)) / (2h)
+            @test agree(
+                w_generic(pw, y, eta),
+                GAM._newton_weight_at_eta(fam, link, pw, y, eta); rtol = 1.0e-12
+            )
+            worst_anchor = max(
+                worst_anchor, relerr(
+                    w_generic(pw, y, eta),
+                    GAM._newton_weight_at_eta(fam, link, pw, y, eta)
+                )
+            )
+            h = max(1.0e-7, 1.0e-7 * abs(eta))   # the production stencil
+            fd = (
+                GAM._newton_weight_at_eta(fam, link, pw, y, eta + h) -
+                    GAM._newton_weight_at_eta(fam, link, pw, y, eta - h)
+            ) / (2h)
             ad = d1(e -> w_generic(pw, y, e), eta)
             # central FD truncation is O(h²)·|w‴| ≈ 1e-14 absolute here; the
             # dominating error is roundoff ~eps/h ≈ 1e-9. 1e-6 is the
             # tolerance the score gradient actually needs.
-            @test agree(fd, ad; rtol = 1e-6, atol = 1e-8)
+            @test agree(fd, ad; rtol = 1.0e-6, atol = 1.0e-8)
             worst_fd = max(worst_fd, relerr(fd, ad))
         end
         @info "Newton-weight FD audit" worst_anchor worst_fd

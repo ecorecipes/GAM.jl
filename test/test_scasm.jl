@@ -39,7 +39,7 @@ using Test, GAM, DataFrames, Random, Statistics, Distributions
     end
 
     @testset "scad basis builds adaptive penalties" begin
-        xt = Dict{Symbol,Any}(:constraints => ["m+", "c+"], :n_penalties => 4)
+        xt = Dict{Symbol, Any}(:constraints => ["m+", "c+"], :n_penalties => 4)
         sm = smooth_construct(s(:x, bs = :scad, k = 14, xt = xt), data)
         @test GAM.has_linear_constraints(sm)
         @test length(sm.S) == 4
@@ -112,7 +112,7 @@ using Test, GAM, DataFrames, Random, Statistics, Distributions
         m = gam(@formulak(y ~ 0 + s(x, bs = :sc, xt = ["+"], k = 12)), df)
         @test m isa GamModel
         @test m.converged
-        @test minimum(m.fitted_values) > -1e-6
+        @test minimum(m.fitted_values) > -1.0e-6
     end
 
     @testset "constrained ExtendedFamily fit converges" begin
@@ -120,8 +120,10 @@ using Test, GAM, DataFrames, Random, Statistics, Distributions
         y = Float64[rand(rng, NegativeBinomial(3.0, 3.0 / (3.0 + m))) for m in μ]
         df = DataFrame(x = x, y = y)
         m, stderr_text = capture_stderr_text() do
-            gam(@formulak(y ~ s(x, bs = :sc, xt = ["m+"], k = 12)), df;
-                family = NegBinFamily(theta = 3.0, estimate_theta = false))
+            gam(
+                @formulak(y ~ s(x, bs = :sc, xt = ["m+"], k = 12)), df;
+                family = NegBinFamily(theta = 3.0, estimate_theta = false)
+            )
         end
         @test m isa GamModel
         @test m.family isa NegBinFamily
@@ -141,7 +143,7 @@ using Test, GAM, DataFrames, Random, Statistics, Distributions
             @formulak(y ~ s(x, bs = :sc, xt = ["m+"], k = 12)),
             @formulak(y ~ 1),
         ]
-        ctrl = gamlss_control(n_cyc = 50, i_cyc = 100, c_crit = 1e-4)
+        ctrl = gamlss_control(n_cyc = 50, i_cyc = 100, c_crit = 1.0e-4)
 
         @testset "efs" begin
             m, stderr_text = capture_stderr_text() do
@@ -181,7 +183,7 @@ using Test, GAM, DataFrames, Random, Statistics, Distributions
             # iteration 20, well inside the 50-cycle budget.
             @test m.converged
             @test all(isfinite, m.fitted_eta[1])
-            @test all(diff(m.fitted_eta[1]) .>= -1e-8)
+            @test all(diff(m.fitted_eta[1]) .>= -1.0e-8)
             @test !occursin("non-convex", lowercase(stderr_text))
         end
 
@@ -220,8 +222,10 @@ using Test, GAM, DataFrames, Random, Statistics, Distributions
         η = 0.3 .+ 0.8 .* xg .+ re[group]
         y = Float64[rand(rng, Poisson(exp(ηi))) for ηi in η]
         df = DataFrame(x = xg, y = y, group = group)
-        m = gamm(@formula(y ~ s(x, bs = :sc, xt = ["m+"], k = 10) + (1 | group)),
-            df, Poisson())
+        m = gamm(
+            @formula(y ~ s(x, bs = :sc, xt = ["m+"], k = 10) + (1 | group)),
+            df, Poisson()
+        )
         @test m isa GammModel
         @test m.gam_model.converged
         @test all(m.gam_model.fitted_values .> 0)

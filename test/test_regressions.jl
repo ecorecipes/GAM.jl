@@ -34,11 +34,15 @@ using StableRNGs
         @test all(group_counts .> 0)
         @test sum(group_counts) == length(smm2.rind)
         # penalties really are diagonal with disjoint support
-        supports = [Set(findall(j -> maximum(abs, S[:, j]) > 1e-10, axes(S, 2)))
-                    for S in sm2.S]
-        @test all(maximum(abs, S - Diagonal(diag(S))) < 1e-10 for S in sm2.S)
-        @test all(isempty(intersect(supports[a], supports[b]))
-                  for a in 1:(length(supports) - 1) for b in (a + 1):length(supports))
+        supports = [
+            Set(findall(j -> maximum(abs, S[:, j]) > 1.0e-10, axes(S, 2)))
+                for S in sm2.S
+        ]
+        @test all(maximum(abs, S - Diagonal(diag(S))) < 1.0e-10 for S in sm2.S)
+        @test all(
+            isempty(intersect(supports[a], supports[b]))
+                for a in 1:(length(supports) - 1) for b in (a + 1):length(supports)
+        )
 
         # te penalties overlap and CANNOT be written as independent i.i.d.
         # blocks — mgcv needs the pdTens class in gamm, and
@@ -55,7 +59,7 @@ using StableRNGs
         for (sm_i, smm_i) in ((sm2, smm2), (smte, smmte))
             c = randn(rng, sum(size(Z, 2) for Z in smm_i.Zs) + size(smm_i.Xf, 2))
             β = smm_i.trans_U * (smm_i.trans_D .* c)
-            @test sm_i.X * β ≈ hcat(smm_i.Zs..., smm_i.Xf) * c atol = 1e-10
+            @test sm_i.X * β ≈ hcat(smm_i.Zs..., smm_i.Xf) * c atol = 1.0e-10
         end
     end
 
@@ -94,7 +98,7 @@ using StableRNGs
         @test length(penalty.blocks[1].S) == 2  # tensor smooth: 2 marginal penalties, 1 block
 
         log_sp = log.([0.7, 1.6])
-        h = 1e-5
+        h = 1.0e-5
         fd = similar(log_sp)
         for j in eachindex(log_sp)
             plus = copy(log_sp); plus[j] += h
@@ -123,7 +127,7 @@ using StableRNGs
         end
         analytic = [exp(log_sp[j]) * tr(S_block_pinv * block.S[j]) for j in eachindex(log_sp)]
 
-        @test analytic ≈ fd atol = 1e-3 rtol = 1e-3
+        @test analytic ≈ fd atol = 1.0e-3 rtol = 1.0e-3
         # Regression check for the original bug: `block.rank` (a single scalar
         # shared by every penalty in the block) must NOT equal both per-penalty
         # derivatives here, since the two marginal penalties have different
@@ -142,7 +146,7 @@ using StableRNGs
         S_total = GAM.total_penalty(m.penalty, m.sp, size(m.X, 2))
         pirls_result = GAM.pirls(m.X, m.y, S_total, m.family, m.link; start = m.coefficients)
         _, grad = GAM.reml_score(m.X, m.y, m.penalty, m.sp, m.family, m.link, m.weights, pirls_result; method = :REML)
-        @test maximum(abs.(grad)) < 5e-2
+        @test maximum(abs.(grad)) < 5.0e-2
         @test isfinite(GAM._log_saturated_likelihood(Gamma(), m.y, m.weights, m.scale))
 
         y_ig = [rand(rng, InverseGaussian(μi, 1 / φ)) for μi in μ]

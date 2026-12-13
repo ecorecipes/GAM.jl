@@ -81,8 +81,10 @@ For each data point xⱼ in mesh interval [tᵢ, tᵢ₊₁]:
   A[j, i]   = (tᵢ₊₁ - xⱼ) / (tᵢ₊₁ - tᵢ)
   A[j, i+1] = (xⱼ - tᵢ)   / (tᵢ₊₁ - tᵢ)
 """
-function _fem_interpolation_matrix_1d(x::AbstractVector{Float64},
-                                       t::AbstractVector{Float64})
+function _fem_interpolation_matrix_1d(
+        x::AbstractVector{Float64},
+        t::AbstractVector{Float64}
+    )
     n = length(x)
     k = length(t)
     h = diff(t)
@@ -112,9 +114,11 @@ Returns the interpolation matrix A, mass matrix C, stiffness matrix G1,
 second-order stiffness G2 = G1 * inv(C) * G1, and the node coordinate
 vectors.
 """
-function _fem_matrices_2d_grid(x::AbstractVector{Float64},
-                                y::AbstractVector{Float64},
-                                nx::Int, ny::Int)
+function _fem_matrices_2d_grid(
+        x::AbstractVector{Float64},
+        y::AbstractVector{Float64},
+        nx::Int, ny::Int
+    )
     n = length(x)
     xlo, xhi = extrema(x)
     ylo, yhi = extrema(y)
@@ -144,7 +148,7 @@ function _fem_matrices_2d_grid(x::AbstractVector{Float64},
     end
 
     # Build triangles: each cell (ix, iy) → 2 triangles
-    triangles = Vector{NTuple{3,Int}}()
+    triangles = Vector{NTuple{3, Int}}()
     sizehint!(triangles, 2 * (nx - 1) * (ny - 1))
     for iy in 1:(ny - 1), ix in 1:(nx - 1)
         n1 = node_idx(ix, iy)
@@ -165,7 +169,7 @@ function _fem_matrices_2d_grid(x::AbstractVector{Float64},
         x2, y2 = nodes_x2[i2], nodes_y2[i2]
         x3, y3 = nodes_x2[i3], nodes_y2[i3]
         area = 0.5 * abs((x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1))
-        area < 1e-15 && continue
+        area < 1.0e-15 && continue
 
         # Mass matrix contributions:  ∫ φᵢ φⱼ = area/12 (i≠j), area/6 (i=j)
         idx = (i1, i2, i3)
@@ -186,8 +190,10 @@ function _fem_matrices_2d_grid(x::AbstractVector{Float64},
         grads = (g1, g2, g3)
 
         for a in 1:3, b in 1:3
-            G1[idx[a], idx[b]] += area * (grads[a][1] * grads[b][1] +
-                                           grads[a][2] * grads[b][2])
+            G1[idx[a], idx[b]] += area * (
+                grads[a][1] * grads[b][1] +
+                    grads[a][2] * grads[b][2]
+            )
         end
     end
 
@@ -197,7 +203,7 @@ function _fem_matrices_2d_grid(x::AbstractVector{Float64},
 
     # Second-order stiffness: G2 = G1 * C⁻¹ * G1
     # Use a regularized inverse (C can be singular at boundary nodes)
-    C_reg = C + 1e-10 * I
+    C_reg = C + 1.0e-10 * I
     G2 = G1 * (C_reg \ G1)
     G2 = (G2 + G2') / 2  # symmetrize
 
@@ -215,13 +221,13 @@ function _fem_matrices_2d_grid(x::AbstractVector{Float64},
             x3, y3 = nodes_x2[i3], nodes_y2[i3]
 
             det_T = (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)
-            abs(det_T) < 1e-15 && continue
+            abs(det_T) < 1.0e-15 && continue
 
             l1 = ((x2 - x3) * (yj - y3) + (y3 - y2) * (xj - x3)) / det_T
             l2 = ((x3 - x1) * (yj - y1) + (y1 - y3) * (xj - x1)) / det_T
             l3 = 1.0 - l1 - l2
 
-            if l1 >= -1e-10 && l2 >= -1e-10 && l3 >= -1e-10
+            if l1 >= -1.0e-10 && l2 >= -1.0e-10 && l3 >= -1.0e-10
                 # Point is inside (or on boundary of) this triangle
                 A[j, i1] = max(l1, 0.0)
                 A[j, i2] = max(l2, 0.0)
@@ -267,8 +273,11 @@ end
 
 function _smooth_construct(::SPDESmooth, spec::SmoothSpec, data, user_knots)
     dim = length(spec.term_vars)
-    dim ∈ (1, 2) || throw(ArgumentError(
-        "SPDE smooth supports 1D or 2D. Got $(dim)D: $(spec.term_vars)"))
+    dim ∈ (1, 2) || throw(
+        ArgumentError(
+            "SPDE smooth supports 1D or 2D. Got $(dim)D: $(spec.term_vars)"
+        )
+    )
 
     k = spec.k
 
@@ -283,8 +292,10 @@ function _smooth_construct(::SPDESmooth, spec::SmoothSpec, data, user_knots)
         G2_fem = Float64.(spec.xt[:G2])
         nk = size(C_fem, 1)
         mesh_nodes = get(spec.xt, :mesh_nodes, Float64[])
-        info = Dict{Symbol, Any}(:dim => dim, :precomputed => true,
-                                  :nk => nk, :mesh_nodes => mesh_nodes)
+        info = Dict{Symbol, Any}(
+            :dim => dim, :precomputed => true,
+            :nk => nk, :mesh_nodes => mesh_nodes
+        )
     elseif dim == 1
         var = spec.term_vars[1]
         x = Float64.(Tables.getcolumn(data, var))
@@ -302,12 +313,14 @@ function _smooth_construct(::SPDESmooth, spec::SmoothSpec, data, user_knots)
         C_fem = _fem_mass_matrix_1d(t)
         G1_fem = _fem_stiffness_matrix_1d(t)
         # G2 = G1 * C⁻¹ * G1  (regularized for numerical stability)
-        C_reg = C_fem + 1e-10 * I
+        C_reg = C_fem + 1.0e-10 * I
         G2_fem = G1_fem * (C_reg \ G1_fem)
         G2_fem = (G2_fem + G2_fem') / 2
 
-        info = Dict{Symbol, Any}(:dim => 1, :precomputed => false,
-                                  :mesh_nodes => t, :nk => nk)
+        info = Dict{Symbol, Any}(
+            :dim => 1, :precomputed => false,
+            :mesh_nodes => t, :nk => nk
+        )
     else  # dim == 2
         xvar, yvar = spec.term_vars
         x = Float64.(Tables.getcolumn(data, xvar))
@@ -320,11 +333,13 @@ function _smooth_construct(::SPDESmooth, spec::SmoothSpec, data, user_knots)
             _fem_matrices_2d_grid(x, y, side, side)
         nk = k_actual
 
-        info = Dict{Symbol, Any}(:dim => 2, :precomputed => false,
-                                  :nk => nk,
-                                  :mesh_nodes_x => nodes_x,
-                                  :mesh_nodes_y => nodes_y,
-                                  :grid_nx => side, :grid_ny => side)
+        info = Dict{Symbol, Any}(
+            :dim => 2, :precomputed => false,
+            :nk => nk,
+            :mesh_nodes_x => nodes_x,
+            :mesh_nodes_y => nodes_y,
+            :grid_nx => side, :grid_ny => side
+        )
     end
 
     X = A  # model matrix is the interpolation matrix
@@ -371,15 +386,21 @@ function _predict_matrix(::SPDESmooth, smooth::ConstructedSmooth, newdata)
     dim = length(spec.term_vars)
 
     cache = smooth.predict_cache
-    cache isa SPDEPredictCache || throw(ArgumentError(
-        "Cannot find SPDE smooth metadata for prediction."))
+    cache isa SPDEPredictCache || throw(
+        ArgumentError(
+            "Cannot find SPDE smooth metadata for prediction."
+        )
+    )
     info = cache.info
 
     if info[:precomputed]
-        throw(ArgumentError(
-            "Prediction with pre-computed FEM matrices requires supplying " *
-            "the interpolation matrix A for new data via predict_matrix " *
-            "directly, or re-constructing the smooth with new data."))
+        throw(
+            ArgumentError(
+                "Prediction with pre-computed FEM matrices requires supplying " *
+                    "the interpolation matrix A for new data via predict_matrix " *
+                    "directly, or re-constructing the smooth with new data."
+            )
+        )
     end
 
     if dim == 1
@@ -407,7 +428,7 @@ function _predict_matrix(::SPDESmooth, smooth::ConstructedSmooth, newdata)
         node_idx(ix, iy) = (iy - 1) * nx + ix
 
         # Build triangles
-        triangles = Vector{NTuple{3,Int}}()
+        triangles = Vector{NTuple{3, Int}}()
         for iy in 1:(ny - 1), ix in 1:(nx - 1)
             n1 = node_idx(ix, iy)
             n2 = node_idx(ix + 1, iy)
@@ -431,13 +452,13 @@ function _predict_matrix(::SPDESmooth, smooth::ConstructedSmooth, newdata)
                 x3, y3 = nodes_x[i3], nodes_y[i3]
 
                 det_T = (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)
-                abs(det_T) < 1e-15 && continue
+                abs(det_T) < 1.0e-15 && continue
 
                 l1 = ((x2 - x3) * (yj - y3) + (y3 - y2) * (xj - x3)) / det_T
                 l2 = ((x3 - x1) * (yj - y1) + (y1 - y3) * (xj - x1)) / det_T
                 l3 = 1.0 - l1 - l2
 
-                if l1 >= -1e-10 && l2 >= -1e-10 && l3 >= -1e-10
+                if l1 >= -1.0e-10 && l2 >= -1.0e-10 && l3 >= -1.0e-10
                     A_new[j, i1] = max(l1, 0.0)
                     A_new[j, i2] = max(l2, 0.0)
                     A_new[j, i3] = max(l3, 0.0)

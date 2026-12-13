@@ -91,8 +91,10 @@ function loglikelihood(m::GamModel)
     mu = m.fitted_values
     w = m.weights
     if m.family isa TweedieFamily
-        return _tweedie_total_loglik(y, mu, w, m.family.p,
-            clamp(scale, 1e-8, 1e8))
+        return _tweedie_total_loglik(
+            y, mu, w, m.family.p,
+            clamp(scale, 1.0e-8, 1.0e8)
+        )
     elseif m.family isa Normal
         # R's gaussian()$aic convention: φ̂ = dev/nobs (the ML dispersion),
         # ℓ = -½[n·(log(2πφ̂) + 1) - Σ log wᵢ]
@@ -102,14 +104,16 @@ function loglikelihood(m::GamModel)
         # R's Gamma()$aic convention: φ̂ = dev/Σwᵢ, shape 1/φ̂, scale μᵢφ̂,
         # each term weighted by wᵢ
         sw = sum(w)
-        phi = max(dev / sw, 1e-10)
-        return sum(w[i] * logpdf(Gamma(1 / phi, mu[i] * phi), y[i])
-                   for i in eachindex(y))
+        phi = max(dev / sw, 1.0e-10)
+        return sum(
+            w[i] * logpdf(Gamma(1 / phi, mu[i] * phi), y[i])
+                for i in eachindex(y)
+        )
     elseif m.family isa InverseGaussian
         # R's inverse.gaussian()$aic convention: φ̂ = dev/Σwᵢ,
         # ℓ = -½[Σwᵢ·(1 + log(2πφ̂)) + 3Σ wᵢ log yᵢ]
         sw = sum(w)
-        phi = max(dev / sw, 1e-10)
+        phi = max(dev / sw, 1.0e-10)
         return -0.5 * (sw * (1 + log(2π * phi)) + 3 * sum(w .* log.(y)))
     elseif m.family isa Poisson
         ll = 0.0
@@ -139,13 +143,15 @@ function loglikelihood(m::GamModel)
         ll = 0.0
         @inbounds for i in eachindex(y)
             mui = max(mu[i], eps())
-            ll += w[i] * (logabsgamma(y[i] + θ)[1] - logabsgamma(θ)[1] -
-                          logabsgamma(y[i] + 1.0)[1] +
-                          θ * log(θ / (θ + mui)) + y[i] * log(mui / (θ + mui)))
+            ll += w[i] * (
+                logabsgamma(y[i] + θ)[1] - logabsgamma(θ)[1] -
+                    logabsgamma(y[i] + 1.0)[1] +
+                    θ * log(θ / (θ + mui)) + y[i] * log(mui / (θ + mui))
+            )
         end
         return ll
     elseif m.family isa BetaFamily
-        phi = max(m.family.phi, 1e-10)
+        phi = max(m.family.phi, 1.0e-10)
         ll = 0.0
         @inbounds for i in eachindex(y)
             mui = clamp(mu[i], eps(), 1 - eps())
@@ -353,16 +359,24 @@ function _gam_parametric_matrix(m::GamModel, t)
         # coding is consistent even when newdata contains a subset of levels.
         ref_levels = _parametric_ref_levels(m.formula, m.data)
         X_para, _ = _build_parametric_matrix(m.formula, t; ref_levels = ref_levels)
-        size(X_para, 2) == m.n_parametric || throw(DimensionMismatch(
-            "Prediction parametric matrix has $(size(X_para, 2)) columns, expected $(m.n_parametric)"))
+        size(X_para, 2) == m.n_parametric || throw(
+            DimensionMismatch(
+                "Prediction parametric matrix has $(size(X_para, 2)) columns, expected $(m.n_parametric)"
+            )
+        )
         return X_para
     elseif m.formula isa FormulaTerm
         # Build the schema from the training data so categorical levels (and
         # hence dummy columns) are consistent at prediction time.
-        X_para, _ = _build_parametric_matrix(m.formula, t;
-            schema_data = m.data === nothing ? t : m.data)
-        size(X_para, 2) == m.n_parametric || throw(DimensionMismatch(
-            "Prediction parametric matrix has $(size(X_para, 2)) columns, expected $(m.n_parametric)"))
+        X_para, _ = _build_parametric_matrix(
+            m.formula, t;
+            schema_data = m.data === nothing ? t : m.data
+        )
+        size(X_para, 2) == m.n_parametric || throw(
+            DimensionMismatch(
+                "Prediction parametric matrix has $(size(X_para, 2)) columns, expected $(m.n_parametric)"
+            )
+        )
         return X_para
     end
 
@@ -372,8 +386,11 @@ function _gam_parametric_matrix(m::GamModel, t)
         return ones(n_new, 1)
     end
 
-    throw(ArgumentError(
-        "Model does not retain enough formula information to predict $(m.n_parametric) parametric columns"))
+    throw(
+        ArgumentError(
+            "Model does not retain enough formula information to predict $(m.n_parametric) parametric columns"
+        )
+    )
 end
 
 function _gam_has_intercept(m::GamModel)
@@ -391,16 +408,22 @@ than surfacing as a raw `FieldError` from the table.
 function _check_prediction_columns(m::GamModel, t)
     have = Set(Tables.columnnames(t))
     for sm in m.smooths, v in sm.spec.term_vars
-        v in have || throw(ArgumentError(
-            "newdata is missing column :$v, required by $(sm.spec.label). " *
-            "Columns present: " * join(string.(collect(have)), ", ") * "."))
+        v in have || throw(
+            ArgumentError(
+                "newdata is missing column :$v, required by $(sm.spec.label). " *
+                    "Columns present: " * join(string.(collect(have)), ", ") * "."
+            )
+        )
     end
     if m.formula isa GamFormula
         for v in m.formula.parametric
-            v in have || throw(ArgumentError(
-                "newdata is missing column :$v, required by the parametric " *
-                "part of the model. Columns present: " *
-                join(string.(collect(have)), ", ") * "."))
+            v in have || throw(
+                ArgumentError(
+                    "newdata is missing column :$v, required by the parametric " *
+                        "part of the model. Columns present: " *
+                        join(string.(collect(have)), ", ") * "."
+                )
+            )
         end
     end
     return nothing
@@ -418,16 +441,24 @@ function _gam_prediction_matrix(m::GamModel, newdata)
     end
 
     X_new = isempty(X_smooth_parts) ? X_para : hcat(X_para, X_smooth_parts...)
-    size(X_new, 2) == length(m.coefficients) || throw(DimensionMismatch(
-        "Prediction matrix has $(size(X_new, 2)) columns, expected $(length(m.coefficients))"))
+    size(X_new, 2) == length(m.coefficients) || throw(
+        DimensionMismatch(
+            "Prediction matrix has $(size(X_new, 2)) columns, expected $(length(m.coefficients))"
+        )
+    )
     return X_new
 end
 
-function predict(m::GamModel, newdata; type::Symbol = :link, se::Bool = false,
-    offset::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    unconditional::Bool = false)
-    type in (:link, :response, :terms) || throw(ArgumentError(
-        "type must be :link, :response, or :terms, got :$type"))
+function predict(
+        m::GamModel, newdata; type::Symbol = :link, se::Bool = false,
+        offset::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        unconditional::Bool = false
+    )
+    type in (:link, :response, :terms) || throw(
+        ArgumentError(
+            "type must be :link, :response, or :terms, got :$type"
+        )
+    )
     if type == :terms
         return _predict_terms(m, newdata; se = se)
     end
@@ -436,8 +467,11 @@ function predict(m::GamModel, newdata; type::Symbol = :link, se::Bool = false,
     # Models fit with an offset need the same offset supplied at prediction
     # (mgcv requires the offset in newdata).
     if offset !== nothing
-        length(offset) == length(eta) || throw(DimensionMismatch(
-            "offset length $(length(offset)) ≠ number of prediction rows $(length(eta))"))
+        length(offset) == length(eta) || throw(
+            DimensionMismatch(
+                "offset length $(length(offset)) ≠ number of prediction rows $(length(eta))"
+            )
+        )
         eta = eta .+ Float64.(offset)
     end
 
@@ -476,8 +510,8 @@ function _response_predictions(family, link, eta)
     mu_c = _clamp_mu(family, mu)
     if mu_c !== mu && any(i -> mu_c[i] != mu[i], eachindex(mu))
         @warn "Response predictions outside the $(nameof(typeof(family))) mean " *
-              "domain were clamped to the boundary (link $(nameof(typeof(link))) " *
-              "inverse left the valid range); consider a different link." maxlog = 1
+            "domain were clamped to the boundary (link $(nameof(typeof(link))) " *
+            "inverse left the valid range); consider a different link." maxlog = 1
     end
     return mu_c
 end
@@ -517,7 +551,7 @@ function _predict_terms(m::GamModel, newdata; se::Bool = false)
     # Group parametric columns by originating term (intercept, then one group
     # per variable — a categorical term spans several dummy columns).
     groups = if (m.formula isa GamFormula || m.formula isa FormulaTerm) &&
-                m.data !== nothing
+            m.data !== nothing
         _, grps = _parametric_term_groups(m.formula, m.data)
         # Defensive: groups must tile exactly the np parametric columns
         (isempty(grps) ? 0 : last(grps)[2][end]) == np ? grps :
@@ -534,8 +568,10 @@ function _predict_terms(m::GamModel, newdata; se::Bool = false)
         if se
             Vp_blk = Vp[idx, idx]
             Xg = X_para[:, idx]
-            push!(se_cols,
-                sqrt.(max.(vec(sum((Xg * Vp_blk) .* Xg; dims = 2)), 0.0)))
+            push!(
+                se_cols,
+                sqrt.(max.(vec(sum((Xg * Vp_blk) .* Xg; dims = 2)), 0.0))
+            )
         end
     end
 
@@ -546,13 +582,15 @@ function _predict_terms(m::GamModel, newdata; se::Bool = false)
         push!(cols, X_sm * β[idx])
         if se
             Vp_blk = Vp[idx, idx]
-            push!(se_cols,
-                sqrt.(max.(vec(sum((X_sm * Vp_blk) .* X_sm; dims = 2)), 0.0)))
+            push!(
+                se_cols,
+                sqrt.(max.(vec(sum((X_sm * Vp_blk) .* X_sm; dims = 2)), 0.0))
+            )
         end
     end
 
     terms = NamedTuple{Tuple(labels)}(Tuple(cols))
-    se ? (terms, NamedTuple{Tuple(labels)}(Tuple(se_cols))) : terms
+    return se ? (terms, NamedTuple{Tuple(labels)}(Tuple(se_cols))) : terms
 end
 
 function _mp_link(link::Symbol)
@@ -573,8 +611,11 @@ end
 function _mp_num_parametric(m::MultiParameterModel, k::Int)
     n_smooth_cols = sum(size(sm.X, 2) for sm in m.smooths[k]; init = 0)
     n_parametric = size(m.X_list[k], 2) - n_smooth_cols
-    n_parametric >= 0 || throw(ArgumentError(
-        "Invalid MultiParameterModel design for parameter $k: parametric column count is negative"))
+    n_parametric >= 0 || throw(
+        ArgumentError(
+            "Invalid MultiParameterModel design for parameter $k: parametric column count is negative"
+        )
+    )
     return n_parametric
 end
 
@@ -584,14 +625,20 @@ function _mp_prediction_matrix(m::MultiParameterModel, k::Int, t)
 
     if !isempty(m.formulas)
         X_para, _ = _build_parametric_matrix(m.formulas[k], t)
-        size(X_para, 2) == n_parametric || throw(DimensionMismatch(
-            "Prediction parametric matrix for parameter $k has $(size(X_para, 2)) columns, expected $n_parametric"))
+        size(X_para, 2) == n_parametric || throw(
+            DimensionMismatch(
+                "Prediction parametric matrix for parameter $k has $(size(X_para, 2)) columns, expected $n_parametric"
+            )
+        )
         size(X_para, 2) > 0 && push!(X_parts, X_para)
     elseif n_parametric == 1
         push!(X_parts, ones(_table_nrows(t), 1))
     elseif n_parametric > 1
-        throw(ArgumentError(
-            "Model does not retain enough formula information to predict $n_parametric parametric columns for parameter $k"))
+        throw(
+            ArgumentError(
+                "Model does not retain enough formula information to predict $n_parametric parametric columns for parameter $k"
+            )
+        )
     end
 
     for sm in m.smooths[k]
@@ -602,16 +649,24 @@ function _mp_prediction_matrix(m::MultiParameterModel, k::Int, t)
         return Matrix{Float64}(undef, _table_nrows(t), 0)
     end
     Xk = hcat(X_parts...)
-    size(Xk, 2) == size(m.X_list[k], 2) || throw(DimensionMismatch(
-        "Prediction matrix for parameter $k has $(size(Xk, 2)) columns, expected $(size(m.X_list[k], 2))"))
+    size(Xk, 2) == size(m.X_list[k], 2) || throw(
+        DimensionMismatch(
+            "Prediction matrix for parameter $k has $(size(Xk, 2)) columns, expected $(size(m.X_list[k], 2))"
+        )
+    )
     return Xk
 end
 
-function _predict_multiparameter(m::MultiParameterModel, X_list::Vector{Matrix{Float64}};
-                                 type::Symbol = :link, se::Bool = false,
-                                 off_list = nothing)
-    type in (:link, :response) || throw(ArgumentError(
-        "type must be :link or :response, got :$type"))
+function _predict_multiparameter(
+        m::MultiParameterModel, X_list::Vector{Matrix{Float64}};
+        type::Symbol = :link, se::Bool = false,
+        off_list = nothing
+    )
+    type in (:link, :response) || throw(
+        ArgumentError(
+            "type must be :link or :response, got :$type"
+        )
+    )
 
     K = nparams(m)
     n = size(X_list[1], 1)
@@ -619,16 +674,22 @@ function _predict_multiparameter(m::MultiParameterModel, X_list::Vector{Matrix{F
     se_fit = se ? Matrix{Float64}(undef, n, K) : nothing
     links = param_links(m.family)
 
-    length(links) == K || throw(ArgumentError(
-        "Expected $K parameter links for $(typeof(m.family)), got $(length(links))"))
+    length(links) == K || throw(
+        ArgumentError(
+            "Expected $K parameter links for $(typeof(m.family)), got $(length(links))"
+        )
+    )
 
     for k in 1:K
         Xk = X_list[k]
         s = m.param_offsets[k] + 1
         e = m.param_offsets[k + 1]
         pk = e - s + 1
-        size(Xk, 2) == pk || throw(DimensionMismatch(
-            "Prediction matrix for parameter $k has $(size(Xk, 2)) columns, expected $pk"))
+        size(Xk, 2) == pk || throw(
+            DimensionMismatch(
+                "Prediction matrix for parameter $k has $(size(Xk, 2)) columns, expected $pk"
+            )
+        )
 
         βk = @view m.coefficients[s:e]
         ηk = Xk * βk
@@ -677,12 +738,16 @@ predictor) or a length-`K` per-parameter vector; the default is no offset,
 mirroring `GamModel`'s supply-at-predict convention.
 """
 function predict(m::MultiParameterModel; type::Symbol = :link, se::Bool = false)
-    return _predict_multiparameter(m, m.X_list; type = type, se = se,
-                                   off_list = m.offsets)
+    return _predict_multiparameter(
+        m, m.X_list; type = type, se = se,
+        off_list = m.offsets
+    )
 end
 
-function predict(m::MultiParameterModel, newdata; type::Symbol = :link, se::Bool = false,
-                 offset = nothing)
+function predict(
+        m::MultiParameterModel, newdata; type::Symbol = :link, se::Bool = false,
+        offset = nothing
+    )
     t = Tables.columntable(newdata)
     X_list = Matrix{Float64}[]
     for k in 1:nparams(m)
@@ -690,8 +755,10 @@ function predict(m::MultiParameterModel, newdata; type::Symbol = :link, se::Bool
     end
     n_new = size(X_list[1], 1)
     off_list = _normalize_mp_offset(offset, nparams(m), n_new)
-    return _predict_multiparameter(m, X_list; type = type, se = se,
-                                   off_list = off_list)
+    return _predict_multiparameter(
+        m, X_list; type = type, se = se,
+        off_list = off_list
+    )
 end
 
 fitted(m::MultiParameterModel) = predict(m; type = :response)

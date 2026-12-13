@@ -40,7 +40,7 @@ Distributions.jl constructor directly (e.g., `Normal(μ, σ)`).
 
 Constructed automatically by `gamlss()` when passed a distribution instance.
 """
-struct DistFamily{D<:UnivariateDistribution} <: MultiParameterFamily
+struct DistFamily{D <: UnivariateDistribution} <: MultiParameterFamily
     dist::D
     links::Vector{<:GLM.Link}
     pnames::Vector{String}
@@ -56,12 +56,14 @@ _gamlss_nparams(::Normal) = 2
 _gamlss_default_links(::Normal) = [IdentityLink(), LogLink()]
 _gamlss_param_names(::Normal) = ["mu", "sigma"]
 
-_gamlss_construct(::Normal, params) = Normal(params[1], max(params[2], 1e-10))
+_gamlss_construct(::Normal, params) = Normal(params[1], max(params[2], 1.0e-10))
 
 function _gamlss_initial_eta(::Normal, links, y)
     n = length(y)
-    [fill(GLM.linkfun(links[1], mean(y)), n),
-     fill(GLM.linkfun(links[2], max(std(y), 0.01)), n)]
+    return [
+        fill(GLM.linkfun(links[1], mean(y)), n),
+        fill(GLM.linkfun(links[2], max(std(y), 0.01)), n),
+    ]
 end
 
 function nll_obs(f::DistFamily, y_i, η_vec)
@@ -71,7 +73,7 @@ function nll_obs(f::DistFamily, y_i, η_vec)
 end
 
 function initial_eta(f::DistFamily, y::AbstractVector)
-    _gamlss_initial_eta(f.dist, f.links, y)
+    return _gamlss_initial_eta(f.dist, f.links, y)
 end
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -101,8 +103,8 @@ param_links(f::GammaLocationScale) = [_link_symbol(l) for l in f.links]
 function nll_obs(f::GammaLocationScale, y_i, η_vec)
     μ = _apply_link_inv(f.links[1], η_vec[1])
     σ = _apply_link_inv(f.links[2], η_vec[2])
-    α = 1 / max(σ^2, 1e-10)
-    θ = max(μ, 1e-10) * max(σ^2, 1e-10)
+    α = 1 / max(σ^2, 1.0e-10)
+    θ = max(μ, 1.0e-10) * max(σ^2, 1.0e-10)
     return -logpdf(Gamma(α, θ), y_i)
 end
 
@@ -110,8 +112,10 @@ function initial_eta(f::GammaLocationScale, y::AbstractVector)
     μ = max(mean(y), 0.01)
     σ = max(std(y) / μ, 0.01)
     n = length(y)
-    [fill(GLM.linkfun(f.links[1], μ), n),
-     fill(GLM.linkfun(f.links[2], σ), n)]
+    return [
+        fill(GLM.linkfun(f.links[1], μ), n),
+        fill(GLM.linkfun(f.links[2], σ), n),
+    ]
 end
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -141,19 +145,21 @@ param_links(f::BetaRegression) = [_link_symbol(l) for l in f.links]
 function nll_obs(f::BetaRegression, y_i, η_vec)
     μ = _apply_link_inv(f.links[1], η_vec[1])
     φ = _apply_link_inv(f.links[2], η_vec[2])
-    μc = clamp(μ, 1e-6, 1 - 1e-6)
-    φc = max(φ, 1e-6)
-    y_c = clamp(y_i, 1e-10, 1 - 1e-10)
+    μc = clamp(μ, 1.0e-6, 1 - 1.0e-6)
+    φc = max(φ, 1.0e-6)
+    y_c = clamp(y_i, 1.0e-10, 1 - 1.0e-10)
     return -logpdf(Beta(μc * φc, (1 - μc) * φc), y_c)
 end
 
 function initial_eta(f::BetaRegression, y::AbstractVector)
     μ = clamp(mean(y), 0.01, 0.99)
-    v = max(var(y), 1e-6)
+    v = max(var(y), 1.0e-6)
     φ = max(μ * (1 - μ) / v - 1, 1.0)
     n = length(y)
-    [fill(GLM.linkfun(f.links[1], μ), n),
-     fill(GLM.linkfun(f.links[2], φ), n)]
+    return [
+        fill(GLM.linkfun(f.links[1], μ), n),
+        fill(GLM.linkfun(f.links[2], φ), n),
+    ]
 end
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -184,8 +190,8 @@ param_links(f::NegativeBinomialLocationScale) = [_link_symbol(l) for l in f.link
 function nll_obs(f::NegativeBinomialLocationScale, y_i, η_vec)
     μ = _apply_link_inv(f.links[1], η_vec[1])
     σ = _apply_link_inv(f.links[2], η_vec[2])
-    r = 1 / max(σ^2, 1e-10)
-    p = r / (r + max(μ, 1e-10))
+    r = 1 / max(σ^2, 1.0e-10)
+    p = r / (r + max(μ, 1.0e-10))
     return -logpdf(NegativeBinomial(r, p), round(Int, max(y_i, 0)))
 end
 
@@ -194,8 +200,10 @@ function initial_eta(f::NegativeBinomialLocationScale, y::AbstractVector)
     v = max(var(y), μ + 0.01)
     σ = sqrt(max((v - μ) / (μ^2), 0.01))
     n = length(y)
-    [fill(GLM.linkfun(f.links[1], μ), n),
-     fill(GLM.linkfun(f.links[2], σ), n)]
+    return [
+        fill(GLM.linkfun(f.links[1], μ), n),
+        fill(GLM.linkfun(f.links[2], σ), n),
+    ]
 end
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -226,8 +234,8 @@ param_links(f::InverseGaussianLocationScale) = [_link_symbol(l) for l in f.links
 function nll_obs(f::InverseGaussianLocationScale, y_i, η_vec)
     μ = _apply_link_inv(f.links[1], η_vec[1])
     σ = _apply_link_inv(f.links[2], η_vec[2])
-    μc = max(μ, 1e-10)
-    λ = μc / max(σ^2, 1e-10)
+    μc = max(μ, 1.0e-10)
+    λ = μc / max(σ^2, 1.0e-10)
     return -logpdf(InverseGaussian(μc, λ), y_i)
 end
 
@@ -235,8 +243,10 @@ function initial_eta(f::InverseGaussianLocationScale, y::AbstractVector)
     μ = max(mean(y), 0.01)
     σ = max(std(y) / μ, 0.01)
     n = length(y)
-    [fill(GLM.linkfun(f.links[1], μ), n),
-     fill(GLM.linkfun(f.links[2], σ), n)]
+    return [
+        fill(GLM.linkfun(f.links[1], μ), n),
+        fill(GLM.linkfun(f.links[2], σ), n),
+    ]
 end
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -248,8 +258,10 @@ Hand-coded NLL derivatives for Normal(μ, σ) with IdentityLink, LogLink.
 NLL_i = 0.5*log(2π) + η₂ + 0.5*(y_i - η₁)² * exp(-2η₂)
 Avoids per-observation ForwardDiff, giving ~5-10× speedup.
 """
-function nll_derivs!(family::DistFamily{<:Normal}, out::Matrix{Float64},
-                     y::AbstractVector, η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        family::DistFamily{<:Normal}, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     n = length(y)
     η₁ = η_list[1]  # μ (identity link)
     η₂ = η_list[2]  # log(σ) (log link)
@@ -271,8 +283,10 @@ function nll_derivs!(family::DistFamily{<:Normal}, out::Matrix{Float64},
 end
 
 """Vectorized NLL total for Normal — avoids per-obs function call overhead."""
-function nll_total(family::DistFamily{<:Normal}, y::AbstractVector,
-                   η_list::Vector{<:AbstractVector})
+function nll_total(
+        family::DistFamily{<:Normal}, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     n = length(y)
     η₁ = η_list[1]
     η₂ = η_list[2]
@@ -291,8 +305,10 @@ Hand-coded NLL derivatives for GammaLocationScale(μ, σ) with LogLink, LogLink.
 NLL = α·log(θ) + lgamma(α) − (α−1)·log(y) + y/θ.
 Verified against ForwardDiff via Symbolics.jl derivation.
 """
-function nll_derivs!(family::GammaLocationScale, out::Matrix{Float64},
-                     y::AbstractVector, η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        family::GammaLocationScale, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     if !all(l -> l isa LogLink, family.links)
         return _nll_derivs_ad!(family, out, y, η_list)
     end
@@ -307,7 +323,7 @@ function nll_derivs!(family::GammaLocationScale, out::Matrix{Float64},
         μ = exp(η₁[i])
         yoθ = yi / θ
         logθ = η₁[i] + 2.0 * η₂[i]
-        logyi = log(max(yi, 1e-300))
+        logyi = log(max(yi, 1.0e-300))
         ψα = digamma(α)
         ψ1α = trigamma(α)
 
@@ -332,7 +348,7 @@ function nll_derivs!(family::GammaLocationScale, out::Matrix{Float64},
         ddNdα_dη₂ = 2.0 - 2.0 * α * ψ1α
         ddNdθ_dη₂ = -4.0 * α / θ + 4.0 * yi / (θ * θ)
         h22 = ddNdα_dη₂ * (-2.0 * α) + dNdα * (4.0 * α) +
-              ddNdθ_dη₂ * (2.0 * θ) + dNdθ * (4.0 * θ)
+            ddNdθ_dη₂ * (2.0 * θ) + dNdθ * (4.0 * θ)
 
         out[i, 1] = g1
         out[i, 2] = g2
@@ -344,11 +360,17 @@ function nll_derivs!(family::GammaLocationScale, out::Matrix{Float64},
 end
 
 """Vectorized NLL total for GammaLocationScale with LogLink, LogLink."""
-function nll_total(family::GammaLocationScale, y::AbstractVector,
-                   η_list::Vector{<:AbstractVector})
+function nll_total(
+        family::GammaLocationScale, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     if !all(l -> l isa LogLink, family.links)
-        return invoke(nll_total, Tuple{MultiParameterFamily, AbstractVector,
-                      Vector{<:AbstractVector}}, family, y, η_list)
+        return invoke(
+            nll_total, Tuple{
+                MultiParameterFamily, AbstractVector,
+                Vector{<:AbstractVector},
+            }, family, y, η_list
+        )
     end
     n = length(y)
     η₁ = η_list[1]; η₂ = η_list[2]
@@ -356,7 +378,7 @@ function nll_total(family::GammaLocationScale, y::AbstractVector,
     @inbounds for i in 1:n
         α = exp(-2.0 * η₂[i])
         θ = exp(η₁[i] + 2.0 * η₂[i])
-        total += α * log(θ) + logabsgamma(α)[1] - (α - 1.0) * log(max(y[i], 1e-300)) + y[i] / θ
+        total += α * log(θ) + logabsgamma(α)[1] - (α - 1.0) * log(max(y[i], 1.0e-300)) + y[i] / θ
     end
     return total
 end
@@ -368,8 +390,10 @@ a = μφ, b = (1−μ)φ. NLL = lgamma(a)+lgamma(b)−lgamma(a+b)−(a−1)log(y
 Chain rule through (a,b) with digamma/trigamma.
 Verified against ForwardDiff via Symbolics.jl derivation.
 """
-function nll_derivs!(family::BetaRegression, out::Matrix{Float64},
-                     y::AbstractVector, η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        family::BetaRegression, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     if !(family.links[1] isa LogitLink && family.links[2] isa LogLink)
         return _nll_derivs_ad!(family, out, y, η_list)
     end
@@ -377,17 +401,17 @@ function nll_derivs!(family::BetaRegression, out::Matrix{Float64},
     η₁ = η_list[1]  # logit(μ)
     η₂ = η_list[2]  # log(φ)
     @inbounds for i in 1:n
-        yi = clamp(y[i], 1e-10, 1.0 - 1e-10)
+        yi = clamp(y[i], 1.0e-10, 1.0 - 1.0e-10)
         # μ = sigmoid(η₁), φ = exp(η₂)
         eη₁ = exp(-η₁[i])
         μ = 1.0 / (1.0 + eη₁)
-        μ = clamp(μ, 1e-6, 1.0 - 1e-6)
+        μ = clamp(μ, 1.0e-6, 1.0 - 1.0e-6)
         μ1 = 1.0 - μ
         dμ = μ * μ1           # dμ/dη₁
         d2μ = dμ * (1.0 - 2.0 * μ)  # d²μ/dη₁²
 
         φ = exp(η₂[i])
-        φ = max(φ, 1e-6)
+        φ = max(φ, 1.0e-6)
 
         a = μ * φ;  b = μ1 * φ
         logyi = log(yi);  log1yi = log(1.0 - yi)
@@ -412,16 +436,16 @@ function nll_derivs!(family::BetaRegression, out::Matrix{Float64},
 
         # h11: second-order chain rule with d²a/dη₁²=φ·d2μ, d²b/dη₁²=−φ·d2μ
         h11 = Naa * dadη₁^2 + 2.0 * Nab * dadη₁ * dbdη₁ + Nbb * dbdη₁^2 +
-              Na * φ * d2μ + Nb * (-φ * d2μ)
+            Na * φ * d2μ + Nb * (-φ * d2μ)
 
         # h12: ∂²NLL/∂η₁∂η₂
         # d(dadη₁)/dη₂ = dμ·φ = dadη₁, d(dbdη₁)/dη₂ = dbdη₁
         h12 = (Naa * a + Nab * b) * dadη₁ + (Nab * a + Nbb * b) * dbdη₁ +
-              Na * dadη₁ + Nb * dbdη₁
+            Na * dadη₁ + Nb * dbdη₁
 
         # h22: ∂²NLL/∂η₂² (d²a/dη₂²=a, d²b/dη₂²=b)
         h22 = Naa * a^2 + 2.0 * Nab * a * b + Nbb * b^2 +
-              Na * a + Nb * b
+            Na * a + Nb * b
 
         out[i, 1] = g1
         out[i, 2] = g2
@@ -438,8 +462,10 @@ Hand-coded NLL derivatives for NegativeBinomialLocationScale(μ, σ) with LogLin
 NLL = −lgamma(y+r) + lgamma(y+1) + lgamma(r) − r·log(r/(r+μ)) − y·log(μ/(r+μ)).
 Verified against ForwardDiff via Symbolics.jl derivation.
 """
-function nll_derivs!(family::NegativeBinomialLocationScale, out::Matrix{Float64},
-                     y::AbstractVector, η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        family::NegativeBinomialLocationScale, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     if !all(l -> l isa LogLink, family.links)
         return _nll_derivs_ad!(family, out, y, η_list)
     end
@@ -499,11 +525,17 @@ function nll_derivs!(family::NegativeBinomialLocationScale, out::Matrix{Float64}
 end
 
 """Vectorized NLL total for NegativeBinomialLocationScale with LogLink, LogLink."""
-function nll_total(family::NegativeBinomialLocationScale, y::AbstractVector,
-                   η_list::Vector{<:AbstractVector})
+function nll_total(
+        family::NegativeBinomialLocationScale, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     if !all(l -> l isa LogLink, family.links)
-        return invoke(nll_total, Tuple{MultiParameterFamily, AbstractVector,
-                      Vector{<:AbstractVector}}, family, y, η_list)
+        return invoke(
+            nll_total, Tuple{
+                MultiParameterFamily, AbstractVector,
+                Vector{<:AbstractVector},
+            }, family, y, η_list
+        )
     end
     n = length(y)
     η₁ = η_list[1]; η₂ = η_list[2]
@@ -514,7 +546,7 @@ function nll_total(family::NegativeBinomialLocationScale, y::AbstractVector,
         r = exp(-2.0 * η₂[i])
         rmu = r + μ
         total += -logabsgamma(yi + r)[1] + logabsgamma(yi + 1.0)[1] + logabsgamma(r)[1] -
-                 r * log(r / rmu) - yi * log(μ / rmu)
+            r * log(r / rmu) - yi * log(μ / rmu)
     end
     return total
 end
@@ -525,8 +557,10 @@ Hand-coded NLL derivatives for InverseGaussianLocationScale(μ, σ) with LogLink
 NLL = −0.5·log(μ) + log(σ) + (y−μ)²/(2μσ²y) + const(y).
 Q = (y−μ)²/(2μσ²y) = y/(2μσ²) − 1/σ² + μ/(2σ²y).
 """
-function nll_derivs!(family::InverseGaussianLocationScale, out::Matrix{Float64},
-                     y::AbstractVector, η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        family::InverseGaussianLocationScale, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     if !all(l -> l isa LogLink, family.links)
         return _nll_derivs_ad!(family, out, y, η_list)
     end
@@ -534,7 +568,7 @@ function nll_derivs!(family::InverseGaussianLocationScale, out::Matrix{Float64},
     η₁ = η_list[1]  # log(μ)
     η₂ = η_list[2]  # log(σ)
     @inbounds for i in 1:n
-        yi = max(y[i], 1e-300)
+        yi = max(y[i], 1.0e-300)
         μ = exp(η₁[i])
         σ2 = exp(2.0 * η₂[i])     # σ²
         σ2inv = 1.0 / σ2           # 1/σ²
@@ -570,17 +604,23 @@ function nll_derivs!(family::InverseGaussianLocationScale, out::Matrix{Float64},
 end
 
 """Vectorized NLL total for InverseGaussianLocationScale with LogLink, LogLink."""
-function nll_total(family::InverseGaussianLocationScale, y::AbstractVector,
-                   η_list::Vector{<:AbstractVector})
+function nll_total(
+        family::InverseGaussianLocationScale, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     if !all(l -> l isa LogLink, family.links)
-        return invoke(nll_total, Tuple{MultiParameterFamily, AbstractVector,
-                      Vector{<:AbstractVector}}, family, y, η_list)
+        return invoke(
+            nll_total, Tuple{
+                MultiParameterFamily, AbstractVector,
+                Vector{<:AbstractVector},
+            }, family, y, η_list
+        )
     end
     n = length(y)
     η₁ = η_list[1]; η₂ = η_list[2]
     total = 0.0
     @inbounds for i in 1:n
-        yi = max(y[i], 1e-300)
+        yi = max(y[i], 1.0e-300)
         μ = exp(η₁[i])
         σ2 = exp(2.0 * η₂[i])
         λ = μ / σ2
@@ -590,8 +630,10 @@ function nll_total(family::InverseGaussianLocationScale, y::AbstractVector,
 end
 
 """AD fallback for nll_derivs! (used when hand-coded not available)."""
-function _nll_derivs_ad!(family::MultiParameterFamily, out::Matrix{Float64},
-                         y::AbstractVector, η_list::Vector{<:AbstractVector})
+function _nll_derivs_ad!(
+        family::MultiParameterFamily, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     K = nparams(family)
     n = length(y)
     @inbounds for i in 1:n
@@ -675,20 +717,25 @@ ctrl = gamlss_control(n_cyc=50, trace=true)
 m = gamlss(formulas, data, family; gamlss_ctrl=ctrl)
 ```
 """
-function gamlss_control(; c_crit::Real=0.001, n_cyc::Int=20,
-                          i_cc::Real=0.001, i_cyc::Int=50,
-                          mu_step::Real=1.0, sigma_step::Real=1.0,
-                          nu_step::Real=1.0, tau_step::Real=1.0,
-                          autostep::Bool=true, gd_tol::Real=Inf,
-                          trace::Bool=false,
-                          method::Union{Symbol, Nothing}=nothing,
-                          sp_method::Union{Symbol, Nothing}=nothing,
-                          gaic_k::Real=2.0)
+function gamlss_control(;
+        c_crit::Real = 0.001, n_cyc::Int = 20,
+        i_cc::Real = 0.001, i_cyc::Int = 50,
+        mu_step::Real = 1.0, sigma_step::Real = 1.0,
+        nu_step::Real = 1.0, tau_step::Real = 1.0,
+        autostep::Bool = true, gd_tol::Real = Inf,
+        trace::Bool = false,
+        method::Union{Symbol, Nothing} = nothing,
+        sp_method::Union{Symbol, Nothing} = nothing,
+        gaic_k::Real = 2.0
+    )
     # `method` is canonical (matching gam()'s kwarg name); `sp_method` is a
     # deprecated alias kept for backward compatibility.
     m = if method !== nothing && sp_method !== nothing
-        method == sp_method || throw(ArgumentError(
-            "conflicting method=:$method and sp_method=:$sp_method; use method= only"))
+        method == sp_method || throw(
+            ArgumentError(
+                "conflicting method=:$method and sp_method=:$sp_method; use method= only"
+            )
+        )
         method
     elseif sp_method !== nothing
         @warn "gamlss_control(sp_method=...) is deprecated; use method=..." maxlog = 1
@@ -700,10 +747,12 @@ function gamlss_control(; c_crit::Real=0.001, n_cyc::Int=20,
     end
     m in (:efs, :local_ml, :local_gaic, :local_gcv) ||
         throw(ArgumentError("method must be :efs, :local_ml, :local_gaic, or :local_gcv"))
-    GamlssControl(Float64(c_crit), n_cyc, Float64(i_cc), i_cyc,
-                  Float64(mu_step), Float64(sigma_step), Float64(nu_step),
-                  Float64(tau_step), autostep, Float64(gd_tol), trace,
-                  m, Float64(gaic_k))
+    return GamlssControl(
+        Float64(c_crit), n_cyc, Float64(i_cc), i_cyc,
+        Float64(mu_step), Float64(sigma_step), Float64(nu_step),
+        Float64(tau_step), autostep, Float64(gd_tol), trace,
+        m, Float64(gaic_k)
+    )
 end
 
 """Get step size for parameter k from GamlssControl."""
@@ -790,78 +839,103 @@ m = gamlss([@formulak(y ~ s(x)), @formulak(y ~ 1), @formulak(y ~ 1)],
            df, GEVFamily())
 ```
 """
-function gamlss(formulas, data, family::UnivariateDistribution;
-    links::Union{Nothing, Vector{<:GLM.Link}} = nothing,
-    method::Symbol = :efs,
-    control::MPFitControl = mp_control(),
-    gamlss_ctrl::GamlssControl = gamlss_control(),
-    sp = nothing, trace::Bool = false,
-    offset = nothing,
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing)
+function gamlss(
+        formulas, data, family::UnivariateDistribution;
+        links::Union{Nothing, Vector{<:GLM.Link}} = nothing,
+        method::Symbol = :efs,
+        control::MPFitControl = mp_control(),
+        gamlss_ctrl::GamlssControl = gamlss_control(),
+        sp = nothing, trace::Bool = false,
+        offset = nothing,
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     _validate_data_lengths(data)
     _validate_gamlss_family(family)
     K = _gamlss_nparams(family)
     actual_links = links === nothing ? _gamlss_default_links(family) : links
-    length(actual_links) == K || throw(ArgumentError(
-        "Expected $K links for $(typeof(family)), got $(length(actual_links))"))
+    length(actual_links) == K || throw(
+        ArgumentError(
+            "Expected $K links for $(typeof(family)), got $(length(actual_links))"
+        )
+    )
     pnames = _gamlss_param_names(family)
 
     df = DistFamily(family, actual_links, pnames)
 
     if priors !== nothing
-        offset === nothing || throw(ArgumentError(
-            "offsets are not supported for Bayesian gamlss fits"))
-        return _fit_gamlss_bayes(formulas, data, df, priors;
+        offset === nothing || throw(
+            ArgumentError(
+                "offsets are not supported for Bayesian gamlss fits"
+            )
+        )
+        return _fit_gamlss_bayes(
+            formulas, data, df, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            seed = seed)
+            seed = seed
+        )
     end
-    return gamlss(formulas, data, df; method = method, control = control,
-                  gamlss_ctrl = gamlss_ctrl, sp = sp, trace = trace,
-                  offset = offset)
+    return gamlss(
+        formulas, data, df; method = method, control = control,
+        gamlss_ctrl = gamlss_ctrl, sp = sp, trace = trace,
+        offset = offset
+    )
 end
 
-function gamlss(formulas, data, family::MultiParameterFamily;
-    links = nothing,
-    method::Symbol = :efs,
-    control::MPFitControl = mp_control(),
-    gamlss_ctrl::GamlssControl = gamlss_control(),
-    sp = nothing, trace::Bool = false,
-    offset = nothing,
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing)
+function gamlss(
+        formulas, data, family::MultiParameterFamily;
+        links = nothing,
+        method::Symbol = :efs,
+        control::MPFitControl = mp_control(),
+        gamlss_ctrl::GamlssControl = gamlss_control(),
+        sp = nothing, trace::Bool = false,
+        offset = nothing,
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     _validate_data_lengths(data)
     _validate_gamlss_formulas(formulas, family)
 
     if priors !== nothing
-        offset === nothing || throw(ArgumentError(
-            "offsets are not supported for Bayesian gamlss fits"))
-        return _fit_gamlss_bayes(formulas, data, family, priors;
+        offset === nothing || throw(
+            ArgumentError(
+                "offsets are not supported for Bayesian gamlss fits"
+            )
+        )
+        return _fit_gamlss_bayes(
+            formulas, data, family, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            seed = seed)
+            seed = seed
+        )
     end
 
-    ctrl = MPFitControl(control.inner_maxit, control.inner_tol,
+    ctrl = MPFitControl(
+        control.inner_maxit, control.inner_tol,
         control.outer_maxit, control.outer_tol,
-        control.step_max, trace)
+        control.step_max, trace
+    )
 
-    return _gamlss_fit(formulas, data, family, ctrl, sp, trace; method = method,
-                       gamlss_ctrl = gamlss_ctrl, offset = offset)
+    return _gamlss_fit(
+        formulas, data, family, ctrl, sp, trace; method = method,
+        gamlss_ctrl = gamlss_ctrl, offset = offset
+    )
 end
 
 """Internal fitting function shared by all gamlss paths."""
-function _gamlss_fit(formulas, data, family::MultiParameterFamily,
-    ctrl::MPFitControl, sp, trace::Bool;
-    method::Symbol = :efs, gamlss_ctrl::GamlssControl = gamlss_control(),
-    offset = nothing)
+function _gamlss_fit(
+        formulas, data, family::MultiParameterFamily,
+        ctrl::MPFitControl, sp, trace::Bool;
+        method::Symbol = :efs, gamlss_ctrl::GamlssControl = gamlss_control(),
+        offset = nothing
+    )
 
     K = nparams(family)
 
@@ -901,7 +975,7 @@ function _gamlss_fit(formulas, data, family::MultiParameterFamily,
     for k in 1:K
         s = param_offsets[k] + 1
         init_k = off_list === nothing ? mean(η_init[k]) :
-                 mean(η_init[k]) - mean(off_list[k])
+            mean(η_init[k]) - mean(off_list[k])
         if formulas[k] isa GamFormula || formulas[k] isa FormulaTerm
             _formula_has_intercept(formulas[k]) && (β_init[s] = init_k)
         else
@@ -914,17 +988,21 @@ function _gamlss_fit(formulas, data, family::MultiParameterFamily,
     elseif gamlss_ctrl.sp_method == :local_ml
         log_sp = fill(log(10.0), nsp)
     else
-        log_sp = _init_log_sp_hessian(family, y, X_list, Sl, β_init, param_offsets, nsp;
-                                      off_list = off_list)
+        log_sp = _init_log_sp_hessian(
+            family, y, X_list, Sl, β_init, param_offsets, nsp;
+            off_list = off_list
+        )
     end
 
     # Dispatch to solver
     if method == :rs || method == :cg
-        return _gamlss_fit_rscg(method, formulas, family, y, X_list, smooths_list, Sl,
-                                β_init, log_sp, param_offsets, ctrl, gamlss_ctrl,
-                                nsp, Mp, p, n, sp,
-                                Ain_list, bin_list, Aeq_list, beq_list;
-                                off_list = off_list)
+        return _gamlss_fit_rscg(
+            method, formulas, family, y, X_list, smooths_list, Sl,
+            β_init, log_sp, param_offsets, ctrl, gamlss_ctrl,
+            nsp, Mp, p, n, sp,
+            Ain_list, bin_list, Aeq_list, beq_list;
+            off_list = off_list
+        )
     end
 
     # Default: EFS solver
@@ -933,14 +1011,18 @@ function _gamlss_fit(formulas, data, family::MultiParameterFamily,
         for (j, Sj) in enumerate(Sl)
             S .+= exp(log_sp[j]) .* Sj
         end
-        β_opt, nll_pen, g, H, conv = mp_newton_inner(family, y, X_list, β_init, S, ctrl;
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+        β_opt, nll_pen, g, H, conv = mp_newton_inner(
+            family, y, X_list, β_init, S, ctrl;
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+        )
         reml_val = nll_pen
         iterations = 0
     else
-        log_sp, β_opt, reml_val, iterations, conv = mp_efs_outer(family, y, X_list, Sl, β_init,
+        log_sp, β_opt, reml_val, iterations, conv = mp_efs_outer(
+            family, y, X_list, Sl, β_init,
             log_sp, param_offsets, ctrl; Mp = Mp,
-            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list)
+            Ain = Ain, bin = bin, Aeq = Aeq, beq = beq, off_list = off_list
+        )
     end
 
     η_fit = _compute_eta(X_list, β_opt, param_offsets, K, off_list)
@@ -952,14 +1034,18 @@ function _gamlss_fit(formulas, data, family::MultiParameterFamily,
         end
     end
 
-    Vp, Ve, H0 = mp_covariance(family, y, X_list, β_opt, S, param_offsets;
-                               off_list = off_list)
+    Vp, Ve, H0 = mp_covariance(
+        family, y, X_list, β_opt, S, param_offsets;
+        off_list = off_list
+    )
     edf = diag(Vp * H0)
     nll_val = nll_total(family, y, η_fit)
 
     # Compute LAML for model comparison
-    laml = mp_laml(family, y, X_list, β_opt, S, Sl, log_sp, param_offsets;
-                   Mp = Mp, off_list = off_list)
+    laml = mp_laml(
+        family, y, X_list, β_opt, S, Sl, log_sp, param_offsets;
+        Mp = Mp, off_list = off_list
+    )
 
     idpars = Vector{Int}(undef, p)
     for k in 1:K
@@ -971,5 +1057,6 @@ function _gamlss_fit(formulas, data, family::MultiParameterFamily,
     return MultiParameterModel(
         family, β_opt, η_fit, X_list, smooths_list, log_sp,
         edf, Vp, Ve, nll_val, reml_val, laml, y, n, conv, iterations, idpars, param_offsets, formulas,
-        off_list)
+        off_list
+    )
 end

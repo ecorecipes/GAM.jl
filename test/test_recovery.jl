@@ -26,8 +26,12 @@
         mu = exp.(1.0 .+ 0.8 .* sin.(2π .* x))
         θ_true = 3.0
         # NB(y; μ, θ): r = θ, p = θ/(θ+μ)
-        y = Float64.([rand(rng, NegativeBinomial(θ_true, θ_true / (θ_true + m)))
-                      for m in mu])
+        y = Float64.(
+            [
+                rand(rng, NegativeBinomial(θ_true, θ_true / (θ_true + m)))
+                    for m in mu
+            ]
+        )
         df = DataFrame(x = x, y = y)
         m = gam(@formulak(y ~ s(x, k = 10)), df; family = NegBinFamily())
         θ̂ = m.family.theta
@@ -76,8 +80,10 @@
             N == 0 ? 0.0 : sum(rand(rng, Gamma(α, gs)) for _ in 1:N)
         end
         df = DataFrame(x = x, y = y)
-        m = gam(@formulak(y ~ s(x, k = 10)), df;
-            family = TweedieFamily(p = 1.7, estimate_p = true))
+        m = gam(
+            @formulak(y ~ s(x, k = 10)), df;
+            family = TweedieFamily(p = 1.7, estimate_p = true)
+        )
         # Profile-likelihood p̂ at n=2000: observed 1.507 with this seed
         # (started from 1.7). Series-based SE(p̂) ≈ 0.02–0.03 → 0.1 is >3 SE.
         @test abs(m.family.p - p_true) < 0.1
@@ -109,7 +115,7 @@
         # Same method, same k, same penalty: coefficient-level parity between
         # the QR/normal-equation paths (a class of bug cor(fitted) cannot see).
         @test maximum(abs.(coef(mg) .- coef(mb))) <
-              1e-4 * max(1.0, maximum(abs.(coef(mg))))
+            1.0e-4 * max(1.0, maximum(abs.(coef(mg))))
         # The two accumulation paths stop at slightly different sp on the flat
         # REML ridge; measured Δedf 0.0034 on this seed. 0.01 catches a real
         # divergence while tolerating ridge wobble.
@@ -126,7 +132,7 @@
         m = bam(@formulak(y ~ s(x, k = 12, bs = :cr)), df; family = Poisson())
         # RMSE of η̂ against truth, bounded by ~3× the average posterior SE of
         # the linear predictor at this n/k (≈0.05); observed RMSE 0.037.
-        rmse = sqrt(mean(abs2, log.(max.(fitted(m), 1e-10)) .- η_true))
+        rmse = sqrt(mean(abs2, log.(max.(fitted(m), 1.0e-10)) .- η_true))
         @test rmse < 0.15
     end
 
@@ -142,8 +148,10 @@
         σ_true = @. 0.4 + 0.2 * cos(2π * x)
         y = μ_true .+ σ_true .* randn(rng, n)
         df = DataFrame(x = x, y = y)
-        m = gamlss([@formulak(y ~ s(x, k = 10)), @formulak(y ~ s(x, k = 10))],
-            df, GaussianLS())
+        m = gamlss(
+            [@formulak(y ~ s(x, k = 10)), @formulak(y ~ s(x, k = 10))],
+            df, GaussianLS()
+        )
         @test m.converged
         # RMSE targets: E[RMSE(μ̂)] ≈ mean σ·√(edf/n) ≈ 0.04; allow 3×.
         @test sqrt(mean(abs2, m.fitted_eta[1] .- μ_true)) < 0.12
@@ -162,11 +170,17 @@
         x = rand(rng, n)
         μ_true = exp.(1.2 .+ 0.6 .* sin.(2π .* x))
         θ_true = 4.0
-        y = Float64.([rand(rng, NegativeBinomial(θ_true, θ_true / (θ_true + m)))
-                      for m in μ_true])
+        y = Float64.(
+            [
+                rand(rng, NegativeBinomial(θ_true, θ_true / (θ_true + m)))
+                    for m in μ_true
+            ]
+        )
         df = DataFrame(x = x, y = y)
-        m = gamlss([@formulak(y ~ s(x, k = 10)), @formulak(y ~ 1)],
-            df, NegBinLS())
+        m = gamlss(
+            [@formulak(y ~ s(x, k = 10)), @formulak(y ~ 1)],
+            df, NegBinLS()
+        )
         @test m.converged
         μ̂ = exp.(m.fitted_eta[1])
         @test cor(μ̂, μ_true) > 0.95
@@ -191,8 +205,10 @@
         # NB: `NegBinLS()` is exported but the matching `InverseGaussianLS()`
         # alias is not — reported as an exposition gap; the qualified
         # constructor is the public long-form name.
-        m = gamlss([@formulak(y ~ s(x, k = 10)), @formulak(y ~ 1)],
-            df, GAM.InverseGaussianLocationScale())
+        m = gamlss(
+            [@formulak(y ~ s(x, k = 10)), @formulak(y ~ 1)],
+            df, GAM.InverseGaussianLocationScale()
+        )
         @test m.converged
         μ̂ = exp.(m.fitted_eta[1])
         @test cor(μ̂, μ_true) > 0.95
@@ -215,8 +231,10 @@
         # inverse CDF: y = μ + σ((-log u)^-ξ − 1)/ξ
         y = μt .+ σt .* ((-log.(u)) .^ (-ξt) .- 1) ./ ξt
         df = (; y = y)
-        m = evgam([@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
-            df, GEVFamily())
+        m = evgam(
+            [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
+            df, GEVFamily()
+        )
         @test m.converged
         # Asymptotic SE(ξ̂) ≈ 0.86/√n ≈ 0.025 at n=1200; observed ξ̂ = 0.155.
         # 3 SE ≈ 0.075 → assert within 0.08 (halves the old 0.15 band).
@@ -247,8 +265,10 @@
         v = u .^ (1 / κt)                              # G⁻¹ for G(v)=v^κ
         y = σt .* ((1 .- v) .^ (-ξt) .- 1) ./ ξt       # GPD quantile
         df = (; y = y)
-        m = evgam([@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
-            df, EGPD1Family())
+        m = evgam(
+            [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
+            df, EGPD1Family()
+        )
         @test m.converged
         # Old bands were ±1.0 on the log scale (≈ e×, could not fail short of
         # divergence). At n=2000 the log-scale SEs are ≈0.08 (σ), 0.10 (κ);
@@ -279,8 +299,10 @@
             σt * (S^(-ξt) - 1) / ξt                     # invert the survivor
         end
         df = (; y = y)
-        m = evgam([@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
-            df, EGPD3Family())
+        m = evgam(
+            [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
+            df, EGPD3Family()
+        )
         @test m.converged
 
         # Measured on this seed: the fitter lands at (σ̂,ξ̂,δ̂) = (1.31, 0.145,
@@ -298,7 +320,7 @@
         @test nll_at(m.coefficients) <= nll_at([log(σt), ξt, log(δt)]) + 2.0
 
         σ̂, ξ̂, δ̂ = exp(m.coefficients[1]), m.coefficients[2],
-                    exp(m.coefficients[3])
+            exp(m.coefficients[3])
         pit = map(y) do yi
             S = (1 + ξ̂ * yi / σ̂)^(-1 / ξ̂)
             1 - ((1 + δ̂) * S - S^(1 + δ̂)) / δ̂
@@ -363,7 +385,11 @@
         # the full coefficient vector (fixed + smooth + RE-as-smooth blocks) —
         # the Xβ + Zb identity in this parameterisation.
         gm = m.gam_model
-        @test maximum(abs.(GAM.model_matrix(gm) * coef(gm) .-
-                           gm.linear_predictor)) < 1e-8
+        @test maximum(
+            abs.(
+                GAM.model_matrix(gm) * coef(gm) .-
+                    gm.linear_predictor
+            )
+        ) < 1.0e-8
     end
 end

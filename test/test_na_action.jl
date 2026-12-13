@@ -37,10 +37,12 @@ end
     # _apply_na_action / na_omit_rows
     # ------------------------------------------------------------------
     @testset "row selection" begin
-        d = DataFrame(y = Union{Float64, Missing}[1.0, 2.0, missing, 4.0, 5.0],
-                      x = Union{Float64, Missing}[1.0, NaN, 3.0, missing, 5.0],
-                      w = [1.0, 2.0, 3.0, 4.0, Inf],
-                      unused = Union{Float64, Missing}[missing, 1, 2, 3, 4])
+        d = DataFrame(
+            y = Union{Float64, Missing}[1.0, 2.0, missing, 4.0, 5.0],
+            x = Union{Float64, Missing}[1.0, NaN, 3.0, missing, 5.0],
+            w = [1.0, 2.0, 3.0, 4.0, Inf],
+            unused = Union{Float64, Missing}[missing, 1, 2, 3, 4]
+        )
 
         # :fail leaves the table alone — the specific validators report it
         t, kept = GAM._apply_na_action(d, :y, [:x], :fail)
@@ -94,8 +96,8 @@ end
 
         # the :omit fit equals the fit on the hand-filtered table
         m_ref = bam(f, dfm[keep, :])
-        @test coef(m) ≈ coef(m_ref) atol = 1e-12
-        @test deviance(m) ≈ deviance(m_ref) atol = 1e-12
+        @test coef(m) ≈ coef(m_ref) atol = 1.0e-12
+        @test deviance(m) ≈ deviance(m_ref) atol = 1.0e-12
 
         # a missing in a column the model never uses is not a reason to drop
         dfu = copy(df)
@@ -110,7 +112,11 @@ end
         f = @formulak(y ~ s(x, k = 8))
 
         badw = ones(n); badw[7] = -1.0
-        err = try bam(f, df; weights = badw) catch e; e end
+        err = try
+            bam(f, df; weights = badw)
+        catch e
+            e
+        end
         @test err isa ArgumentError
         @test occursin("non-negative", sprint(showerror, err))
 
@@ -152,8 +158,10 @@ end
         @test length(fitted(m2)) == n - 1
 
         badw = ones(n); badw[7] = -1.0
-        @test_throws ArgumentError gamm(@formula(y ~ s(x, k = 8) + (1 | grp)), df;
-                                        weights = badw)
+        @test_throws ArgumentError gamm(
+            @formula(y ~ s(x, k = 8) + (1 | grp)), df;
+            weights = badw
+        )
     end
 
     # ------------------------------------------------------------------
@@ -171,7 +179,11 @@ end
         @test length(fitted(m)) == n - 1
 
         badw = ones(n); badw[7] = -1.0
-        err = try gam_nl(fnl, df_with_lags(df, rng); weights = badw) catch e; e end
+        err = try
+            gam_nl(fnl, df_with_lags(df, rng); weights = badw)
+        catch e
+            e
+        end
         @test err isa ArgumentError
     end
 
@@ -179,11 +191,17 @@ end
     # sp= with fx=true, rejected at construction (item 3)
     # ------------------------------------------------------------------
     @testset "sp with fx rejected at construction" begin
-        for ctor in (() -> s(:x, sp = 1.0, fx = true),
-                     () -> te(:x, :z, sp = 1.0, fx = true),
-                     () -> ti(:x, :z, sp = 1.0, fx = true),
-                     () -> t2(:x, :z, sp = 1.0, fx = true))
-            err = try ctor() catch e; e end
+        for ctor in (
+                () -> s(:x, sp = 1.0, fx = true),
+                () -> te(:x, :z, sp = 1.0, fx = true),
+                () -> ti(:x, :z, sp = 1.0, fx = true),
+                () -> t2(:x, :z, sp = 1.0, fx = true),
+            )
+            err = try
+                ctor()
+            catch e
+                e
+            end
             @test err isa ArgumentError
             @test occursin("incompatible", sprint(showerror, err))
         end
@@ -246,7 +264,8 @@ end
             off = rand(rng2, n),
         )
         dfm.y = Vector{Union{Missing, Float64}}(
-            2 .* sin.(2π .* coalesce.(dfm.x, 0.0)) .+ 0.3 .* randn(rng2, n))
+            2 .* sin.(2π .* coalesce.(dfm.x, 0.0)) .+ 0.3 .* randn(rng2, n)
+        )
         # incomplete rows scattered through the table, one per column kind
         dfm.y[7] = missing
         dfm.x[42] = missing
@@ -256,20 +275,24 @@ end
 
         # Direct unit test of na_omit_rows, including the weights/offset
         # keywords (previously never exercised anywhere).
-        keep = GAM.na_omit_rows(dfm, :y, [:x, :z];
-            weights = dfm.w, offset = dfm.off)
+        keep = GAM.na_omit_rows(
+            dfm, :y, [:x, :z];
+            weights = dfm.w, offset = dfm.off
+        )
         expected = setdiff(1:n, [7, 42, 91, 120, 155])
         @test keep == expected
         @test issorted(keep)                    # original-table order preserved
         # Without weights/offset those rows are complete again:
         @test GAM.na_omit_rows(dfm, :y, [:x, :z]) ==
-              setdiff(1:n, [7, 42, 91])
+            setdiff(1:n, [7, 42, 91])
 
         f = @formulak(y ~ s(x, k = 8) + s(z, k = 8))
         m = bam(f, dfm; weights = dfm.w, offset = dfm.off, na_action = :omit)
         clean = dfm[keep, :]
-        m_ref = bam(f, DataFrame(clean);
-            weights = Float64.(clean.w), offset = Float64.(clean.off))
+        m_ref = bam(
+            f, DataFrame(clean);
+            weights = Float64.(clean.w), offset = Float64.(clean.off)
+        )
 
         # The realignment identity: scattering the :omit fit's results back
         # through `keep` places each value at ITS original row. Verified by
@@ -281,8 +304,8 @@ end
         aligned_res = fill(NaN, n)
         aligned_res[keep] .= residuals(m)
         for (pos, orig_row) in enumerate(keep)
-            @test aligned_fit[orig_row] ≈ fitted(m_ref)[pos] atol = 1e-10
-            @test aligned_res[orig_row] ≈ residuals(m_ref)[pos] atol = 1e-10
+            @test aligned_fit[orig_row] ≈ fitted(m_ref)[pos] atol = 1.0e-10
+            @test aligned_res[orig_row] ≈ residuals(m_ref)[pos] atol = 1.0e-10
         end
         # Dropped rows stay unfilled — nothing leaked into them.
         @test all(isnan, aligned_fit[[7, 42, 91, 120, 155]])
@@ -291,6 +314,6 @@ end
         # newdata excludes the training offset, so add it back), so a user
         # can regenerate aligned predictions from the original data at will.
         pred = predict(m, DataFrame(clean))
-        @test maximum(abs.(pred .+ Float64.(clean.off) .- fitted(m))) < 1e-8
+        @test maximum(abs.(pred .+ Float64.(clean.off) .- fitted(m))) < 1.0e-8
     end
 end

@@ -53,9 +53,9 @@ _linkinv_vec(::CloglogLink, η) = 1 .- exp.(.-exp.(η))
 # ============================================================================
 
 function _build_gam_turing_model(
-    X_para, smooths, y, family, link, priors;
-    weights = nothing
-)
+        X_para, smooths, y, family, link, priors;
+        weights = nothing
+    )
     n = length(y)
 
     # Build full fixed-effect matrix: parametric + smooth null spaces
@@ -87,7 +87,7 @@ function _build_gam_turing_model(
 
     # Block offset map (for scaling z by block-specific σ_s)
     block_ends = cumsum(block_dims)
-    block_starts = [1; block_ends[1:end-1] .+ 1]
+    block_starts = [1; block_ends[1:(end - 1)] .+ 1]
 
     wts = weights === nothing ? ones(n) : Float64.(weights)
     all_wts_one = all(w -> w ≈ 1.0, wts)
@@ -107,11 +107,11 @@ function _build_gam_turing_model(
     all_sds_same = n_blocks > 0 && all(p -> p == sds_priors[1], sds_priors)
 
     DynamicPPL.@model function gam_model(
-        y_obs, X_f, Z_comb, wts,
-        n_f, n_blocks, total_random, block_starts, block_ends, block_dims,
-        family_tag, is_identity, link,
-        b_prior, sds_priors, scale_prior, all_sds_same, all_wts_one
-    )
+            y_obs, X_f, Z_comb, wts,
+            n_f, n_blocks, total_random, block_starts, block_ends, block_dims,
+            family_tag, is_identity, link,
+            b_prior, sds_priors, scale_prior, all_sds_same, all_wts_one
+        )
         n_obs = length(y_obs)
 
         # --- Fixed effects (PriorSpec.b, default Normal(0, 10)) ---
@@ -169,20 +169,20 @@ function _build_gam_turing_model(
             end
         elseif family_tag == :poisson
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Poisson.(max.(μ, 1e-10)))
+            y_obs ~ arraydist(Poisson.(max.(μ, 1.0e-10)))
         elseif family_tag == :bernoulli
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Bernoulli.(clamp.(μ, 1e-10, 1 - 1e-10)))
+            y_obs ~ arraydist(Bernoulli.(clamp.(μ, 1.0e-10, 1 - 1.0e-10)))
         elseif family_tag == :binomial
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Binomial.(1, clamp.(μ, 1e-10, 1 - 1e-10)))
+            y_obs ~ arraydist(Binomial.(1, clamp.(μ, 1.0e-10, 1 - 1.0e-10)))
         elseif family_tag == :gamma
             μ = _linkinv_vec(link, η)
-            α_shape = max(σ_obs, 1e-10)
-            y_obs ~ arraydist(Distributions.Gamma.(α_shape, max.(μ ./ α_shape, 1e-10)))
+            α_shape = max(σ_obs, 1.0e-10)
+            y_obs ~ arraydist(Distributions.Gamma.(α_shape, max.(μ ./ α_shape, 1.0e-10)))
         elseif family_tag == :invgaussian
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Distributions.InverseGaussian.(max.(μ, 1e-10), max(σ_obs, 1e-10)))
+            y_obs ~ arraydist(Distributions.InverseGaussian.(max.(μ, 1.0e-10), max(σ_obs, 1.0e-10)))
         end
 
         return nothing
@@ -209,7 +209,8 @@ _vector_parameter_symbols(base::AbstractString, n::Integer) =
     [Symbol("$(base)[$i]") for i in 1:n]
 
 const _MCMCCHAINS_PKGID = Base.PkgId(
-    Base.UUID("c7f686f2-ff18-58e9-bc7b-31028e88f75d"), "MCMCChains")
+    Base.UUID("c7f686f2-ff18-58e9-bc7b-31028e88f75d"), "MCMCChains"
+)
 
 function _sample_chains(rng, model, turing_sampler, nsamples::Int, nchains::Int)
     mc = get(Base.loaded_modules, _MCMCCHAINS_PKGID, nothing)
@@ -319,38 +320,38 @@ function _obs_loglik_vector(y, family_tag::Symbol, link, η::AbstractVector, sca
 
     if family_tag == :gaussian
         μ = link isa IdentityLink ? η : _linkinv_vec(link, η)
-        σ = max(scale, 1e-10)
+        σ = max(scale, 1.0e-10)
         @inbounds for i in 1:n
             σi = σ / sqrt(max(wts[i], eps()))
-            ll[i] = logpdf(Normal(μ[i], max(σi, 1e-10)), y[i])
+            ll[i] = logpdf(Normal(μ[i], max(σi, 1.0e-10)), y[i])
         end
     elseif family_tag == :poisson
         μ = _linkinv_vec(link, η)
         @inbounds for i in 1:n
-            ll[i] = logpdf(Poisson(max(μ[i], 1e-10)), round(Int, y[i]))
+            ll[i] = logpdf(Poisson(max(μ[i], 1.0e-10)), round(Int, y[i]))
         end
     elseif family_tag == :bernoulli
         μ = _linkinv_vec(link, η)
         @inbounds for i in 1:n
-            ll[i] = logpdf(Bernoulli(clamp(μ[i], 1e-10, 1 - 1e-10)), round(Int, y[i]))
+            ll[i] = logpdf(Bernoulli(clamp(μ[i], 1.0e-10, 1 - 1.0e-10)), round(Int, y[i]))
         end
     elseif family_tag == :binomial
         μ = _linkinv_vec(link, η)
         @inbounds for i in 1:n
-            ll[i] = logpdf(Binomial(1, clamp(μ[i], 1e-10, 1 - 1e-10)), round(Int, y[i]))
+            ll[i] = logpdf(Binomial(1, clamp(μ[i], 1.0e-10, 1 - 1.0e-10)), round(Int, y[i]))
         end
     elseif family_tag == :gamma
         μ = _linkinv_vec(link, η)
-        α_shape = max(scale, 1e-10)
+        α_shape = max(scale, 1.0e-10)
         @inbounds for i in 1:n
-            θ = max(μ[i] / α_shape, 1e-10)
+            θ = max(μ[i] / α_shape, 1.0e-10)
             ll[i] = logpdf(Distributions.Gamma(α_shape, θ), y[i])
         end
     elseif family_tag == :invgaussian
         μ = _linkinv_vec(link, η)
-        λ = max(scale, 1e-10)
+        λ = max(scale, 1.0e-10)
         @inbounds for i in 1:n
-            ll[i] = logpdf(Distributions.InverseGaussian(max(μ[i], 1e-10), λ), y[i])
+            ll[i] = logpdf(Distributions.InverseGaussian(max(μ[i], 1.0e-10), λ), y[i])
         end
     else
         error("Pointwise log-likelihood not implemented for $family_tag")
@@ -365,34 +366,34 @@ function _gamlss_obs_loglik_vector(y, family, pv)
 
     if family isa GAM.DistFamily{<:Normal}
         @inbounds for i in 1:n
-            ll[i] = logpdf(Normal(pv[1][i], max(pv[2][i], 1e-10)), y[i])
+            ll[i] = logpdf(Normal(pv[1][i], max(pv[2][i], 1.0e-10)), y[i])
         end
     elseif family isa GAM.GammaLocationScale
         @inbounds for i in 1:n
-            μi = max(pv[1][i], 1e-6)
-            σi = max(pv[2][i], 1e-6)
+            μi = max(pv[1][i], 1.0e-6)
+            σi = max(pv[2][i], 1.0e-6)
             α = 1 / (σi^2)
-            θ = max(μi * σi^2, 1e-10)
-            ll[i] = logpdf(Distributions.Gamma(max(α, 1e-6), θ), y[i])
+            θ = max(μi * σi^2, 1.0e-10)
+            ll[i] = logpdf(Distributions.Gamma(max(α, 1.0e-6), θ), y[i])
         end
     elseif family isa GAM.BetaRegression
         @inbounds for i in 1:n
-            μi = clamp(pv[1][i], 1e-6, 1 - 1e-6)
-            φi = max(pv[2][i], 1e-6)
+            μi = clamp(pv[1][i], 1.0e-6, 1 - 1.0e-6)
+            φi = max(pv[2][i], 1.0e-6)
             ll[i] = logpdf(Beta(μi * φi, (1 - μi) * φi), y[i])
         end
     elseif family isa GAM.NegativeBinomialLocationScale
         @inbounds for i in 1:n
-            μi = max(pv[1][i], 1e-10)
-            σi = max(pv[2][i], 1e-10)
+            μi = max(pv[1][i], 1.0e-10)
+            σi = max(pv[2][i], 1.0e-10)
             r = 1 / (σi^2)
             p = r / (r + μi)
             ll[i] = logpdf(NegativeBinomial(r, p), round(Int, y[i]))
         end
     elseif family isa GAM.InverseGaussianLocationScale
         @inbounds for i in 1:n
-            μi = max(pv[1][i], 1e-10)
-            σi = max(pv[2][i], 1e-10)
+            μi = max(pv[1][i], 1.0e-10)
+            σi = max(pv[2][i], 1.0e-10)
             λ = μi / (σi^2)
             ll[i] = logpdf(Distributions.InverseGaussian(μi, λ), y[i])
         end
@@ -485,8 +486,10 @@ function _gamlss_loglik_matrix(chains, y, family, param_X, param_smooths, param_
     return loglik
 end
 
-function _scam_loglik_matrix(chains, y, family, link, X_fixed, Z_uc, uc_block_dims, X_con, con_dims;
-    weights = nothing)
+function _scam_loglik_matrix(
+        chains, y, family, link, X_fixed, Z_uc, uc_block_dims, X_con, con_dims;
+        weights = nothing
+    )
     beta_syms = _vector_parameter_symbols("β", size(X_fixed, 2))
     uc_sd_syms = _vector_parameter_symbols("σ_uc", length(uc_block_dims))
     uc_z_syms = _vector_parameter_symbols("z_uc", size(Z_uc, 2))
@@ -494,7 +497,8 @@ function _scam_loglik_matrix(chains, y, family, link, X_fixed, Z_uc, uc_block_di
     con_alpha_syms = _vector_parameter_symbols("α_con", size(X_con, 2))
     scale_syms = _family_tag(family) in (:gaussian, :gamma, :invgaussian) ? [:σ_obs] : Symbol[]
     n_draws = _infer_n_draws(
-        chains, beta_syms, uc_sd_syms, uc_z_syms, con_sd_syms, con_alpha_syms, scale_syms)
+        chains, beta_syms, uc_sd_syms, uc_z_syms, con_sd_syms, con_alpha_syms, scale_syms
+    )
 
     beta_draws = _draw_matrix(chains, beta_syms, n_draws)
     uc_sd_draws = _draw_matrix(chains, uc_sd_syms, n_draws)
@@ -524,8 +528,10 @@ function _scam_loglik_matrix(chains, y, family, link, X_fixed, Z_uc, uc_block_di
     return loglik
 end
 
-function _gamm_loglik_matrix(chains, y, family, link, X_fixed, Z_smooth, smooth_block_dims, Z_re,
-    re_block_dims; weights = nothing)
+function _gamm_loglik_matrix(
+        chains, y, family, link, X_fixed, Z_smooth, smooth_block_dims, Z_re,
+        re_block_dims; weights = nothing
+    )
     beta_syms = _vector_parameter_symbols("β", size(X_fixed, 2))
     smooth_sd_syms = _vector_parameter_symbols("σ_s", length(smooth_block_dims))
     z_sm_syms = _vector_parameter_symbols("z_sm", size(Z_smooth, 2))
@@ -533,7 +539,8 @@ function _gamm_loglik_matrix(chains, y, family, link, X_fixed, Z_smooth, smooth_
     z_re_syms = _vector_parameter_symbols("z_re", size(Z_re, 2))
     scale_syms = _family_tag(family) in (:gaussian, :gamma, :invgaussian) ? [:σ_obs] : Symbol[]
     n_draws = _infer_n_draws(
-        chains, beta_syms, smooth_sd_syms, z_sm_syms, re_sd_syms, z_re_syms, scale_syms)
+        chains, beta_syms, smooth_sd_syms, z_sm_syms, re_sd_syms, z_re_syms, scale_syms
+    )
 
     beta_draws = _draw_matrix(chains, beta_syms, n_draws)
     smooth_sd_draws = _draw_matrix(chains, smooth_sd_syms, n_draws)
@@ -575,10 +582,12 @@ AbstractMCMC derives each chain's seed from it. `nothing` keeps the default
 unseeded behaviour, since MCMC draws are randomness the caller asked for."""
 _mcmc_rng(seed) = seed === nothing ? Random.default_rng() : Random.Xoshiro(seed)
 
-function GAM._fit_gam_bayes(formula, data, family, link, priors::GAM.PriorSpec;
-    sampler = nothing, nsamples::Int = 2000, nchains::Int = 4,
-    weights = nothing, gam_formula = nothing,
-    seed::Union{Integer, Nothing} = nothing)
+function GAM._fit_gam_bayes(
+        formula, data, family, link, priors::GAM.PriorSpec;
+        sampler = nothing, nsamples::Int = 2000, nchains::Int = 4,
+        weights = nothing, gam_formula = nothing,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Build design matrices using GAM.jl infrastructure
     # Support both GamFormula and FormulaTerm (from @formula with FunctionTerm smooths)
@@ -636,8 +645,10 @@ function GAM._fit_gam_bayes(formula, data, family, link, priors::GAM.PriorSpec;
     np_actual = size(X_para, 2)
     if length(para_names) != np_actual
         base = para_names
-        para_names = String[j <= length(base) ? base[j] : "para_$j"
-                            for j in 1:np_actual]
+        para_names = String[
+            j <= length(base) ? base[j] : "para_$j"
+                for j in 1:np_actual
+        ]
     end
     for sm in smooths
         if size(sm.Xf, 2) > 0
@@ -687,17 +698,19 @@ function _find_beta_symbols(chains, n_names)
         end
     end
     # Sort β symbols naturally: β_1[1], β_1[2], ..., β_2[1], β_2[2], ...
-    sort!(syms; by = s -> begin
-        str = string(s)
-        # Extract parameter index and coefficient index
-        m = match(r"β_?(\d+)?\[(\d+)\]", str)
-        if m !== nothing
-            k = m.captures[1] === nothing ? 0 : parse(Int, m.captures[1])
-            i = parse(Int, m.captures[2])
-            return (k, i)
+    sort!(
+        syms; by = s -> begin
+            str = string(s)
+            # Extract parameter index and coefficient index
+            m = match(r"β_?(\d+)?\[(\d+)\]", str)
+            if m !== nothing
+                k = m.captures[1] === nothing ? 0 : parse(Int, m.captures[1])
+                i = parse(Int, m.captures[2])
+                return (k, i)
+            end
+            return (999, 999)
         end
-        return (999, 999)
-    end)
+    )
 
     return syms[1:min(length(syms), n_names)]
 end
@@ -797,34 +810,34 @@ Build a vectorized Distributions.jl `arraydist` from per-observation parameter
 vectors.  `params_vec` is a Vector of K vectors, one per distribution parameter.
 """
 function _gamlss_arraydist(::GAM.DistFamily{<:Normal}, pv)
-    return arraydist(Normal.(pv[1], max.(pv[2], 1e-10)))
+    return arraydist(Normal.(pv[1], max.(pv[2], 1.0e-10)))
 end
 
 function _gamlss_arraydist(::GAM.GammaLocationScale, pv)
-    μ = max.(pv[1], 1e-6)
-    σ = max.(pv[2], 1e-6)
+    μ = max.(pv[1], 1.0e-6)
+    σ = max.(pv[2], 1.0e-6)
     α = 1 ./ (σ .^ 2)
     θ = μ .* σ .^ 2
-    return arraydist(Distributions.Gamma.(max.(α, 1e-6), max.(θ, 1e-10)))
+    return arraydist(Distributions.Gamma.(max.(α, 1.0e-6), max.(θ, 1.0e-10)))
 end
 
 function _gamlss_arraydist(::GAM.BetaRegression, pv)
-    μ = clamp.(pv[1], 1e-6, 1 - 1e-6)
-    φ = max.(pv[2], 1e-6)
+    μ = clamp.(pv[1], 1.0e-6, 1 - 1.0e-6)
+    φ = max.(pv[2], 1.0e-6)
     return arraydist(Beta.(μ .* φ, (1 .- μ) .* φ))
 end
 
 function _gamlss_arraydist(::GAM.NegativeBinomialLocationScale, pv)
-    μ = max.(pv[1], 1e-10)
-    σ = max.(pv[2], 1e-10)
+    μ = max.(pv[1], 1.0e-10)
+    σ = max.(pv[2], 1.0e-10)
     r = 1 ./ (σ .^ 2)
     p = r ./ (r .+ μ)
     return arraydist(NegativeBinomial.(r, p))
 end
 
 function _gamlss_arraydist(::GAM.InverseGaussianLocationScale, pv)
-    μ = max.(pv[1], 1e-10)
-    σ = max.(pv[2], 1e-10)
+    μ = max.(pv[1], 1.0e-10)
+    σ = max.(pv[2], 1.0e-10)
     λ = μ ./ (σ .^ 2)
     return arraydist(Distributions.InverseGaussian.(μ, λ))
 end
@@ -894,9 +907,9 @@ end
 # ── Turing model builder for GAMLSS ─────────────────────────────────────
 
 function _build_gamlss_turing_model(
-    param_X, param_smooths, param_labels, param_block_dims,
-    y, family, priors
-)
+        param_X, param_smooths, param_labels, param_block_dims,
+        y, family, priors
+    )
     n = length(y)
     K = length(param_X)
     links = if family isa GAM.DistFamily
@@ -935,10 +948,10 @@ function _build_gamlss_turing_model(
     b_prior = GAM.get_prior(priors, :b)
 
     DynamicPPL.@model function gamlss_model(
-        y_obs, param_X, param_Z, param_block_dims,
-        param_n_blocks, param_total_random,
-        b_prior, all_sds_priors, family, links, K
-    )
+            y_obs, param_X, param_Z, param_block_dims,
+            param_n_blocks, param_total_random,
+            b_prior, all_sds_priors, family, links, K
+        )
         n_obs = length(y_obs)
 
         # We support up to 4 parameters (location, scale, shape1, shape2)
@@ -1039,9 +1052,11 @@ end
 
 # ── GAMLSS fitting entry point ──────────────────────────────────────────
 
-function GAM._fit_gamlss_bayes(formulas, data, family, priors::GAM.PriorSpec;
-    sampler = nothing, nsamples::Int = 2000, nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing)
+function GAM._fit_gamlss_bayes(
+        formulas, data, family, priors::GAM.PriorSpec;
+        sampler = nothing, nsamples::Int = 2000, nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Determine number of parameters
     K = if family isa GAM.DistFamily
@@ -1058,8 +1073,11 @@ function GAM._fit_gamlss_bayes(formulas, data, family, priors::GAM.PriorSpec;
     else
         formulas_vec = collect(formulas)
     end
-    length(formulas_vec) == K || throw(ArgumentError(
-        "Expected $K formulas for $(typeof(family)), got $(length(formulas_vec))"))
+    length(formulas_vec) == K || throw(
+        ArgumentError(
+            "Expected $K formulas for $(typeof(family)), got $(length(formulas_vec))"
+        )
+    )
 
     # Wrap family if needed
     fam = if family isa GAM.MultiParameterFamily
@@ -1146,9 +1164,11 @@ end
 #   4. Standard vectorized likelihood
 # ============================================================================
 
-function GAM._fit_scam_bayes(f, gf, data, family, link, priors::GAM.PriorSpec;
-    sampler = nothing, nsamples::Int = 2000, nchains::Int = 4,
-    weights = nothing, seed::Union{Integer, Nothing} = nothing)
+function GAM._fit_scam_bayes(
+        f, gf, data, family, link, priors::GAM.PriorSpec;
+        sampler = nothing, nsamples::Int = 2000, nchains::Int = 4,
+        weights = nothing, seed::Union{Integer, Nothing} = nothing
+    )
 
     # Build design matrices via standard setup_gam
     y, X, X_para, smooths, n_parametric = GAM.setup_gam(gf, data; family = family)
@@ -1228,12 +1248,12 @@ function GAM._fit_scam_bayes(f, gf, data, family, link, priors::GAM.PriorSpec;
     all_wts_one = all(w -> w ≈ 1.0, wts)
 
     DynamicPPL.@model function scam_model(
-        y_obs, X_f, Z_uc, X_con,
-        n_f, n_uc_blocks, uc_total_random, uc_block_dims,
-        n_con_blocks, con_dims, total_con,
-        family_tag, is_identity, link, wts, all_wts_one,
-        b_prior, uc_sds_priors, con_sds_priors, scale_prior
-    )
+            y_obs, X_f, Z_uc, X_con,
+            n_f, n_uc_blocks, uc_total_random, uc_block_dims,
+            n_con_blocks, con_dims, total_con,
+            family_tag, is_identity, link, wts, all_wts_one,
+            b_prior, uc_sds_priors, con_sds_priors, scale_prior
+        )
         n_obs = length(y_obs)
 
         # Fixed effects (PriorSpec.b, default Normal(0, 10))
@@ -1285,20 +1305,20 @@ function GAM._fit_scam_bayes(f, gf, data, family, link, priors::GAM.PriorSpec;
             end
         elseif family_tag == :poisson
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Poisson.(max.(μ, 1e-10)))
+            y_obs ~ arraydist(Poisson.(max.(μ, 1.0e-10)))
         elseif family_tag == :bernoulli
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Bernoulli.(clamp.(μ, 1e-10, 1 - 1e-10)))
+            y_obs ~ arraydist(Bernoulli.(clamp.(μ, 1.0e-10, 1 - 1.0e-10)))
         elseif family_tag == :binomial
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Binomial.(1, clamp.(μ, 1e-10, 1 - 1e-10)))
+            y_obs ~ arraydist(Binomial.(1, clamp.(μ, 1.0e-10, 1 - 1.0e-10)))
         elseif family_tag == :gamma
             μ = _linkinv_vec(link, η)
-            α_shape = max(σ_obs, 1e-10)
-            y_obs ~ arraydist(Distributions.Gamma.(α_shape, max.(μ ./ α_shape, 1e-10)))
+            α_shape = max(σ_obs, 1.0e-10)
+            y_obs ~ arraydist(Distributions.Gamma.(α_shape, max.(μ ./ α_shape, 1.0e-10)))
         elseif family_tag == :invgaussian
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Distributions.InverseGaussian.(max.(μ, 1e-10), max(σ_obs, 1e-10)))
+            y_obs ~ arraydist(Distributions.InverseGaussian.(max.(μ, 1.0e-10), max(σ_obs, 1.0e-10)))
         end
         return nothing
     end
@@ -1362,8 +1382,10 @@ end
 Extract posterior coefficient samples from the MCMC chains.
 Returns an `n_draws × n_coef` matrix.
 """
-function GAM.posterior_samples(m::GAM.BayesGamModel;
-    n::Union{Int, Nothing} = nothing, kwargs...)
+function GAM.posterior_samples(
+        m::GAM.BayesGamModel;
+        n::Union{Int, Nothing} = nothing, kwargs...
+    )
 
     chains = m.chains
     n_coef = length(m.coef_names)
@@ -1390,9 +1412,9 @@ Build a Turing model for GAMM: smooth terms (via smooth2random) + explicit
 grouped random effects (random intercepts/slopes).
 """
 function _build_gamm_turing_model(
-    X_para, smooths, random_effects, y, family, link, priors;
-    weights = nothing
-)
+        X_para, smooths, random_effects, y, family, link, priors;
+        weights = nothing
+    )
     n = length(y)
 
     # --- Fixed effects: parametric + smooth null spaces ---
@@ -1436,11 +1458,11 @@ function _build_gamm_turing_model(
     # Block offset maps
     sm_block_ends = cumsum(smooth_block_dims)
     sm_block_starts = isempty(sm_block_ends) ? Int[] :
-        [1; sm_block_ends[1:end-1] .+ 1]
+        [1; sm_block_ends[1:(end - 1)] .+ 1]
 
     re_block_ends = cumsum(re_block_dims)
     re_block_starts = isempty(re_block_ends) ? Int[] :
-        [1; re_block_ends[1:end-1] .+ 1]
+        [1; re_block_ends[1:(end - 1)] .+ 1]
 
     wts = weights === nothing ? ones(n) : Float64.(weights)
     all_wts_one = all(w -> w ≈ 1.0, wts)
@@ -1457,12 +1479,12 @@ function _build_gamm_turing_model(
         GAM.get_prior(priors, family_tag == :gaussian ? :sigma : :phi) : nothing
 
     DynamicPPL.@model function gamm_model(
-        y_obs, X_f, Z_sm, Z_re,
-        n_f, n_sm_blocks, total_sm, sm_block_starts, sm_block_ends, smooth_block_dims,
-        n_re_blocks, total_re, re_block_starts, re_block_ends, re_block_dims,
-        family_tag, is_identity, link,
-        b_prior, sds_priors, re_sd_priors, scale_prior, all_wts_one
-    )
+            y_obs, X_f, Z_sm, Z_re,
+            n_f, n_sm_blocks, total_sm, sm_block_starts, sm_block_ends, smooth_block_dims,
+            n_re_blocks, total_re, re_block_starts, re_block_ends, re_block_dims,
+            family_tag, is_identity, link,
+            b_prior, sds_priors, re_sd_priors, scale_prior, all_wts_one
+        )
         n_obs = length(y_obs)
 
         # --- Fixed effects (PriorSpec.b, default Normal(0, 10)) ---
@@ -1537,20 +1559,20 @@ function _build_gamm_turing_model(
             end
         elseif family_tag == :poisson
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Poisson.(max.(μ, 1e-10)))
+            y_obs ~ arraydist(Poisson.(max.(μ, 1.0e-10)))
         elseif family_tag == :bernoulli
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Bernoulli.(clamp.(μ, 1e-10, 1 - 1e-10)))
+            y_obs ~ arraydist(Bernoulli.(clamp.(μ, 1.0e-10, 1 - 1.0e-10)))
         elseif family_tag == :binomial
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Binomial.(1, clamp.(μ, 1e-10, 1 - 1e-10)))
+            y_obs ~ arraydist(Binomial.(1, clamp.(μ, 1.0e-10, 1 - 1.0e-10)))
         elseif family_tag == :gamma
             μ = _linkinv_vec(link, η)
-            α_shape = max(σ_obs, 1e-10)
-            y_obs ~ arraydist(Distributions.Gamma.(α_shape, max.(μ ./ α_shape, 1e-10)))
+            α_shape = max(σ_obs, 1.0e-10)
+            y_obs ~ arraydist(Distributions.Gamma.(α_shape, max.(μ ./ α_shape, 1.0e-10)))
         elseif family_tag == :invgaussian
             μ = _linkinv_vec(link, η)
-            y_obs ~ arraydist(Distributions.InverseGaussian.(max.(μ, 1e-10), max(σ_obs, 1e-10)))
+            y_obs ~ arraydist(Distributions.InverseGaussian.(max.(μ, 1.0e-10), max(σ_obs, 1.0e-10)))
         end
 
         return nothing
@@ -1571,9 +1593,11 @@ end
 """
 Bayesian GAMM from GammFormula: parse formula, build matrices, fit with Turing.
 """
-function GAM._fit_gamm_bayes(gf::GAM.GammFormula, data, family, link, priors::GAM.PriorSpec;
-    sampler = nothing, nsamples::Int = 2000, nchains::Int = 4, weights = nothing,
-    seed::Union{Integer, Nothing} = nothing)
+function GAM._fit_gamm_bayes(
+        gf::GAM.GammFormula, data, family, link, priors::GAM.PriorSpec;
+        sampler = nothing, nsamples::Int = 2000, nchains::Int = 4, weights = nothing,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Build GAM part
     X_para, smooths, labels = GAM.gam_matrices(gf.gam_formula, data)
@@ -1582,19 +1606,23 @@ function GAM._fit_gamm_bayes(gf::GAM.GammFormula, data, family, link, priors::GA
     # Build random effects
     random_effects = [GAM.construct_random_effect(re, data) for re in gf.random_effects]
 
-    return _fit_gamm_bayes_impl(y, X_para, smooths, random_effects, labels,
+    return _fit_gamm_bayes_impl(
+        y, X_para, smooths, random_effects, labels,
         gf, data, family, link, priors;
         sampler = sampler, nsamples = nsamples, nchains = nchains,
-        weights = weights, seed = seed)
+        weights = weights, seed = seed
+    )
 end
 
 """
 Bayesian GAMM from pre-built matrices: used by the FormulaTerm dispatch path.
 """
-function GAM._fit_gamm_bayes_from_parts(y, X, smooths, n_parametric, random_effects,
-    formula, data, family, link, priors::GAM.PriorSpec;
-    sampler = nothing, nsamples::Int = 2000, nchains::Int = 4, weights = nothing,
-    seed::Union{Integer, Nothing} = nothing)
+function GAM._fit_gamm_bayes_from_parts(
+        y, X, smooths, n_parametric, random_effects,
+        formula, data, family, link, priors::GAM.PriorSpec;
+        sampler = nothing, nsamples::Int = 2000, nchains::Int = 4, weights = nothing,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Build smooth2random representations
     sm_mixed = [GAM.smooth2random(sm) for sm in smooths]
@@ -1603,19 +1631,23 @@ function GAM._fit_gamm_bayes_from_parts(y, X, smooths, n_parametric, random_effe
     X_para = X[:, 1:n_parametric]
     labels = [sm.label for sm in sm_mixed]
 
-    return _fit_gamm_bayes_impl(y, X_para, sm_mixed, random_effects, labels,
+    return _fit_gamm_bayes_impl(
+        y, X_para, sm_mixed, random_effects, labels,
         formula, data, family, link, priors;
         sampler = sampler, nsamples = nsamples, nchains = nchains,
-        weights = weights, seed = seed)
+        weights = weights, seed = seed
+    )
 end
 
 """
 Common implementation for Bayesian GAMM fitting.
 """
-function _fit_gamm_bayes_impl(y, X_para, smooths, random_effects, labels,
-    formula, data, family, link, priors;
-    sampler = nothing, nsamples = 2000, nchains = 4, weights = nothing,
-    seed::Union{Integer, Nothing} = nothing)
+function _fit_gamm_bayes_impl(
+        y, X_para, smooths, random_effects, labels,
+        formula, data, family, link, priors;
+        sampler = nothing, nsamples = 2000, nchains = 4, weights = nothing,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Build and sample Turing model
     model, X_fixed, Zs_smooth, smooth_labels, re_labels = _build_gamm_turing_model(
@@ -1735,10 +1767,10 @@ chain = sample(my_model(y, sm), NUTS(), 1000)
 ```
 """
 Turing.@model function GAM.smooth_prior(
-    sm::GAM.SmoothMixedModel;
-    sds_prior = Exponential(1.0),
-    fixed_prior = Normal(0.0, 10.0),
-)
+        sm::GAM.SmoothMixedModel;
+        sds_prior = Exponential(1.0),
+        fixed_prior = Normal(0.0, 10.0),
+    )
     n_fixed = size(sm.Xf, 2)
     n_random = sum(size(Z, 2) for Z in sm.Zs; init = 0)
 
@@ -1783,12 +1815,12 @@ Pass the new-data basis matrices `Xf_new` and `Zs_new` (obtained by constructing
 the smooth on new data and applying smooth2random).
 """
 Turing.@model function GAM.smooth_predictive(
-    sm::GAM.SmoothMixedModel,
-    Xf_new::AbstractMatrix,
-    Zs_new::Vector{<:AbstractMatrix};
-    sds_prior = Exponential(1.0),
-    fixed_prior = Normal(0.0, 10.0),
-)
+        sm::GAM.SmoothMixedModel,
+        Xf_new::AbstractMatrix,
+        Zs_new::Vector{<:AbstractMatrix};
+        sds_prior = Exponential(1.0),
+        fixed_prior = Normal(0.0, 10.0),
+    )
     n_fixed = size(sm.Xf, 2)
     n_random = sum(size(Z, 2) for Z in sm.Zs; init = 0)
 

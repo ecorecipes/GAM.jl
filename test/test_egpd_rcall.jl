@@ -24,7 +24,7 @@ library(egpd)
             """
             @rget nll_r
             nll_jl = GAM.nll_obs(EGPD1Family(), y, [lpsi, xi, lkappa])
-            @test abs(nll_jl - nll_r) < 1e-12
+            @test abs(nll_jl - nll_r) < 1.0e-12
         end
     end
 
@@ -42,7 +42,7 @@ library(egpd)
             """
             @rget nll_r
             nll_jl = GAM.nll_obs(EGPD2Family(), y, [lpsi, xi, lk1, ldk, logit_p])
-            @test abs(nll_jl - nll_r) < 1e-12
+            @test abs(nll_jl - nll_r) < 1.0e-12
         end
     end
 
@@ -60,7 +60,7 @@ library(egpd)
             """
             @rget nll_r
             nll_jl = GAM.nll_obs(EGPD3Family(), y, [lpsi, xi, ldelta])
-            @test abs(nll_jl - nll_r) < 1e-12
+            @test abs(nll_jl - nll_r) < 1.0e-12
         end
     end
 
@@ -78,7 +78,7 @@ library(egpd)
             """
             @rget nll_r
             nll_jl = GAM.nll_obs(EGPD4Family(), y, [lpsi, xi, ldelta, lkappa])
-            @test abs(nll_jl - nll_r) < 1e-12
+            @test abs(nll_jl - nll_r) < 1.0e-12
         end
     end
 
@@ -101,17 +101,17 @@ library(egpd)
 
         # R d12 columns: [d_psi, d_xi, d_kappa, d_pp, d_px, d_xp_or_pk, d_xx, d_xk, d_kk]
         # = gradient (3) + upper-tri Hessian (6)
-        @test abs(d12_r[1] - g_jl[1]) < 1e-8
-        @test abs(d12_r[2] - g_jl[2]) < 1e-8
-        @test abs(d12_r[3] - g_jl[3]) < 1e-8
+        @test abs(d12_r[1] - g_jl[1]) < 1.0e-8
+        @test abs(d12_r[2] - g_jl[2]) < 1.0e-8
+        @test abs(d12_r[3] - g_jl[3]) < 1.0e-8
 
         # Hessian: d_pp, d_px, d_pk, d_xx, d_xk, d_kk
-        @test abs(d12_r[4] - h_jl[1,1]) < 1e-8
-        @test abs(d12_r[5] - h_jl[1,2]) < 1e-8
-        @test abs(d12_r[6] - h_jl[1,3]) < 1e-8
-        @test abs(d12_r[7] - h_jl[2,2]) < 1e-8
-        @test abs(d12_r[8] - h_jl[2,3]) < 1e-8
-        @test abs(d12_r[9] - h_jl[3,3]) < 1e-8
+        @test abs(d12_r[4] - h_jl[1, 1]) < 1.0e-8
+        @test abs(d12_r[5] - h_jl[1, 2]) < 1.0e-8
+        @test abs(d12_r[6] - h_jl[1, 3]) < 1.0e-8
+        @test abs(d12_r[7] - h_jl[2, 2]) < 1.0e-8
+        @test abs(d12_r[8] - h_jl[2, 3]) < 1.0e-8
+        @test abs(d12_r[9] - h_jl[3, 3]) < 1.0e-8
     end
 
     @testset "EGPD3 gradients match R" begin
@@ -128,15 +128,15 @@ library(egpd)
         g_jl = ForwardDiff.gradient(v -> GAM.nll_obs(fam, 2.0, v), η)
         h_jl = ForwardDiff.hessian(v -> GAM.nll_obs(fam, 2.0, v), η)
 
-        @test abs(d12_r3[1] - g_jl[1]) < 1e-8
-        @test abs(d12_r3[2] - g_jl[2]) < 1e-8
-        @test abs(d12_r3[3] - g_jl[3]) < 1e-8
-        @test abs(d12_r3[4] - h_jl[1,1]) < 1e-8
-        @test abs(d12_r3[5] - h_jl[1,2]) < 1e-8
-        @test abs(d12_r3[6] - h_jl[1,3]) < 1e-8
-        @test abs(d12_r3[7] - h_jl[2,2]) < 1e-8
-        @test abs(d12_r3[8] - h_jl[2,3]) < 1e-8
-        @test abs(d12_r3[9] - h_jl[3,3]) < 1e-8
+        @test abs(d12_r3[1] - g_jl[1]) < 1.0e-8
+        @test abs(d12_r3[2] - g_jl[2]) < 1.0e-8
+        @test abs(d12_r3[3] - g_jl[3]) < 1.0e-8
+        @test abs(d12_r3[4] - h_jl[1, 1]) < 1.0e-8
+        @test abs(d12_r3[5] - h_jl[1, 2]) < 1.0e-8
+        @test abs(d12_r3[6] - h_jl[1, 3]) < 1.0e-8
+        @test abs(d12_r3[7] - h_jl[2, 2]) < 1.0e-8
+        @test abs(d12_r3[8] - h_jl[2, 3]) < 1.0e-8
+        @test abs(d12_r3[9] - h_jl[3, 3]) < 1.0e-8
     end
 
     # ================================================================
@@ -153,7 +153,7 @@ library(egpd)
         @rget y_r coefs_r
 
         y = Float64.(y_r)
-        df = (; y=y)
+        df = (; y = y)
         m = evgam(
             [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
             df, EGPD1Family()
@@ -174,7 +174,7 @@ library(egpd)
         @rget y_r3 coefs_r3
 
         y3 = Float64.(y_r3)
-        df3 = (; y=y3)
+        df3 = (; y = y3)
         m3 = evgam(
             [@formulak(y ~ 1), @formulak(y ~ 1), @formulak(y ~ 1)],
             df3, EGPD3Family()
@@ -210,9 +210,9 @@ library(egpd)
 
         y_jl = Float64.(y)
         x_jl = Float64.(x)
-        df = (; y=y_jl, x=x_jl)
+        df = (; y = y_jl, x = x_jl)
         m = evgam(
-            [@formulak(y ~ s(x, bs=:cr, k=8)), @formulak(y ~ 1), @formulak(y ~ 1)],
+            [@formulak(y ~ s(x, bs = :cr, k = 8)), @formulak(y ~ 1), @formulak(y ~ 1)],
             df, EGPD1Family()
         )
 
@@ -246,7 +246,7 @@ library(egpd)
         n = length(y_jl)
         η_list = [fill(log(1.5), n), fill(0.15, n), fill(log(2.0), n)]
         nll_jl = GAM.nll_total(EGPD1Family(), y_jl, η_list)
-        @test abs(nll_jl - nll_r_v) < 1e-8
+        @test abs(nll_jl - nll_r_v) < 1.0e-8
     end
 
 end

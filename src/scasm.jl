@@ -5,12 +5,12 @@
 # line-for-line port of mgcv's `pcls()` warm-start algorithm.
 
 function scasm_control(;
-    epsilon::Real = 1e-7,
-    maxit::Int = 200,
-    outer_maxit::Int = 200,
-    trace::Bool = false,
-    gamma::Real = 1.0,
-)
+        epsilon::Real = 1.0e-7,
+        maxit::Int = 200,
+        outer_maxit::Int = 200,
+        trace::Bool = false,
+        gamma::Real = 1.0,
+    )
     return gam_control(
         epsilon = epsilon,
         maxit = maxit,
@@ -23,14 +23,16 @@ end
 
 function _scasm_objective_method(method::Symbol)
     if method == :UBRE
-        throw(ArgumentError(
-            "method=:UBRE is not yet supported for linear-constraint fits; use :GCV, :REML, or :ML.",
-        ))
+        throw(
+            ArgumentError(
+                "method=:UBRE is not yet supported for linear-constraint fits; use :GCV, :REML, or :ML.",
+            )
+        )
     end
     return method
 end
 
-function _is_feasible(beta::AbstractVector{<:Real}, Ain, bin, Aeq, beq; tol::Float64 = 1e-6)
+function _is_feasible(beta::AbstractVector{<:Real}, Ain, bin, Aeq, beq; tol::Float64 = 1.0e-6)
     if Ain !== nothing && bin !== nothing && size(Ain, 1) > 0
         if minimum(Ain * beta .- bin) < -tol
             return false
@@ -80,8 +82,10 @@ function _global_linear_constraints(smooths_list::AbstractVector{<:AbstractVecto
     return Ain_global, bin_global, Aeq_global, beq_global
 end
 
-function _per_param_linear_constraints(smooths_list::AbstractVector{<:AbstractVector{<:ConstructedSmooth}},
-                                       param_offsets::AbstractVector{<:Integer})
+function _per_param_linear_constraints(
+        smooths_list::AbstractVector{<:AbstractVector{<:ConstructedSmooth}},
+        param_offsets::AbstractVector{<:Integer}
+    )
     K = length(smooths_list)
     Ain_list = Vector{Union{Matrix{Float64}, Nothing}}(undef, K)
     bin_list = Vector{Union{Vector{Float64}, Nothing}}(undef, K)
@@ -90,7 +94,8 @@ function _per_param_linear_constraints(smooths_list::AbstractVector{<:AbstractVe
     for k in 1:K
         pk = param_offsets[k + 1] - param_offsets[k]
         Ain_k, bin_k, Aeq_k, beq_k = _global_linear_constraints(
-            smooths_list[k], pk; offset = param_offsets[k])
+            smooths_list[k], pk; offset = param_offsets[k]
+        )
         Ain_list[k] = Ain_k
         bin_list[k] = bin_k
         Aeq_list[k] = Aeq_k
@@ -106,7 +111,7 @@ function _regularize_qp_hessian(H::Matrix{Float64})
 
     diag_scale = max(opnorm(P, Inf), maximum(abs, diag(P)), 1.0)
     last_ridge = 0.0
-    for ridge_mult in (1e-10, 1e-8, 1e-6, 1e-4, 1e-2, 1.0)
+    for ridge_mult in (1.0e-10, 1.0e-8, 1.0e-6, 1.0e-4, 1.0e-2, 1.0)
         ridge = diag_scale * ridge_mult
         P_try = copy(P)
         @inbounds for i in 1:p
@@ -124,16 +129,18 @@ function _regularize_qp_hessian(H::Matrix{Float64})
     return P_fallback, fallback_ridge
 end
 
-function _solve_constrained_qp(H::Matrix{Float64}, f::Vector{Float64}, Ain, bin, Aeq, beq;
-                               warm_start::Union{Vector{Float64}, Nothing} = nothing,
-                               eps_abs::Float64 = 1e-7,
-                               eps_rel::Float64 = 1e-7)
+function _solve_constrained_qp(
+        H::Matrix{Float64}, f::Vector{Float64}, Ain, bin, Aeq, beq;
+        warm_start::Union{Vector{Float64}, Nothing} = nothing,
+        eps_abs::Float64 = 1.0e-7,
+        eps_rel::Float64 = 1.0e-7
+    )
     p = size(H, 1)
 
     if (Ain === nothing || size(Ain, 1) == 0) && (Aeq === nothing || size(Aeq, 1) == 0)
         H_reg = copy(H)
         @inbounds for i in 1:p
-            H_reg[i, i] += 1e-8
+            H_reg[i, i] += 1.0e-8
         end
         return cholesky(Symmetric(H_reg)) \ f
     end
@@ -161,7 +168,7 @@ function _solve_constrained_qp(H::Matrix{Float64}, f::Vector{Float64}, Ain, bin,
     A = sparse(vcat(A_blocks...))
     last_status = ""
     last_ridge = base_ridge
-    for ridge in (0.0, 1e-8, 1e-6, 1e-4, 1e-2, 1.0)
+    for ridge in (0.0, 1.0e-8, 1.0e-6, 1.0e-4, 1.0e-2, 1.0)
         P = copy(P_base)
         if ridge > 0
             @inbounds for i in 1:p
@@ -173,7 +180,8 @@ function _solve_constrained_qp(H::Matrix{Float64}, f::Vector{Float64}, Ain, bin,
         try
             model = OSQP.Model()
             result = redirect_stderr(devnull) do
-                OSQP.setup!(model;
+                OSQP.setup!(
+                    model;
                     P = sparse(Symmetric(P)),
                     q = q,
                     A = A,
@@ -204,17 +212,19 @@ function _solve_constrained_qp(H::Matrix{Float64}, f::Vector{Float64}, Ain, bin,
     throw(ErrorException("OSQP failed with status $last_status after diagonal regularization up to $last_ridge"))
 end
 
-function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::UnivariateDistribution, link::GLM.Link;
-    Ain = nothing,
-    bin = nothing,
-    Aeq = nothing,
-    beq = nothing,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    control::GamControl = scasm_control())
+function scasm_pirls(
+        X::Matrix{Float64}, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::UnivariateDistribution, link::GLM.Link;
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        control::GamControl = scasm_control()
+    )
 
     n, p = size(X)
 
@@ -259,28 +269,33 @@ function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
     # Shared step-acceptance policy, with feasibility as the extra conjunct
     step_spec = PirlsStepControl(;
         accept = (obj_new, obj_old, thresh, valid_new, prev_ok) ->
-            _pirls_default_accept(obj_new, obj_old, thresh, valid_new, prev_ok) &&
+        _pirls_default_accept(obj_new, obj_old, thresh, valid_new, prev_ok) &&
             _is_feasible(beta_new, Ain, bin, Aeq, beq),
-        max_halvings = 50)
+        max_halvings = 50
+    )
 
     for iter in 1:control.maxit
         n_iter = iter
 
-        _pirls_working!(w, z, y, mu, eta, offset, weights, family, link;
-            dmu_deta = dmu_deta)
+        _pirls_working!(
+            w, z, y, mu, eta, offset, weights, family, link;
+            dmu_deta = dmu_deta
+        )
 
         _build_penalized_system!(A, XtWz, X, w, z, S_total, p, n, Xw, wz_buf)
-        beta_candidate = _solve_constrained_qp(A, XtWz, Ain, bin, Aeq, beq;
+        beta_candidate = _solve_constrained_qp(
+            A, XtWz, Ain, bin, Aeq, beq;
             warm_start = iter == 1 ? start : beta,
-            eps_abs = max(control.epsilon, 1e-8),
-            eps_rel = max(control.epsilon, 1e-8))
+            eps_abs = max(control.epsilon, 1.0e-8),
+            eps_rel = max(control.epsilon, 1.0e-8)
+        )
         if !all(isfinite, beta_candidate)
             # The constrained solve produced a non-finite iterate (typically a
             # working system poisoned by an out-of-domain mean). Keep the last
             # good iterate and stop rather than propagate NaNs into the fit.
             @warn "Constrained P-IRLS: the quadratic-programming step " *
-                  "returned a non-finite coefficient vector; keeping the " *
-                  "last stable iterate." maxlog = 1
+                "returned a non-finite coefficient vector; keeping the " *
+                "last stable iterate." maxlog = 1
             converged = false
             break
         end
@@ -305,8 +320,10 @@ function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
         end
 
         pdev_new, valid_new, accepted_step, _ =
-            pirls_halve!(beta_new, beta, recompute!, step_spec,
-                pdev_old, prev_valid && feasible_old)
+            pirls_halve!(
+            beta_new, beta, recompute!, step_spec,
+            pdev_old, prev_valid && feasible_old
+        )
         dev_new = _deviance(family, y, mu_new, weights)
 
         if !accepted_step
@@ -351,7 +368,7 @@ function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
     @inbounds for i in 1:n
         dm = GLM.mueta(link, eta[i])
         vm = _variance_scalar(family, mu[i])
-        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+        w[i] = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
     end
 
     pearson = 0.0
@@ -366,7 +383,7 @@ function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
     catch
         A_reg = copy(A)
         @inbounds for i in 1:p
-            A_reg[i, i] += 1e-8
+            A_reg[i, i] += 1.0e-8
         end
         cholesky(Symmetric(A_reg))
     end
@@ -382,11 +399,11 @@ function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
     n_invalid = count(i -> !_valid_mu_scalar(family, GLM.linkinv(link, eta[i])), 1:n)
     if n_invalid > 0
         @warn "Constrained P-IRLS finished with $n_invalid observation(s) " *
-              "whose linear predictor maps outside the " *
-              "$(nameof(typeof(family))) mean domain under " *
-              "$(nameof(typeof(link))); fitted values are clamped to the " *
-              "boundary there and the scale estimate is not usable. " *
-              "Consider a different link (e.g. LogLink)." maxlog = 1
+            "whose linear predictor maps outside the " *
+            "$(nameof(typeof(family))) mean domain under " *
+            "$(nameof(typeof(link))); fitted values are clamped to the " *
+            "boundary there and the scale estimate is not usable. " *
+            "Consider a different link (e.g. LogLink)." maxlog = 1
         converged = false
     end
 
@@ -397,30 +414,32 @@ function scasm_pirls(X::Matrix{Float64}, y::Vector{Float64},
 end
 
 function scasm_outer_iteration(
-    X::Matrix{Float64},
-    y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution,
-    link::GLM.Link;
-    Ain = nothing,
-    bin = nothing,
-    Aeq = nothing,
-    beq = nothing,
-    method::Symbol = :REML,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    control::GamControl = scasm_control(),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-)
+        X::Matrix{Float64},
+        y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution,
+        link::GLM.Link;
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        method::Symbol = :REML,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        control::GamControl = scasm_control(),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+    )
     n, p = size(X)
     n_sp = length(penalty.sp)
 
     if n_sp == 0
         S_total = zeros(p, p)
-        result = scasm_pirls(X, y, S_total, family, link;
+        result = scasm_pirls(
+            X, y, S_total, family, link;
             Ain = Ain, bin = bin, Aeq = Aeq, beq = beq,
-            weights = weights, offset = offset, start = start, control = control)
+            weights = weights, offset = offset, start = start, control = control
+        )
         return Float64[], result
     end
 
@@ -435,16 +454,18 @@ function scasm_outer_iteration(
 
     for outer_iter in 1:control.outer_maxit
         total_penalty!(S_total, penalty, log_sp, p)
-        result = scasm_pirls(X, y, S_total, family, link;
+        result = scasm_pirls(
+            X, y, S_total, family, link;
             Ain = Ain, bin = bin, Aeq = Aeq, beq = beq,
             weights = weights, offset = offset,
             start = prev_result === nothing ? start : prev_result.coefficients,
-            control = control)
+            control = control
+        )
 
         beta = result.coefficients
         w = result.working_weights
         edf_total = sum(result.edf_vec)
-        scale_est = _needs_scale_estimate(family) ? max(result.pearson / (n - edf_total), 1e-10) : 1.0
+        scale_est = _needs_scale_estimate(family) ? max(result.pearson / (n - edf_total), 1.0e-10) : 1.0
 
         _build_XtWX_plus_S!(A_buf, X, w, S_total, p, n, Xw_buf)
         copyto!(A_buf_copy, A_buf)
@@ -453,7 +474,7 @@ function scasm_outer_iteration(
         catch
             A_reg = copy(A_buf)
             @inbounds for i in 1:p
-                A_reg[i, i] += 1e-8
+                A_reg[i, i] += 1.0e-8
             end
             cholesky(Symmetric(A_reg))
         end
@@ -468,18 +489,26 @@ function scasm_outer_iteration(
         max_change = maximum(abs.(log_sp_new .- log_sp))
 
         if outer_iter > 1 && max_change > control.epsilon
-            score_old = _efs_reml_score(X, y, log_sp, penalty, family, link, weights,
-                result, method, scale_est, control.gamma, n, p)
-            score_new = _efs_reml_score(X, y, log_sp_new, penalty, family, link, weights,
-                result, method, scale_est, control.gamma, n, p)
+            score_old = _efs_reml_score(
+                X, y, log_sp, penalty, family, link, weights,
+                result, method, scale_est, control.gamma, n, p
+            )
+            score_new = _efs_reml_score(
+                X, y, log_sp_new, penalty, family, link, weights,
+                result, method, scale_est, control.gamma, n, p
+            )
 
             if score_new > score_old + control.epsilon * abs(score_old)
                 for _halve in 1:4
                     efs_mult *= 0.5
-                    log_sp_new = _efs_sp_update(log_sp, beta, Ainv, penalty,
-                        scale_est, efs_mult)
-                    score_new = _efs_reml_score(X, y, log_sp_new, penalty, family, link, weights,
-                        result, method, scale_est, control.gamma, n, p)
+                    log_sp_new = _efs_sp_update(
+                        log_sp, beta, Ainv, penalty,
+                        scale_est, efs_mult
+                    )
+                    score_new = _efs_reml_score(
+                        X, y, log_sp_new, penalty, family, link, weights,
+                        result, method, scale_est, control.gamma, n, p
+                    )
                     score_new <= score_old + control.epsilon * abs(score_old) &&
                         break
                 end
@@ -490,10 +519,12 @@ function scasm_outer_iteration(
         end
 
         if control.trace
-            println("Outer iter $outer_iter: " *
+            println(
+                "Outer iter $outer_iter: " *
                     "sp=[$(join([@sprintf("%.4f", exp(s)) for s in log_sp_new], ", "))]" *
-                    ", edf=$(round(edf_total; digits=2))" *
-                    ", max_change=$(@sprintf("%.6f", max_change))")
+                    ", edf=$(round(edf_total; digits = 2))" *
+                    ", max_change=$(@sprintf("%.6f", max_change))"
+            )
         end
 
         log_sp .= log_sp_new
@@ -504,11 +535,13 @@ function scasm_outer_iteration(
     end
 
     total_penalty!(S_total, penalty, log_sp, p)
-    final_result = scasm_pirls(X, y, S_total, family, link;
+    final_result = scasm_pirls(
+        X, y, S_total, family, link;
         Ain = Ain, bin = bin, Aeq = Aeq, beq = beq,
         weights = weights, offset = offset,
         start = prev_result === nothing ? start : prev_result.coefficients,
-        control = control)
+        control = control
+    )
     return log_sp, final_result
 end
 
@@ -526,17 +559,21 @@ PIRLS with OSQP quadratic-programming solves.
     have removed. This matches the behavior of mgcv's `pcls`-based workflows,
     but confidence intervals near binding constraints are conservative.
 """
-function _fit_scasm(y, X, smooths, n_parametric, f, data, family, link, method, weights, control;
-                    start::Union{AbstractVector{<:Real}, Nothing} = nothing,
-                    offset = nothing)
+function _fit_scasm(
+        y, X, smooths, n_parametric, f, data, family, link, method, weights, control;
+        start::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        offset = nothing
+    )
     n, p = size(X)
     wts = weights === nothing ? ones(n) : Float64.(weights)
     length(wts) == n || throw(DimensionMismatch("weights length $(length(wts)) ≠ data length $n"))
     off = offset === nothing ? zeros(n) : Float64.(offset)
     length(off) == n || throw(DimensionMismatch("offset length $(length(off)) ≠ data length $n"))
-    control.sp_optimizer == :efs || throw(ArgumentError(
-        "Linear-constraint fits currently support only control.sp_optimizer = :efs."
-    ))
+    control.sp_optimizer == :efs || throw(
+        ArgumentError(
+            "Linear-constraint fits currently support only control.sp_optimizer = :efs."
+        )
+    )
     method_eff = _scasm_objective_method(method)
     start_vec = start === nothing ? nothing : Float64.(start)
     if start_vec !== nothing && length(start_vec) != p
@@ -547,10 +584,12 @@ function _fit_scasm(y, X, smooths, n_parametric, f, data, family, link, method, 
     _initial_sp(X, penalty)
     Ain, bin, Aeq, beq = _global_linear_constraints(smooths, p)
 
-    log_sp, result = scasm_outer_iteration(X, y, smooths, penalty, family, link;
+    log_sp, result = scasm_outer_iteration(
+        X, y, smooths, penalty, family, link;
         Ain = Ain, bin = bin, Aeq = Aeq, beq = beq,
         method = method_eff, weights = wts, offset = off, control = control,
-        start = start_vec)
+        start = start_vec
+    )
 
     edf_per_smooth = smooth_edf(result.edf_vec, smooths)
     edf_total_val = sum(result.edf_vec)
@@ -562,7 +601,7 @@ function _fit_scasm(y, X, smooths, n_parametric, f, data, family, link, method, 
     catch
         A_reg = copy(A)
         @inbounds for i in 1:p
-            A_reg[i, i] += 1e-8
+            A_reg[i, i] += 1.0e-8
         end
         cholesky(Symmetric(A_reg))
     end
@@ -580,9 +619,11 @@ function _fit_scasm(y, X, smooths, n_parametric, f, data, family, link, method, 
     end
 
     null_dev = _null_deviance(family, link, y, wts, off, control)
-    reml_val, _ = reml_score(X, y, penalty, log_sp, family, link,
+    reml_val, _ = reml_score(
+        X, y, penalty, log_sp, family, link,
         wts, result; method = method_eff, gamma = control.gamma,
-        compute_gradient = false)
+        compute_gradient = false
+    )
 
     return GamModel(
         f,
@@ -615,32 +656,40 @@ function _fit_scasm(y, X, smooths, n_parametric, f, data, family, link, method, 
     )
 end
 
-function scasm(f::FormulaTerm, data;
-    family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    weights::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    control::GamControl = scasm_control())
+function scasm(
+        f::FormulaTerm, data;
+        family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        weights::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        control::GamControl = scasm_control()
+    )
     Base.depwarn(
         "scasm(...) is deprecated; use gam(...). Linear-constraint bases (:sc/:scad/pc) " *
-        "and SCAM shape-constrained bases dispatch automatically through gam().",
+            "and SCAM shape-constrained bases dispatch automatically through gam().",
         :scasm,
     )
-    return gam(f, data; family = family, link = link, method = method,
-        weights = weights, control = control)
+    return gam(
+        f, data; family = family, link = link, method = method,
+        weights = weights, control = control
+    )
 end
 
-function scasm(gf::GamFormula, data;
-    family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    weights::Union{AbstractVector{<:Real}, Nothing} = nothing,
-    control::GamControl = scasm_control())
+function scasm(
+        gf::GamFormula, data;
+        family::Union{UnivariateDistribution, ExtendedFamily} = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        weights::Union{AbstractVector{<:Real}, Nothing} = nothing,
+        control::GamControl = scasm_control()
+    )
     Base.depwarn(
         "scasm(...) is deprecated; use gam(...). Linear-constraint bases (:sc/:scad/pc) " *
-        "and SCAM shape-constrained bases dispatch automatically through gam().",
+            "and SCAM shape-constrained bases dispatch automatically through gam().",
         :scasm,
     )
-    return gam(gf, data; family = family, link = link, method = method,
-        weights = weights, control = control)
+    return gam(
+        gf, data; family = family, link = link, method = method,
+        weights = weights, control = control
+    )
 end

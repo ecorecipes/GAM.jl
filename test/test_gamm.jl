@@ -467,7 +467,8 @@ using LinearAlgebra
             n = 120
             df = DataFrame(
                 x = randn(n), y = randn(n),
-                group = repeat(1:6, 20))
+                group = repeat(1:6, 20)
+            )
             m = gamm(gf, df)
             @test length(m.random_effects) == 2
             @test m.random_effects[1].n_terms == 1  # intercept only
@@ -655,10 +656,12 @@ end
     df = DataFrame(y = y, x = x, g = g)
 
     # Poisson rate model: offset fit recovers the rate structure
-    m_off = gamm(GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df;
-        family = Poisson(), offset = log.(expos))
+    m_off = gamm(
+        GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df;
+        family = Poisson(), offset = log.(expos)
+    )
     m_no = gamm(GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df; family = Poisson())
-    eta_rate = log.(max.(fitted(m_off.gam_model), 1e-10)) .- log.(expos)
+    eta_rate = log.(max.(fitted(m_off.gam_model), 1.0e-10)) .- log.(expos)
     @test cor(eta_rate, log.(rate)) > 0.9
     @test !isapprox(fitted(m_off.gam_model), fitted(m_no.gam_model))
 
@@ -667,11 +670,13 @@ end
     df2 = DataFrame(y = y2, x = x, g = g)
     mc = gamm(GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df2; offset = fill(3.0, n))
     m0 = gamm(GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df2)
-    @test maximum(abs.(fitted(mc.gam_model) .- fitted(m0.gam_model))) < 1e-8
+    @test maximum(abs.(fitted(mc.gam_model) .- fitted(m0.gam_model))) < 1.0e-8
 
     # Length validation
-    @test_throws ArgumentError gamm(GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df2;
-        offset = [1.0])
+    @test_throws ArgumentError gamm(
+        GAM.@formula(y ~ s(x, k = 10) + (1 | g)), df2;
+        offset = [1.0]
+    )
 end
 
 @testset "GAMM — invalid grouping expressions" begin

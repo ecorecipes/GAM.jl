@@ -162,13 +162,17 @@ Overwrite `XtWX` with `X'WX` and `XtWz` with `X'Wz`, for diagonal `W = Diagonal(
 """
 function accumulate_XtWX_XtWz! end
 
-function accumulate_XtWX_XtWz!(XtWX::Matrix{Float64}, XtWz::Vector{Float64},
-    D::DenseDesign, w::Vector{Float64}, z::Vector{Float64};
-    chunk_size::Int = 10000)
+function accumulate_XtWX_XtWz!(
+        XtWX::Matrix{Float64}, XtWz::Vector{Float64},
+        D::DenseDesign, w::Vector{Float64}, z::Vector{Float64};
+        chunk_size::Int = 10000
+    )
     nc = min(chunk_size, size(D.X, 1))
     Xw, wz = _chunk_scratch!(D, nc, size(D.X, 2))
-    _accumulate_XtWX_XtWz_chunked!(XtWX, XtWz, D.X, w, z, chunk_size;
-        Xw_scratch = Xw, wz_scratch = wz)
+    _accumulate_XtWX_XtWz_chunked!(
+        XtWX, XtWz, D.X, w, z, chunk_size;
+        Xw_scratch = Xw, wz_scratch = wz
+    )
     return XtWX, XtWz
 end
 
@@ -179,8 +183,10 @@ Overwrite `XtWX` with `X'WX`, without the right-hand side.
 """
 function accumulate_XtWX! end
 
-function accumulate_XtWX!(XtWX::Matrix{Float64}, D::DenseDesign,
-    w::Vector{Float64}; chunk_size::Int = 10000)
+function accumulate_XtWX!(
+        XtWX::Matrix{Float64}, D::DenseDesign,
+        w::Vector{Float64}; chunk_size::Int = 10000
+    )
     nc = min(chunk_size, size(D.X, 1))
     Xw, _ = _chunk_scratch!(D, nc, size(D.X, 2))
     _accumulate_XtWX_chunked!(XtWX, D.X, w, chunk_size; Xw_scratch = Xw)
@@ -200,11 +206,15 @@ tolerates an empty `hat_diag`, and the outer loop's inner solves never read it.
 """
 function design_finalize end
 
-function design_finalize(D::DenseDesign, w::Vector{Float64},
-    XtWX::Matrix{Float64}, A_chol::Cholesky;
-    chunk_size::Int = 1024, compute_hat_diag::Bool = true)
-    return pirls_finalize(D.X, w, XtWX, A_chol;
-        chunk_size = chunk_size, compute_hat_diag = compute_hat_diag)
+function design_finalize(
+        D::DenseDesign, w::Vector{Float64},
+        XtWX::Matrix{Float64}, A_chol::Cholesky;
+        chunk_size::Int = 1024, compute_hat_diag::Bool = true
+    )
+    return pirls_finalize(
+        D.X, w, XtWX, A_chol;
+        chunk_size = chunk_size, compute_hat_diag = compute_hat_diag
+    )
 end
 
 # ============================================================================
@@ -264,14 +274,21 @@ struct DiscreteBlock
     work::Vector{Float64}
 end
 
-function DiscreteBlock(Xd::Matrix{Float64}, k::Vector{Int32},
-    cols::UnitRange{Int}, exact::Bool, label::String;
-    scale::Union{Nothing, Vector{Float64}} = nothing)
+function DiscreteBlock(
+        Xd::Matrix{Float64}, k::Vector{Int32},
+        cols::UnitRange{Int}, exact::Bool, label::String;
+        scale::Union{Nothing, Vector{Float64}} = nothing
+    )
     m, pb = size(Xd)
-    scale === nothing || length(scale) == length(k) || throw(DimensionMismatch(
-        "scale has $(length(scale)) entries, k has $(length(k))"))
-    return DiscreteBlock(Xd, k, cols, m, exact, label, scale,
-        zeros(m), zeros(m), zeros(m), zeros(m, pb), zeros(m))
+    scale === nothing || length(scale) == length(k) || throw(
+        DimensionMismatch(
+            "scale has $(length(scale)) entries, k has $(length(k))"
+        )
+    )
+    return DiscreteBlock(
+        Xd, k, cols, m, exact, label, scale,
+        zeros(m), zeros(m), zeros(m), zeros(m, pb), zeros(m)
+    )
 end
 
 """Per-row multiplier for `blk`, `1.0` when the block is unscaled."""
@@ -328,15 +345,25 @@ struct ByBlock
     fbuf::Matrix{Float64}
 end
 
-function ByBlock(Xd::Matrix{Float64}, k::Vector{Int32}, lev::Vector{Int32},
-    cols::UnitRange{Int}, L::Int, exact::Bool, label::String)
+function ByBlock(
+        Xd::Matrix{Float64}, k::Vector{Int32}, lev::Vector{Int32},
+        cols::UnitRange{Int}, L::Int, exact::Bool, label::String
+    )
     m, kb = size(Xd)
-    length(k) == length(lev) || throw(DimensionMismatch(
-        "k has $(length(k)) entries, lev has $(length(lev))"))
-    length(cols) == kb * L || throw(DimensionMismatch(
-        "cols spans $(length(cols)) columns, expected kb*L = $(kb * L)"))
-    return ByBlock(Xd, k, lev, cols, m, kb, L, exact, label,
-        zeros(L, m), zeros(L, m), zeros(m), zeros(m, kb), zeros(L, m))
+    length(k) == length(lev) || throw(
+        DimensionMismatch(
+            "k has $(length(k)) entries, lev has $(length(lev))"
+        )
+    )
+    length(cols) == kb * L || throw(
+        DimensionMismatch(
+            "cols spans $(length(cols)) columns, expected kb*L = $(kb * L)"
+        )
+    )
+    return ByBlock(
+        Xd, k, lev, cols, m, kb, L, exact, label,
+        zeros(L, m), zeros(L, m), zeros(m), zeros(m, kb), zeros(L, m)
+    )
 end
 
 """Columns of `blk` belonging to level `l`."""
@@ -369,15 +396,19 @@ struct TensorBlock
     braw::Vector{Float64}
 end
 
-function TensorBlock(Xds::Vector{Matrix{Float64}}, ks::Vector{Vector{Int32}},
-    Z::Matrix{Float64}, cols::UnitRange{Int}, exact::Bool, label::String)
+function TensorBlock(
+        Xds::Vector{Matrix{Float64}}, ks::Vector{Vector{Int32}},
+        Z::Matrix{Float64}, cols::UnitRange{Int}, exact::Bool, label::String
+    )
     pdims = [size(Xd, 2) for Xd in Xds]
     praw = prod(pdims)
     pb = praw ÷ pdims[end]
     n = length(ks[1])
     md = size(Xds[end], 1)
-    return TensorBlock(Xds, ks, Z, cols, pdims, pb, praw, exact, label,
-        zeros(n), zeros(n), zeros(md), zeros(praw, praw), zeros(praw))
+    return TensorBlock(
+        Xds, ks, Z, cols, pdims, pb, praw, exact, label,
+        zeros(n), zeros(n), zeros(md), zeros(praw, praw), zeros(praw)
+    )
 end
 
 ndim(blk::TensorBlock) = length(blk.Xds)
@@ -420,10 +451,12 @@ struct DiscreteDesign <: BamDesign
     byblocks::Vector{ByBlock}
 end
 
-function DiscreteDesign(blocks::Vector{DiscreteBlock}, Xdense::Matrix{Float64},
-    dense_cols::Vector{Int}, n::Int, p::Int, icpt::Int,
-    tblocks::Vector{TensorBlock} = TensorBlock[],
-    byblocks::Vector{ByBlock} = ByBlock[])
+function DiscreteDesign(
+        blocks::Vector{DiscreteBlock}, Xdense::Matrix{Float64},
+        dense_cols::Vector{Int}, n::Int, p::Int, icpt::Int,
+        tblocks::Vector{TensorBlock} = TensorBlock[],
+        byblocks::Vector{ByBlock} = ByBlock[]
+    )
     pd = length(dense_cols)
     # The intercept-only shortcut is only valid when every non-dense column is
     # a 1-D block, whose cross-terms fall out of the binning pass.
@@ -436,9 +469,11 @@ function DiscreteDesign(blocks::Vector{DiscreteBlock}, Xdense::Matrix{Float64},
     icpt_only = pd == 1 && icpt != 0 && dense_cols[1] == icpt &&
         isempty(tblocks) && isempty(byblocks) && !_any_scaled(blocks)
     Tcross = [zeros(blk.m, pd) for blk in blocks]
-    return DiscreteDesign(blocks, Xdense, dense_cols, n, p, Ref(icpt),
+    return DiscreteDesign(
+        blocks, Xdense, dense_cols, n, p, Ref(icpt),
         zeros(pd), zeros(pd, pd), zeros(pd), icpt_only, Tcross, tblocks,
-        byblocks)
+        byblocks
+    )
 end
 
 ncols(D::DiscreteDesign) = D.p
@@ -465,8 +500,10 @@ permutation is numerically inert — `Xd[k, :]` is unchanged by it. It is kept
 on by default anyway: it costs nothing, it matches mgcv, and a later milestone
 that adopts the padded shared-frame representation would need it.
 """
-function _bin_covariate(x::AbstractVector, m::Int;
-    shuffle::Bool = true, seed::UInt64 = 0x000000000000216b)
+function _bin_covariate(
+        x::AbstractVector, m::Int;
+        shuffle::Bool = true, seed::UInt64 = 0x000000000000216b
+    )
 
     n = length(x)
     xf = Vector{Float64}(undef, n)
@@ -767,7 +804,8 @@ function _reduced_by_smooth(spec::SmoothSpec, t, m_grid::Int, n::Int)
     # replicate per level exactly as the dense path does.
     sm.X = sm.X[cell_of_pair, :]
     pair_t = NamedTuple{(v, spec.by)}(
-        (xu[cell_of_pair], [levels[l] for l in lev_of_pair]))
+        (xu[cell_of_pair], [levels[l] for l in lev_of_pair])
+    )
     try
         _apply_by_variable!(sm, pair_t)
     catch
@@ -1043,9 +1081,9 @@ function _tensor_block(sm, t, m_grid::Int, n::Int, cols::UnitRange{Int})
     # and the dense path may be worse on memory.
     if blk.pb > 50
         @warn "Discretised tensor $(blk.label) has pb = $(blk.pb) (>50): " *
-              "XᵀWX walks $(blk.pb * (blk.pb + 1) ÷ 2) sub-blocks and cost " *
-              "grows as pb^2. Consider fewer or smaller marginals, or " *
-              "discrete = false for this term." maxlog = 1
+            "XᵀWX walks $(blk.pb * (blk.pb + 1) ÷ 2) sub-blocks and cost " *
+            "grows as pb^2. Consider fewer or smaller marginals, or " *
+            "discrete = false for this term." maxlog = 1
     end
     return blk
 end
@@ -1201,8 +1239,10 @@ function bam_design(X::Matrix{Float64}, smooths, data, discrete)
             break
         end
     end
-    return DiscreteDesign(blocks, Xdense, dense_cols, n, p, icpt, tblocks,
-        byblocks)
+    return DiscreteDesign(
+        blocks, Xdense, dense_cols, n, p, icpt, tblocks,
+        byblocks
+    )
 end
 
 """
@@ -1220,8 +1260,10 @@ retained, masking design-side wins of 53.66x (factor-`by`), 421x (tensor) and
 Falls back to a dense design assembled the same way when no smooth discretises,
 so the caller never has to special-case that.
 """
-function bam_design_reduced(X_para::Matrix{Float64}, smooths, data, discrete,
-    n::Int, p::Int)
+function bam_design_reduced(
+        X_para::Matrix{Float64}, smooths, data, discrete,
+        n::Int, p::Int
+    )
     m_grid = _discrete_grid(discrete)
     t = Tables.columntable(data)
     blocks, tblocks, byblocks, taken =
@@ -1246,14 +1288,19 @@ function bam_design_reduced(X_para::Matrix{Float64}, smooths, data, discrete,
             break
         end
     end
-    return DiscreteDesign(blocks, Xdense, dense_cols, n, p, icpt, tblocks,
-        byblocks)
+    return DiscreteDesign(
+        blocks, Xdense, dense_cols, n, p, icpt, tblocks,
+        byblocks
+    )
 end
 
 _discrete_grid(discrete) = begin
     m_grid = discrete === true ? 1000 : Int(discrete)
-    m_grid >= 2 || throw(ArgumentError(
-        "discrete grid resolution must be at least 2, got $m_grid"))
+    m_grid >= 2 || throw(
+        ArgumentError(
+            "discrete grid resolution must be at least 2, got $m_grid"
+        )
+    )
     m_grid
 end
 
@@ -1281,8 +1328,10 @@ indices `cols`, read from the parametric block and the smooth bases directly.
 Used for the dense remainder of a discrete design, which is the parametric
 columns plus any smooth that did not discretise.
 """
-function _gather_columns(X_para::Matrix{Float64}, smooths,
-    cols::Vector{Int}, npar::Int, n::Int)
+function _gather_columns(
+        X_para::Matrix{Float64}, smooths,
+        cols::Vector{Int}, npar::Int, n::Int
+    )
     out = Matrix{Float64}(undef, n, length(cols))
     for (c, j) in enumerate(cols)
         if j <= npar
@@ -1297,10 +1346,13 @@ function _gather_columns(X_para::Matrix{Float64}, smooths,
                 break
             end
         end
-        placed || throw(ArgumentError(
-            "bam_design_reduced: model-matrix column $j belongs to no " *
-            "parametric block or smooth; the design cannot be built without " *
-            "an assembled X."))
+        placed || throw(
+            ArgumentError(
+                "bam_design_reduced: model-matrix column $j belongs to no " *
+                    "parametric block or smooth; the design cannot be built without " *
+                    "an assembled X."
+            )
+        )
     end
     return out
 end
@@ -1324,8 +1376,10 @@ function _scatter_column!(dest::AbstractVector{Float64}, sm, c::Int)
     return dest
 end
 
-function mul_eta!(eta::Vector{Float64}, D::DiscreteDesign,
-    beta::AbstractVector{Float64})
+function mul_eta!(
+        eta::Vector{Float64}, D::DiscreteDesign,
+        beta::AbstractVector{Float64}
+    )
     fill!(eta, 0.0)
     if !isempty(D.dense_cols)
         bd = D.bdense
@@ -1374,8 +1428,10 @@ end
 
 # Bin `w` (and optionally `w .* z`) into each block's cells: the single O(n)
 # pass that replaces the dense O(n·p²) sweep.
-function _bin_weights!(D::DiscreteDesign, w::Vector{Float64},
-    z::Union{Vector{Float64}, Nothing})
+function _bin_weights!(
+        D::DiscreteDesign, w::Vector{Float64},
+        z::Union{Vector{Float64}, Nothing}
+    )
     for blk in D.blocks
         wb = blk.wb
         fill!(wb, 0.0)
@@ -1447,9 +1503,11 @@ function _bin_weights!(D::DiscreteDesign, w::Vector{Float64},
     return nothing
 end
 
-function _accumulate_discrete!(XtWX::Matrix{Float64},
-    XtWz::Union{Vector{Float64}, Nothing}, D::DiscreteDesign,
-    w::Vector{Float64}, z::Union{Vector{Float64}, Nothing}, chunk_size::Int)
+function _accumulate_discrete!(
+        XtWX::Matrix{Float64},
+        XtWz::Union{Vector{Float64}, Nothing}, D::DiscreteDesign,
+        w::Vector{Float64}, z::Union{Vector{Float64}, Nothing}, chunk_size::Int
+    )
 
     fill!(XtWX, 0.0)
     XtWz === nothing || fill!(XtWz, 0.0)
@@ -1742,15 +1800,19 @@ function _accumulate_discrete!(XtWX::Matrix{Float64},
     return nothing
 end
 
-function accumulate_XtWX_XtWz!(XtWX::Matrix{Float64}, XtWz::Vector{Float64},
-    D::DiscreteDesign, w::Vector{Float64}, z::Vector{Float64};
-    chunk_size::Int = 10000)
+function accumulate_XtWX_XtWz!(
+        XtWX::Matrix{Float64}, XtWz::Vector{Float64},
+        D::DiscreteDesign, w::Vector{Float64}, z::Vector{Float64};
+        chunk_size::Int = 10000
+    )
     _accumulate_discrete!(XtWX, XtWz, D, w, z, chunk_size)
     return XtWX, XtWz
 end
 
-function accumulate_XtWX!(XtWX::Matrix{Float64}, D::DiscreteDesign,
-    w::Vector{Float64}; chunk_size::Int = 10000)
+function accumulate_XtWX!(
+        XtWX::Matrix{Float64}, D::DiscreteDesign,
+        w::Vector{Float64}; chunk_size::Int = 10000
+    )
     _accumulate_discrete!(XtWX, nothing, D, w, nothing, chunk_size)
     return XtWX
 end
@@ -1763,9 +1825,11 @@ Materialise rows `start:stop` of the implied model matrix into `H`.
 Used only by the leverage sweep, which is `O(n p²)` for any representation.
 Working a chunk at a time keeps the `n x p` matrix from ever existing.
 """
-function _gather_rows!(H::AbstractMatrix{Float64}, D::DiscreteDesign,
-    start::Int, stop::Int,
-    Rbuf::Matrix{Float64} = _tensor_row_scratch(D, stop - start + 1))
+function _gather_rows!(
+        H::AbstractMatrix{Float64}, D::DiscreteDesign,
+        start::Int, stop::Int,
+        Rbuf::Matrix{Float64} = _tensor_row_scratch(D, stop - start + 1)
+    )
     nr = stop - start + 1
     if !isempty(D.dense_cols)
         @inbounds for (c, j) in enumerate(D.dense_cols), i in 1:nr
@@ -1820,9 +1884,11 @@ function _tensor_row_scratch(D::DiscreteDesign, nr::Int)
     return Matrix{Float64}(undef, nr, maximum(tb.praw for tb in D.tblocks))
 end
 
-function design_finalize(D::DiscreteDesign, w::Vector{Float64},
-    XtWX::Matrix{Float64}, A_chol::Cholesky;
-    chunk_size::Int = 1024, compute_hat_diag::Bool = true)
+function design_finalize(
+        D::DiscreteDesign, w::Vector{Float64},
+        XtWX::Matrix{Float64}, A_chol::Cholesky;
+        chunk_size::Int = 1024, compute_hat_diag::Bool = true
+    )
 
     F = A_chol \ XtWX
     edf_vec = diag(F)
@@ -1907,8 +1973,10 @@ end
 # η += X_raw * b_raw, mgcv's `tensorXb` (`discrete.c:396-444`).
 # C = Xd_d * reshape(b_raw, p_d, pb) is (m_d × pb); then one O(n) pass per
 # column of dX. O(n·pb·d + m_d·p_d·pb) against the dense O(n·p_raw).
-function _tensor_eta!(eta::Vector{Float64}, blk::TensorBlock,
-    braw::Vector{Float64})
+function _tensor_eta!(
+        eta::Vector{Float64}, blk::TensorBlock,
+        braw::Vector{Float64}
+    )
     pd = blk.pdims[end]
     C = blk.Xds[end] * reshape(braw, pd, blk.pb)
     kd = blk.ks[end]
@@ -1924,8 +1992,10 @@ function _tensor_eta!(eta::Vector{Float64}, blk::TensorBlock,
 end
 
 # out_raw = X_rawᵀ v, mgcv's `tensorXty` (`discrete.c:346-373`).
-function _tensor_Xty!(out::Vector{Float64}, blk::TensorBlock,
-    v::Vector{Float64})
+function _tensor_Xty!(
+        out::Vector{Float64}, blk::TensorBlock,
+        v::Vector{Float64}
+    )
     pd = blk.pdims[end]
     Xdd = blk.Xds[end]
     kd = blk.ks[end]
@@ -1980,8 +2050,10 @@ end
 
 # Unconstrained X_rawᵀ W M for an arbitrary n-row `M` (the dense remainder, or
 # another block's rows). O(pb·n·q).
-function _tensor_cross!(out::Matrix{Float64}, blk::TensorBlock,
-    M::AbstractMatrix{Float64}, w::Vector{Float64})
+function _tensor_cross!(
+        out::Matrix{Float64}, blk::TensorBlock,
+        M::AbstractMatrix{Float64}, w::Vector{Float64}
+    )
     pd = blk.pdims[end]
     q = size(M, 2)
     Xdd = blk.Xds[end]
@@ -2007,8 +2079,10 @@ end
 
 
 # X_a_rawᵀ W X_b for a 1-D discrete block `b`, gathering `b`'s rows on the fly.
-function _tensor_cross_block!(out::Matrix{Float64}, blk::TensorBlock,
-    other::DiscreteBlock, w::Vector{Float64})
+function _tensor_cross_block!(
+        out::Matrix{Float64}, blk::TensorBlock,
+        other::DiscreteBlock, w::Vector{Float64}
+    )
     pd = blk.pdims[end]
     Xdd = blk.Xds[end]
     kd = blk.ks[end]
@@ -2037,8 +2111,10 @@ end
 # X_rawᵀ W X_by for a tensor block against a factor-`by` block. Same shape as
 # `_tensor_cross_block!`, except the other side's row `i` lands in its own
 # level's `kb` columns rather than in a single column range.
-function _tensor_cross_byblock!(out::Matrix{Float64}, blk::TensorBlock,
-    other::ByBlock, w::Vector{Float64})
+function _tensor_cross_byblock!(
+        out::Matrix{Float64}, blk::TensorBlock,
+        other::ByBlock, w::Vector{Float64}
+    )
     pd = blk.pdims[end]
     Xdd = blk.Xds[end]
     kd = blk.ks[end]
@@ -2068,8 +2144,10 @@ end
 
 # X_a_rawᵀ W X_b_raw for two tensor blocks, via mgcv's cross-weight table
 # (`discrete.c:1801`) on the last marginals of each.
-function _tensor_cross_tensor!(out::Matrix{Float64}, a::TensorBlock,
-    b::TensorBlock, w::Vector{Float64})
+function _tensor_cross_tensor!(
+        out::Matrix{Float64}, a::TensorBlock,
+        b::TensorBlock, w::Vector{Float64}
+    )
     pda, pdb = a.pdims[end], b.pdims[end]
     Xa, Xb = a.Xds[end], b.Xds[end]
     ka, kb = a.ks[end], b.ks[end]
@@ -2112,8 +2190,10 @@ end
 # `hat_diag` (and the `leverage`/`cooksdistance` built from it) can move in the
 # last bits; it is diagnostics-only and feeds no fitted quantity -- `edf_vec`
 # comes from `diag(F)`, not from here.
-function _tensor_rows!(H::AbstractMatrix{Float64}, blk::TensorBlock,
-    start::Int, stop::Int, Rbuf::Matrix{Float64})
+function _tensor_rows!(
+        H::AbstractMatrix{Float64}, blk::TensorBlock,
+        start::Int, stop::Int, Rbuf::Matrix{Float64}
+    )
     nr = stop - start + 1
     d = ndim(blk)
     R = view(Rbuf, 1:nr, 1:blk.praw)

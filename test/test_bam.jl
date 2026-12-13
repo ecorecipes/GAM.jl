@@ -1,9 +1,9 @@
 @testset "BAM (Big Additive Models)" begin
     @testset "Discretization" begin
         # Basic discretization
-        x = collect(range(0, 10; length=5000))
-        data = (x=x,)
-        disc = discretize_covariates(data, [:x]; max_unique=100)
+        x = collect(range(0, 10; length = 5000))
+        data = (x = x,)
+        disc = discretize_covariates(data, [:x]; max_unique = 100)
 
         @test disc isa DiscretizedData
         @test disc.n == 5000
@@ -14,8 +14,8 @@
 
         # With few unique values (no binning needed)
         x_small = repeat([1.0, 2.0, 3.0, 4.0, 5.0], 1000)
-        data_small = (x=x_small,)
-        disc_small = discretize_covariates(data_small, [:x]; max_unique=100)
+        data_small = (x = x_small,)
+        disc_small = discretize_covariates(data_small, [:x]; max_unique = 100)
         @test length(disc_small.unique_values[:x]) == 5
     end
 
@@ -23,29 +23,32 @@
         ctrl = bam_control()
         @test ctrl.chunk_size == 10000
 
-        ctrl2 = bam_control(chunk_size=5000)
+        ctrl2 = bam_control(chunk_size = 5000)
         @test ctrl2.chunk_size == 5000
 
         # discrete/max_unique/nthreads are deprecated no-ops with a warning
-        ctrl3 = @test_logs (:warn, r"deprecated") match_mode=:any bam_control(
-            chunk_size=5000, discrete=false)
+        ctrl3 = @test_logs (:warn, r"deprecated") match_mode = :any bam_control(
+            chunk_size = 5000, discrete = false
+        )
         @test ctrl3.chunk_size == 5000
     end
 
     @testset "BAM Gaussian — small data matches gam" begin
         rng_bam = StableRNG(42)
         n = 200
-        x = range(0, 2π; length=n) |> collect
+        x = range(0, 2π; length = n) |> collect
         y_true = sin.(x)
         y = y_true .+ 0.3 .* randn(rng_bam, n)
-        df = DataFrame(x=x, y=y)
+        df = DataFrame(x = x, y = y)
 
         # Fit with gam
-        m_gam = gam(@formulak(y ~ s(x, k=10, bs=:cr)), df)
+        m_gam = gam(@formulak(y ~ s(x, k = 10, bs = :cr)), df)
 
         # Fit with bam (same data, should give similar results)
-        m_bam = bam(@formulak(y ~ s(x, k=10, bs=:cr)), df;
-            bam_ctrl=bam_control(chunk_size=50))
+        m_bam = bam(
+            @formulak(y ~ s(x, k = 10, bs = :cr)), df;
+            bam_ctrl = bam_control(chunk_size = 50)
+        )
 
         @test m_bam isa GamModel
         @test m_bam.converged
@@ -67,10 +70,12 @@
         n = 10000
         x = randn(rng_bam, n)
         y = sin.(x) .+ 0.3 .* randn(rng_bam, n)
-        df = DataFrame(x=x, y=y)
+        df = DataFrame(x = x, y = y)
 
-        m = bam(@formulak(y ~ s(x, k=20, bs=:cr)), df;
-            bam_ctrl=bam_control(chunk_size=2000))
+        m = bam(
+            @formulak(y ~ s(x, k = 20, bs = :cr)), df;
+            bam_ctrl = bam_control(chunk_size = 2000)
+        )
 
         @test m isa GamModel
         @test m.converged
@@ -78,8 +83,8 @@
         @test length(coef(m)) > 1
 
         # Should capture the sine curve
-        x_grid = range(-3, 3; length=100) |> collect
-        pred_df = DataFrame(x=x_grid)
+        x_grid = range(-3, 3; length = 100) |> collect
+        pred_df = DataFrame(x = x_grid)
         pred = predict(m, pred_df)
         @test length(pred) == 100
         # Check correlation with true function
@@ -92,11 +97,13 @@
         x = randn(rng_bam, n)
         mu_true = exp.(1.0 .+ 0.5 .* sin.(x))
         y = Float64[rand(rng_bam, Poisson(m)) for m in mu_true]
-        df = DataFrame(x=x, y=y)
+        df = DataFrame(x = x, y = y)
 
-        m = bam(@formulak(y ~ s(x, k=15, bs=:cr)), df;
-            family=Poisson(), link=LogLink(),
-            bam_ctrl=bam_control(chunk_size=1000))
+        m = bam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            family = Poisson(), link = LogLink(),
+            bam_ctrl = bam_control(chunk_size = 1000)
+        )
 
         @test m isa GamModel
         @test m.converged
@@ -110,10 +117,12 @@
         x1 = randn(rng_bam, n)
         x2 = randn(rng_bam, n)
         y = sin.(x1) .+ 0.5 .* x2 .^ 2 .+ 0.3 .* randn(rng_bam, n)
-        df = DataFrame(x1=x1, x2=x2, y=y)
+        df = DataFrame(x1 = x1, x2 = x2, y = y)
 
-        m = bam(@formulak(y ~ s(x1, k=10, bs=:cr) + s(x2, k=10, bs=:cr)), df;
-            bam_ctrl=bam_control(chunk_size=1000))
+        m = bam(
+            @formulak(y ~ s(x1, k = 10, bs = :cr) + s(x2, k = 10, bs = :cr)), df;
+            bam_ctrl = bam_control(chunk_size = 1000)
+        )
 
         @test m isa GamModel
         @test m.converged
@@ -125,12 +134,14 @@
     @testset "BAM predict and StatsBase interface" begin
         rng_bam = StableRNG(101)
         n = 2000
-        x = range(0, 2π; length=n) |> collect
+        x = range(0, 2π; length = n) |> collect
         y = sin.(x) .+ 0.3 .* randn(rng_bam, n)
-        df = DataFrame(x=x, y=y)
+        df = DataFrame(x = x, y = y)
 
-        m = bam(@formulak(y ~ s(x, k=15, bs=:cr)), df;
-            bam_ctrl=bam_control(chunk_size=500))
+        m = bam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            bam_ctrl = bam_control(chunk_size = 500)
+        )
 
         @test nobs(m) == n
         @test length(coef(m)) == size(m.X, 2)
@@ -140,14 +151,14 @@
         @test m.scale > 0
 
         # Predict on new data
-        new_x = range(0, 2π; length=50) |> collect
-        new_df = DataFrame(x=new_x)
+        new_x = range(0, 2π; length = 50) |> collect
+        new_df = DataFrame(x = new_x)
         pred = predict(m, new_df)
         @test length(pred) == 50
         @test cor(pred, sin.(new_x)) > 0.95
 
         # Residuals
-        r = residuals(m; type=:response)
+        r = residuals(m; type = :response)
         @test length(r) == n
     end
 
@@ -156,11 +167,13 @@
         n = 500
         x = randn(rng_bam, n)
         y = 2.0 .* x .+ 0.5 .* randn(rng_bam, n)
-        df = DataFrame(x=x, y=y)
+        df = DataFrame(x = x, y = y)
 
         # Test that bam works with @formula too
-        m = bam(@formula(y ~ x), df;
-            bam_ctrl=bam_control(chunk_size=100))
+        m = bam(
+            @formula(y ~ x), df;
+            bam_ctrl = bam_control(chunk_size = 100)
+        )
 
         @test m isa GamModel
         @test m.converged
@@ -183,20 +196,24 @@
         # Chunked computation
         XtWX_chunked = zeros(p, p)
         XtWz_chunked = zeros(p)
-        GAM._accumulate_XtWX_XtWz_chunked!(XtWX_chunked, XtWz_chunked,
-            X, w, z, 100)
+        GAM._accumulate_XtWX_XtWz_chunked!(
+            XtWX_chunked, XtWz_chunked,
+            X, w, z, 100
+        )
 
-        @test XtWX_chunked ≈ XtWX_direct atol=1e-10
-        @test XtWz_chunked ≈ XtWz_direct atol=1e-10
+        @test XtWX_chunked ≈ XtWX_direct atol = 1.0e-10
+        @test XtWz_chunked ≈ XtWz_direct atol = 1.0e-10
 
         # Different chunk sizes should give same result
         XtWX_tiny = zeros(p, p)
         XtWz_tiny = zeros(p)
-        GAM._accumulate_XtWX_XtWz_chunked!(XtWX_tiny, XtWz_tiny,
-            X, w, z, 7)  # prime-sized chunks
+        GAM._accumulate_XtWX_XtWz_chunked!(
+            XtWX_tiny, XtWz_tiny,
+            X, w, z, 7
+        )  # prime-sized chunks
 
-        @test XtWX_tiny ≈ XtWX_direct atol=1e-10
-        @test XtWz_tiny ≈ XtWz_direct atol=1e-10
+        @test XtWX_tiny ≈ XtWX_direct atol = 1.0e-10
+        @test XtWz_tiny ≈ XtWz_direct atol = 1.0e-10
     end
 
     @testset "Expand discretized X" begin
@@ -214,15 +231,17 @@
         rng_ns = StableRNG(7)
         n_ns = 400
         x1 = randn(rng_ns, n_ns)
-        x2 = x1 .+ 1e-13 .* randn(rng_ns, n_ns)
+        x2 = x1 .+ 1.0e-13 .* randn(rng_ns, n_ns)
         y_g = sin.(x1) .+ 0.3 .* randn(rng_ns, n_ns)
         df_g = DataFrame(x1 = x1, x2 = x2, y = y_g)
         m_g = bam(GAM.@formula(y ~ s(x1, k = 8) + s(x2, k = 8)), df_g)
         @test all(isfinite, m_g.fitted_values)
         y_p = Float64.(rand.(rng_ns, Poisson.(exp.(0.3 .+ 0.5 .* sin.(x1)))))
         df_p = DataFrame(x1 = x1, x2 = x2, y = y_p)
-        m_p = bam(GAM.@formula(y ~ s(x1, k = 8) + s(x2, k = 8)), df_p;
-            family = Poisson())
+        m_p = bam(
+            GAM.@formula(y ~ s(x1, k = 8) + s(x2, k = 8)), df_p;
+            family = Poisson()
+        )
         @test all(isfinite, m_p.fitted_values)
     end
 
@@ -262,8 +281,10 @@
         bad = fill(6.0, p)
         sc = GAM.BamPirlsScratch(n)
         GAM.pirls_bam(D, y, S_total, Gamma(), LogLink(); start = copy(bad), scratch = sc)
-        reused = GAM.pirls_bam(D, y, S_total, Gamma(), LogLink();
-            start = copy(bad), scratch = sc)          # second call, dirty scratch
+        reused = GAM.pirls_bam(
+            D, y, S_total, Gamma(), LogLink();
+            start = copy(bad), scratch = sc
+        )          # second call, dirty scratch
         fresh = GAM.pirls_bam(D, y, S_total, Gamma(), LogLink(); start = copy(bad))
 
         # Exact equality, not ≈: reusing a buffer is not an approximation.
@@ -272,16 +293,20 @@
         @test reused.working_weights == fresh.working_weights
 
         # A wrongly sized scratch must be caught, not silently misread.
-        @test_throws AssertionError GAM.pirls_bam(D, y, S_total, Gamma(), LogLink();
-            scratch = GAM.BamPirlsScratch(n - 1))
+        @test_throws AssertionError GAM.pirls_bam(
+            D, y, S_total, Gamma(), LogLink();
+            scratch = GAM.BamPirlsScratch(n - 1)
+        )
 
         # The six n-vectors must come from the scratch, so a supplied one
         # leaves the fitter's own n-length allocations at zero. Guarding on
         # allocations rather than time: they reproduce under load.
         sc2 = GAM.BamPirlsScratch(n)
         GAM.pirls_bam(D, y, S_total, Gamma(), LogLink(); scratch = sc2)   # warm
-        a_scratch = @allocated GAM.pirls_bam(D, y, S_total, Gamma(), LogLink();
-            scratch = sc2)
+        a_scratch = @allocated GAM.pirls_bam(
+            D, y, S_total, Gamma(), LogLink();
+            scratch = sc2
+        )
         a_fresh = @allocated GAM.pirls_bam(D, y, S_total, Gamma(), LogLink())
         @test a_scratch < a_fresh - 5 * n * sizeof(Float64)
     end

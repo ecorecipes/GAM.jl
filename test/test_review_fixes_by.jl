@@ -21,7 +21,7 @@ using StatsAPI: fitted, predict, coef
         # The basis must actually be modulated by v: recovers v*sin(2πx)
         @test sqrt(mean((fitted(m) .- v .* f1) .^ 2)) < 0.05
         # predict reuses the same by transform
-        @test isapprox(predict(m, df), fitted(m); atol = 1e-7)
+        @test isapprox(predict(m, df), fitted(m); atol = 1.0e-7)
         # the smooth spec carries the by variable
         @test m.smooths[1].spec.by == :v
     end
@@ -53,7 +53,7 @@ using StatsAPI: fitted, predict, coef
         @test cor(fitted(m), truth) > 0.99
         # one smoothing parameter per factor level
         @test length(m.sp) == 3
-        @test isapprox(predict(m, df), fitted(m); atol = 1e-7)
+        @test isapprox(predict(m, df), fitted(m); atol = 1.0e-7)
     end
 
     @testset "factor by — unseen level at predict warns, contributes zero" begin

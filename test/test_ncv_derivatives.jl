@@ -35,32 +35,42 @@
         y = Float64.(df.y)
         n, p = size(X)
         penalty = GAM.setup_penalties(sm, 1)
-        return (X = X, y = y, n = n, p = p, penalty = penalty,
-                w = ones(n), off = zeros(n), fam = fam, lnk = lnk)
+        return (
+            X = X, y = y, n = n, p = p, penalty = penalty,
+            w = ones(n), off = zeros(n), fam = fam, lnk = lnk,
+        )
     end
 
     function _fit_at(S, ctx, lsp)
         GAM.total_penalty!(S, ctx.penalty, lsp, ctx.p)
-        GAM.pirls(ctx.X, ctx.y, S, ctx.fam, ctx.lnk;
-                  weights = ctx.w, offset = ctx.off)
+        GAM.pirls(
+            ctx.X, ctx.y, S, ctx.fam, ctx.lnk;
+            weights = ctx.w, offset = ctx.off
+        )
     end
 
     function _crit_at(S, ctx, nei, lsp)
         r = _fit_at(S, ctx, lsp)
         GAM.total_penalty!(S, ctx.penalty, lsp, ctx.p)
-        return first(GAM.ncv_score(ctx.X, ctx.y, r.coefficients,
-            r.linear_predictor, ctx.fam, ctx.lnk, S, ctx.w, ctx.off, nei))
+        return first(
+            GAM.ncv_score(
+                ctx.X, ctx.y, r.coefficients,
+                r.linear_predictor, ctx.fam, ctx.lnk, S, ctx.w, ctx.off, nei
+            )
+        )
     end
 
     # Worst relative error between the analytic gradient and central FD, over
     # all smoothing parameters, taking the best step per component.
-    function _grad_vs_fd(ctx, nei, lsp; steps = (1e-3, 1e-4, 1e-5, 1e-6))
+    function _grad_vs_fd(ctx, nei, lsp; steps = (1.0e-3, 1.0e-4, 1.0e-5, 1.0e-6))
         S = zeros(ctx.p, ctx.p)
         r = _fit_at(S, ctx, lsp)
         GAM.total_penalty!(S, ctx.penalty, lsp, ctx.p)
-        sc, gr, _ = GAM.ncv_score_grad(ctx.X, ctx.y, r.coefficients,
+        sc, gr, _ = GAM.ncv_score_grad(
+            ctx.X, ctx.y, r.coefficients,
             r.linear_predictor, ctx.fam, ctx.lnk, ctx.penalty, lsp, S,
-            ctx.w, ctx.off, nei)
+            ctx.w, ctx.off, nei
+        )
         worst = 0.0
         for l in eachindex(lsp)
             best = Inf
@@ -68,7 +78,7 @@
                 lp = copy(lsp); lm = copy(lsp)
                 lp[l] += h; lm[l] -= h
                 fd = (_crit_at(S, ctx, nei, lp) - _crit_at(S, ctx, nei, lm)) / (2h)
-                best = min(best, abs(fd - gr[l]) / max(abs(fd), 1e-10))
+                best = min(best, abs(fd - gr[l]) / max(abs(fd), 1.0e-10))
             end
             worst = max(worst, best)
         end
@@ -91,12 +101,18 @@
             lsp = [lsp0]
             r = _fit_at(S, ctx, lsp)
             GAM.total_penalty!(S, ctx.penalty, lsp, ctx.p)
-            s_only = first(GAM.ncv_score(ctx.X, ctx.y, r.coefficients,
-                r.linear_predictor, ctx.fam, ctx.lnk, S, ctx.w, ctx.off, nei))
-            s_grad, _, _ = GAM.ncv_score_grad(ctx.X, ctx.y, r.coefficients,
+            s_only = first(
+                GAM.ncv_score(
+                    ctx.X, ctx.y, r.coefficients,
+                    r.linear_predictor, ctx.fam, ctx.lnk, S, ctx.w, ctx.off, nei
+                )
+            )
+            s_grad, _, _ = GAM.ncv_score_grad(
+                ctx.X, ctx.y, r.coefficients,
                 r.linear_predictor, ctx.fam, ctx.lnk, ctx.penalty, lsp, S,
-                ctx.w, ctx.off, nei)
-            @test s_grad ≈ s_only atol = 1e-12
+                ctx.w, ctx.off, nei
+            )
+            @test s_grad ≈ s_only atol = 1.0e-12
         end
     end
 
@@ -112,19 +128,23 @@
         nei = GAM.loo_neighbourhoods(ctx.n)
         for lsp0 in (-2.0, 0.0, 2.0, 5.0)
             _, _, w = _grad_vs_fd(ctx, nei, [lsp0])
-            @test w < 1e-5
+            @test w < 1.0e-5
         end
 
         # Several smoothing parameters: catches a gradient that is right for
         # one component and mis-indexed across the penalty blocks.
-        dfm = DataFrame(x = _x, z = _z,
-                        y = sin.(2π .* _x) .+ 0.5 .* _z .+ 0.3 .* randn(_rng, _n))
-        ctxm = _ncv_setup(dfm, [GAM.s(:x; k = 8, bs = :cr), GAM.s(:z; k = 8, bs = :cr)],
-                          Normal(), IdentityLink())
+        dfm = DataFrame(
+            x = _x, z = _z,
+            y = sin.(2π .* _x) .+ 0.5 .* _z .+ 0.3 .* randn(_rng, _n)
+        )
+        ctxm = _ncv_setup(
+            dfm, [GAM.s(:x; k = 8, bs = :cr), GAM.s(:z; k = 8, bs = :cr)],
+            Normal(), IdentityLink()
+        )
         neim = GAM.loo_neighbourhoods(ctxm.n)
         _, grm, wm = _grad_vs_fd(ctxm, neim, [1.0, 1.0])
         @test length(grm) == 2
-        @test wm < 1e-5
+        @test wm < 1.0e-5
 
         # Poisson/log: non-identity link, so d2mu/deta2 and V'(mu) both enter
         # dw2/deta. A gradient that ignored either would still pass Gaussian.
@@ -132,19 +152,19 @@
         dfp = DataFrame(x = _x, y = Float64.([rand(_rng, Poisson(m)) for m in mu]))
         ctxp = _ncv_setup(dfp, [GAM.s(:x; k = 10, bs = :cr)], Poisson(), LogLink())
         _, _, wp = _grad_vs_fd(ctxp, GAM.loo_neighbourhoods(ctxp.n), [1.0])
-        @test wp < 1e-5
+        @test wp < 1.0e-5
 
         # Interval neighbourhoods: folds drop many points, so the Woodbury
         # block is nd x nd rather than scalar.
         _, _, wi = _grad_vs_fd(ctxp, GAM.interval_neighbourhoods(ctxp.n, 5), [1.0])
-        @test wi < 1e-5
+        @test wi < 1.0e-5
 
         # Binomial/logit.
         pb = 1 ./ (1 .+ exp.(-(0.5 .+ 1.5 .* sin.(2π .* _x))))
         dfb = DataFrame(x = _x, y = Float64.([rand(_rng) < q ? 1.0 : 0.0 for q in pb]))
         ctxb = _ncv_setup(dfb, [GAM.s(:x; k = 8, bs = :cr)], Binomial(), LogitLink())
         _, _, wb = _grad_vs_fd(ctxb, GAM.loo_neighbourhoods(ctxb.n), [1.0])
-        @test wb < 1e-5
+        @test wb < 1.0e-5
     end
 
     # ── 3. ForwardDiff through an independent reimplementation ──────────────
@@ -204,13 +224,15 @@
                 S = zeros(p, p)
                 r = _fit_at(S, ctx, lsp)
                 GAM.total_penalty!(S, ctx.penalty, lsp, p)
-                sc, gr, _ = GAM.ncv_score_grad(X, y, r.coefficients,
+                sc, gr, _ = GAM.ncv_score_grad(
+                    X, y, r.coefficients,
                     r.linear_predictor, ctx.fam, ctx.lnk, ctx.penalty, lsp, S,
-                    ctx.w, ctx.off, nei)
+                    ctx.w, ctx.off, nei
+                )
                 # The reimplementation must agree on the VALUE too, otherwise
                 # matching gradients would only mean two consistent mistakes.
-                @test ncv_gauss(lsp) ≈ sc rtol = 1e-8
-                @test g_ad[1] ≈ gr[1] rtol = 1e-6
+                @test ncv_gauss(lsp) ≈ sc rtol = 1.0e-8
+                @test g_ad[1] ≈ gr[1] rtol = 1.0e-6
             end
         end
     end
@@ -226,29 +248,37 @@
         lsp = copy(m.sp)
         r = _fit_at(S, ctx, lsp)
         GAM.total_penalty!(S, ctx.penalty, lsp, ctx.p)
-        sc, gr, _ = GAM.ncv_score_grad(ctx.X, ctx.y, r.coefficients,
+        sc, gr, _ = GAM.ncv_score_grad(
+            ctx.X, ctx.y, r.coefficients,
             r.linear_predictor, ctx.fam, ctx.lnk, ctx.penalty, lsp, S,
-            ctx.w, ctx.off, nei)
+            ctx.w, ctx.off, nei
+        )
         @test isfinite(sc)
         # Scaled by the criterion, since NCV is a deviance and its size is
         # data-dependent.
-        @test maximum(abs, gr) / max(abs(sc), 1.0) < 1e-4
+        @test maximum(abs, gr) / max(abs(sc), 1.0) < 1.0e-4
     end
 
     # ── 5. structural guards ───────────────────────────────────────────────
     @testset "shape and finiteness" begin
-        df = DataFrame(x = _x, z = _z,
-                       y = sin.(2π .* _x) .+ 0.5 .* _z .+ 0.3 .* randn(_rng, _n))
-        ctx = _ncv_setup(df, [GAM.s(:x; k = 8, bs = :cr), GAM.s(:z; k = 8, bs = :cr)],
-                         Normal(), IdentityLink())
+        df = DataFrame(
+            x = _x, z = _z,
+            y = sin.(2π .* _x) .+ 0.5 .* _z .+ 0.3 .* randn(_rng, _n)
+        )
+        ctx = _ncv_setup(
+            df, [GAM.s(:x; k = 8, bs = :cr), GAM.s(:z; k = 8, bs = :cr)],
+            Normal(), IdentityLink()
+        )
         nei = GAM.loo_neighbourhoods(ctx.n)
         S = zeros(ctx.p, ctx.p)
         lsp = [0.5, 1.5]
         r = _fit_at(S, ctx, lsp)
         GAM.total_penalty!(S, ctx.penalty, lsp, ctx.p)
-        sc, gr, npd = GAM.ncv_score_grad(ctx.X, ctx.y, r.coefficients,
+        sc, gr, npd = GAM.ncv_score_grad(
+            ctx.X, ctx.y, r.coefficients,
             r.linear_predictor, ctx.fam, ctx.lnk, ctx.penalty, lsp, S,
-            ctx.w, ctx.off, nei)
+            ctx.w, ctx.off, nei
+        )
         @test length(gr) == 2
         @test all(isfinite, gr)
         @test isfinite(sc) && sc > 0
@@ -264,11 +294,11 @@
             GAM._ncv_apply_sp_component!(out, ctx.penalty, lsp, l, v)
             # Same component, obtained by differencing total_penalty! in lambda.
             Sa = zeros(ctx.p, ctx.p); Sb = zeros(ctx.p, ctx.p)
-            lp = copy(lsp); lp[l] += 1e-6
+            lp = copy(lsp); lp[l] += 1.0e-6
             GAM.total_penalty!(Sa, ctx.penalty, lp, ctx.p)
             GAM.total_penalty!(Sb, ctx.penalty, lsp, ctx.p)
-            tot .= ((Sa .- Sb) ./ 1e-6) * v
-            @test maximum(abs, out .- tot) / max(maximum(abs, tot), 1e-10) < 1e-5
+            tot .= ((Sa .- Sb) ./ 1.0e-6) * v
+            @test maximum(abs, out .- tot) / max(maximum(abs, tot), 1.0e-10) < 1.0e-5
         end
     end
 end

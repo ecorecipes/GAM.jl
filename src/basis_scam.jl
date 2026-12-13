@@ -185,8 +185,11 @@ function _smooth_construct(basis::AbstractConstrainedBasis, spec::SmoothSpec, da
     # Knot vector
     if user_knots !== nothing
         xk = Float64.(user_knots)
-        length(xk) == q + m + 2 || throw(ArgumentError(
-            "Expected $(q + m + 2) knots for k=$q, m=$m; got $(length(xk))"))
+        length(xk) == q + m + 2 || throw(
+            ArgumentError(
+                "Expected $(q + m + 2) knots for k=$q, m=$m; got $(length(xk))"
+            )
+        )
     else
         xk = _scam_knots(x, q, m)
     end
@@ -363,7 +366,7 @@ function _bspline_deriv_design(knots::Vector{Float64}, pts::Vector{Float64}, ord
     n_basis = length(knots) - order
 
     result = zeros(length(pts), n_basis)
-    h = 1e-7  # finite difference step
+    h = 1.0e-7  # finite difference step
 
     for idx in 1:n_pts
         pt = pts[2 * idx - 1]

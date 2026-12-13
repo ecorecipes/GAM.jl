@@ -36,8 +36,10 @@
         # A scalar still fixes EVERY penalty of a multi-penalty smooth at that
         # value, and larger sp still means more smoothing. This is the
         # broadcast semantics that predates vector support.
-        edfs = [sum(GAM.edf(_fit(GAM.s(:x; bs = :ad, k = 20, sp = v))))
-                for v in (0.01, 1.0, 100.0)]
+        edfs = [
+            sum(GAM.edf(_fit(GAM.s(:x; bs = :ad, k = 20, sp = v))))
+                for v in (0.01, 1.0, 100.0)
+        ]
         @test issorted(edfs; rev = true)
         @test edfs[1] > edfs[3]
     end
@@ -73,8 +75,12 @@
 
         @test_throws ArgumentError _fit(GAM.t2(:x, :z; k = 5, sp = [1.0, 2.0]))
         # too many is rejected as well as too few
-        @test_throws ArgumentError _fit(GAM.s(:x; bs = :ad, k = 20,
-                                              sp = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]))
+        @test_throws ArgumentError _fit(
+            GAM.s(
+                :x; bs = :ad, k = 20,
+                sp = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+            )
+        )
     end
 
     @testset "sp round-trips within GAM.jl" begin
@@ -83,36 +89,42 @@
         # vector meaningful; it fails if the vector is applied in the wrong
         # order or broadcast instead of indexed.
         cases = (
-            ("ad", () -> GAM.s(:x; bs = :ad, k = 20),
-                   sp -> GAM.s(:x; bs = :ad, k = 20, sp = sp)),
-            ("t2", () -> GAM.t2(:x, :z; k = 5),
-                   sp -> GAM.t2(:x, :z; k = 5, sp = sp)),
-            ("fs", () -> GAM.s(:x, :g; bs = :fs, k = 6),
-                   sp -> GAM.s(:x, :g; bs = :fs, k = 6, sp = sp)),
+            (
+                "ad", () -> GAM.s(:x; bs = :ad, k = 20),
+                sp -> GAM.s(:x; bs = :ad, k = 20, sp = sp),
+            ),
+            (
+                "t2", () -> GAM.t2(:x, :z; k = 5),
+                sp -> GAM.t2(:x, :z; k = 5, sp = sp),
+            ),
+            (
+                "fs", () -> GAM.s(:x, :g; bs = :fs, k = 6),
+                sp -> GAM.s(:x, :g; bs = :fs, k = 6, sp = sp),
+            ),
         )
         for (lbl, free, fixed) in cases
             m = _fit(free())
             spv = exp.(m.sp)
             @test length(spv) > 1                      # genuinely multi-penalty
             m2 = _fit(fixed(spv))
-            @test maximum(abs.(coef(m) .- coef(m2))) < 1e-8
-            @test maximum(abs.(fitted(m) .- fitted(m2))) < 1e-8
-            @test abs(m.edf_total - m2.edf_total) < 1e-8
+            @test maximum(abs.(coef(m) .- coef(m2))) < 1.0e-8
+            @test maximum(abs.(fitted(m) .- fitted(m2))) < 1.0e-8
+            @test abs(m.edf_total - m2.edf_total) < 1.0e-8
         end
     end
 
     @testset "entries are applied per penalty, not broadcast" begin
         # Distinct entries must produce a different fit from any single value,
         # otherwise indexing has silently degenerated to broadcasting.
-        v = [1e-4, 1e2, 1.0, 1e-2, 10.0]
+        v = [1.0e-4, 1.0e2, 1.0, 1.0e-2, 10.0]
         m_vec = _fit(GAM.s(:x; bs = :ad, k = 20, sp = v))
         for c in v
             m_sc = _fit(GAM.s(:x; bs = :ad, k = 20, sp = c))
-            @test abs(m_vec.edf_total - m_sc.edf_total) > 1e-6
+            @test abs(m_vec.edf_total - m_sc.edf_total) > 1.0e-6
         end
         # Permuting the entries changes the fit (they address distinct penalties)
         m_perm = _fit(GAM.s(:x; bs = :ad, k = 20, sp = v[[2, 1, 4, 3, 5]]))
-        @test abs(m_vec.edf_total - m_perm.edf_total) > 1e-6
+        @test abs(m_vec.edf_total - m_perm.edf_total) > 1.0e-6
     end
 
     @testset "vector sp survives serialization" begin

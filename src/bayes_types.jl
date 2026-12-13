@@ -28,8 +28,10 @@ X, sms, labels = gam_matrices(@formulak(y ~ x1 + s(x2, k=20)), data)
 # sms[1].Zs[1] is (n × 18) — s(x2) penalized wiggle
 ```
 """
-function gam_matrices(formula::GamFormula, data;
-    knots::Union{Nothing, Dict} = nothing)
+function gam_matrices(
+        formula::GamFormula, data;
+        knots::Union{Nothing, Dict} = nothing
+    )
 
     # Build parametric part
     X_para, _ = _build_parametric_matrix(formula, Tables.columntable(data))
@@ -54,8 +56,10 @@ end
 Build mixed-model matrices from a StatsModels `@formula`. Detects smooth
 terms (FunctionTerm{typeof(s)} etc.) and converts them to SmoothMixedModel.
 """
-function gam_matrices(formula::FormulaTerm, data;
-    knots::Union{Nothing, Dict} = nothing)
+function gam_matrices(
+        formula::FormulaTerm, data;
+        knots::Union{Nothing, Dict} = nothing
+    )
 
     cols = Tables.columntable(data)
     X_para, _ = _build_parametric_matrix(formula, cols)
@@ -88,15 +92,19 @@ smm = gam_smooth(:x, data; bs=:cr, k=20)
 # smm.Zs[1] = random effects (penalized wiggle)
 ```
 """
-function gam_smooth(var::Symbol, data; bs::Symbol = :tp, k::Int = 10,
-    m::Union{Int, Nothing} = nothing, by::Union{Symbol, Nothing} = nothing)
+function gam_smooth(
+        var::Symbol, data; bs::Symbol = :tp, k::Int = 10,
+        m::Union{Int, Nothing} = nothing, by::Union{Symbol, Nothing} = nothing
+    )
     spec = s(var; bs = bs, k = k, m = m, by = by)
     sm = smooth_construct(spec, data)
     return smooth2random(sm)
 end
 
-function gam_smooth(vars::NTuple{N, Symbol}, data; bs::Symbol = :tp, k::Int = 10,
-    m::Union{Int, Nothing} = nothing) where {N}
+function gam_smooth(
+        vars::NTuple{N, Symbol}, data; bs::Symbol = :tp, k::Int = 10,
+        m::Union{Int, Nothing} = nothing
+    ) where {N}
     spec = s(vars...; bs = bs, k = k, m = m)
     sm = smooth_construct(spec, data)
     return smooth2random(sm)
@@ -194,20 +202,20 @@ mutable struct BayesGamModel
 end
 
 function BayesGamModel(
-    formula,
-    family,
-    link,
-    smooths_info,
-    chains,
-    coef_names,
-    smooth_labels,
-    n_parametric,
-    n_smooth,
-    n_obs,
-    priors,
-    sampler_info,
-    data,
-)
+        formula,
+        family,
+        link,
+        smooths_info,
+        chains,
+        coef_names,
+        smooth_labels,
+        n_parametric,
+        n_smooth,
+        n_obs,
+        priors,
+        sampler_info,
+        data,
+    )
     return BayesGamModel(
         formula, family, link,
         smooths_info, chains,
@@ -297,13 +305,13 @@ struct LOOResult
 end
 
 function LOOResult(
-    elpd_loo::Real,
-    p_loo::Real,
-    looic::Real,
-    se_elpd_loo::Real,
-    pointwise_elpd::Vector{Float64},
-    pointwise_p::Vector{Float64},
-)
+        elpd_loo::Real,
+        p_loo::Real,
+        looic::Real,
+        se_elpd_loo::Real,
+        pointwise_elpd::Vector{Float64},
+        pointwise_p::Vector{Float64},
+    )
     n = length(pointwise_elpd)
     return LOOResult(
         Float64(elpd_loo),
@@ -381,10 +389,12 @@ end
 _score_vector(x::AbstractArray) = vec(Float64.(x))
 _score_vector(x::Real) = Float64[x]
 
-function _psis_score_arrays(loglik::Matrix{Float64}; reff::Real=1.0, warn::Bool=false)
-    all(isfinite, loglik) || throw(ArgumentError(
-        "PSIS-LOO requires finite pointwise log-likelihood draws."
-    ))
+function _psis_score_arrays(loglik::Matrix{Float64}; reff::Real = 1.0, warn::Bool = false)
+    all(isfinite, loglik) || throw(
+        ArgumentError(
+            "PSIS-LOO requires finite pointwise log-likelihood draws."
+        )
+    )
     n_draws, n_obs = size(loglik)
     log_ratios = reshape(-loglik, n_draws, 1, n_obs)
     result = PSIS.psis(log_ratios, reff; normalize = false, warn = warn)
@@ -420,7 +430,7 @@ end
 Compute leave-one-out cross-validation using Pareto-smoothed importance
 sampling (PSIS-LOO).
 """
-function psis_loo(m::BayesGamModel; reff::Real=1.0, warn::Bool=false)
+function psis_loo(m::BayesGamModel; reff::Real = 1.0, warn::Bool = false)
     loglik, _, n_obs = _score_loglik_input(m, "PSIS-LOO")
     psis_result, pareto_k, n_eff = _psis_score_arrays(loglik; reff = reff, warn = warn)
 
@@ -464,7 +474,7 @@ Compute approximate leave-one-out cross-validation from the stored pointwise
 posterior log-likelihood matrix using Pareto-smoothed importance sampling by
 default. Use `method=:is` for the older raw importance-sampling estimate.
 """
-function loo(m::BayesGamModel; method::Symbol=:psis, reff::Real=1.0, warn::Bool=false)
+function loo(m::BayesGamModel; method::Symbol = :psis, reff::Real = 1.0, warn::Bool = false)
     loglik, _, _ = _score_loglik_input(m, "LOO")
     if method == :psis
         return psis_loo(m; reff = reff, warn = warn)
@@ -480,16 +490,18 @@ end
 Summarize Pareto-k diagnostics from a PSIS-LOO computation.
 """
 function pareto_k_diagnostic(
-    x::Union{BayesGamModel, LOOResult};
-    threshold::Real=0.7,
-    danger::Real=1.0,
-    reff::Real=1.0,
-    warn::Bool=false,
-)
+        x::Union{BayesGamModel, LOOResult};
+        threshold::Real = 0.7,
+        danger::Real = 1.0,
+        reff::Real = 1.0,
+        warn::Bool = false,
+    )
     result = x isa BayesGamModel ? psis_loo(x; reff = reff, warn = warn) : x
-    result.method == :psis || throw(ArgumentError(
-        "Pareto-k diagnostics require a PSIS-LOO result. Recompute with `psis_loo(...)` or `loo(...; method=:psis)`."
-    ))
+    result.method == :psis || throw(
+        ArgumentError(
+            "Pareto-k diagnostics require a PSIS-LOO result. Recompute with `psis_loo(...)` or `loo(...; method=:psis)`."
+        )
+    )
     warning_indices = findall(k -> isfinite(k) && k > threshold, result.pareto_k)
     danger_indices = findall(k -> isfinite(k) && k > danger, result.pareto_k)
     return PSISKDiagnostic(result.pareto_k, result.n_eff, warning_indices, danger_indices)
@@ -529,7 +541,7 @@ function Base.show(io::IO, ::MIME"text/plain", l::LOOResult)
     @printf(io, "  p_loo      %12.4f\n", l.p_loo)
     @printf(io, "  looic      %12.4f\n", l.looic)
     @printf(io, "  se_elpd    %12.4f\n", l.se_elpd_loo)
-    if l.method == :psis
+    return if l.method == :psis
         @printf(io, "  k>0.7      %12d\n", count(k -> isfinite(k) && k > 0.7, l.pareto_k))
         @printf(io, "  k>1.0      %12d\n", count(k -> isfinite(k) && k > 1.0, l.pareto_k))
     end
@@ -537,21 +549,23 @@ end
 
 function Base.show(io::IO, l::LOOResult)
     print(io, "LOOResult(")
-    @printf(io, "elpd_loo=%.4f, p_loo=%.4f, looic=%.4f, method=%s",
-        l.elpd_loo, l.p_loo, l.looic, string(l.method))
-    print(io, ")")
+    @printf(
+        io, "elpd_loo=%.4f, p_loo=%.4f, looic=%.4f, method=%s",
+        l.elpd_loo, l.p_loo, l.looic, string(l.method)
+    )
+    return print(io, ")")
 end
 
 function Base.show(io::IO, ::MIME"text/plain", d::PSISKDiagnostic)
     println(io, "Pareto-k diagnostic")
     @printf(io, "  k>0.7      %12d\n", length(d.warning_indices))
-    @printf(io, "  k>1.0      %12d\n", length(d.danger_indices))
+    return @printf(io, "  k>1.0      %12d\n", length(d.danger_indices))
 end
 
 function Base.show(io::IO, d::PSISKDiagnostic)
     print(io, "PSISKDiagnostic(")
     @printf(io, "warnings=%d, danger=%d", length(d.warning_indices), length(d.danger_indices))
-    print(io, ")")
+    return print(io, ")")
 end
 
 function Base.show(io::IO, ::MIME"text/plain", w::WAICResult)
@@ -559,13 +573,13 @@ function Base.show(io::IO, ::MIME"text/plain", w::WAICResult)
     @printf(io, "  elpd_waic  %12.4f\n", w.elpd_waic)
     @printf(io, "  p_waic     %12.4f\n", w.p_waic)
     @printf(io, "  waic       %12.4f\n", w.waic)
-    @printf(io, "  se_elpd    %12.4f\n", w.se_elpd_waic)
+    return @printf(io, "  se_elpd    %12.4f\n", w.se_elpd_waic)
 end
 
 function Base.show(io::IO, w::WAICResult)
     print(io, "WAICResult(")
     @printf(io, "elpd_waic=%.4f, p_waic=%.4f, waic=%.4f", w.elpd_waic, w.p_waic, w.waic)
-    print(io, ")")
+    return print(io, ")")
 end
 
 # ============================================================================
@@ -600,13 +614,13 @@ function Base.show(io::IO, ::MIME"text/plain", m::BayesGamModel)
     if m.n_smooth > 0
         println(io, "Smooth terms: ", join(m.smooth_labels, ", "))
     end
-    @printf(io, "n = %d\n", m.n_obs)
+    return @printf(io, "n = %d\n", m.n_obs)
 end
 
 function Base.show(io::IO, m::BayesGamModel)
     print(io, "BayesGamModel(")
     print(io, "n_smooth=$(m.n_smooth), ")
-    print(io, "n=$(m.n_obs))")
+    return print(io, "n=$(m.n_obs))")
 end
 
 function _bayes_family_name(f)
@@ -633,7 +647,7 @@ by the GAMTuringExt package extension.
 function _fit_gam_bayes(args...; kwargs...)
     error(
         "Bayesian GAM fitting requires Turing.jl. " *
-        "Please run `using Turing` before calling gam(...; priors=PriorSpec(...))."
+            "Please run `using Turing` before calling gam(...; priors=PriorSpec(...))."
     )
 end
 
@@ -645,7 +659,7 @@ Internal stub for Bayesian GAMLSS. Requires Turing.jl extension.
 function _fit_gamlss_bayes(args...; kwargs...)
     error(
         "Bayesian GAMLSS fitting requires Turing.jl. " *
-        "Please run `using Turing` before calling gamlss(...; priors=PriorSpec(...))."
+            "Please run `using Turing` before calling gamlss(...; priors=PriorSpec(...))."
     )
 end
 
@@ -657,6 +671,6 @@ Internal stub for Bayesian SCAM. Requires Turing.jl extension.
 function _fit_scam_bayes(args...; kwargs...)
     error(
         "Bayesian SCAM fitting requires Turing.jl. " *
-        "Please run `using Turing` before calling scam(...; priors=PriorSpec(...))."
+            "Please run `using Turing` before calling scam(...; priors=PriorSpec(...))."
     )
 end

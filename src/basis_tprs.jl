@@ -24,8 +24,10 @@ end
 
 # Backward-compatible constructor for caches deserialized from models fitted
 # before `shift` existed (those were built on unshifted covariates).
-function TPRSPredictCache(centers::Matrix{Float64}, UZ::Matrix{Float64},
-    col_scales::Vector{Float64})
+function TPRSPredictCache(
+        centers::Matrix{Float64}, UZ::Matrix{Float64},
+        col_scales::Vector{Float64}
+    )
     return TPRSPredictCache(centers, UZ, col_scales, zeros(size(centers, 2)))
 end
 
@@ -45,8 +47,10 @@ as well as large positive ones.
 The starting vector is deterministic (no RNG), so repeated construction on the
 same data is bit-reproducible.
 """
-function _lanczos_eigen(E::Symmetric{Float64}, k::Int;
-    tol::Float64 = 1e-12, maxiter::Int = 0)
+function _lanczos_eigen(
+        E::Symmetric{Float64}, k::Int;
+        tol::Float64 = 1.0e-12, maxiter::Int = 0
+    )
     n = size(E, 1)
     k = min(k, n)
     # Deterministic dense-in-the-eigenbasis start vector.
@@ -446,8 +450,10 @@ end
 """Euclidean distance between rows `i` of `A` and `j` of `B`, without
 allocating the difference vector (`norm(view(A,i,:) .- view(B,j,:))` builds a
 temporary per call, which dominates multi-dimensional TPS construction)."""
-@inline function _row_distance(A::AbstractMatrix{Float64}, i::Int,
-    B::AbstractMatrix{Float64}, j::Int, d::Int)
+@inline function _row_distance(
+        A::AbstractMatrix{Float64}, i::Int,
+        B::AbstractMatrix{Float64}, j::Int, d::Int
+    )
     ss = 0.0
     @inbounds @simd for l in 1:d
         δ = A[i, l] - B[j, l]
@@ -533,8 +539,10 @@ function _tps_multi_null_basis(X_data::Matrix{Float64}, m::Int)
     n, d = size(X_data)
     exps = _tps_monomial_exponents(d, m)
     M = binomial(m + d - 1, d)
-    length(exps) == M || error("TPS null basis enumeration bug: got " *
-        "$(length(exps)) monomials, expected $M")
+    length(exps) == M || error(
+        "TPS null basis enumeration bug: got " *
+            "$(length(exps)) monomials, expected $M"
+    )
     T = ones(n, M)
     for (col, e) in enumerate(exps)
         for j in 1:d
@@ -593,9 +601,11 @@ Blocking is exact, not approximate: row `i` of the product depends only on row
 (`reinterpret(UInt64, .)`) across n = 2e4..3e5, nk = 137..2000 and chunk sizes
 4096/16384/65536.
 """
-function _tps_nystrom!(dest::Matrix{Float64}, X_new::Matrix{Float64},
-                       centers::Matrix{Float64}, m::Int, UZ::Matrix{Float64};
-                       chunk_rows::Int = _tps_nystrom_chunk(size(centers, 1)))
+function _tps_nystrom!(
+        dest::Matrix{Float64}, X_new::Matrix{Float64},
+        centers::Matrix{Float64}, m::Int, UZ::Matrix{Float64};
+        chunk_rows::Int = _tps_nystrom_chunk(size(centers, 1))
+    )
     n_new, d = size(X_new)
     nk = size(centers, 1)
     rows = max(1, min(chunk_rows, n_new))
@@ -658,16 +668,21 @@ Steps (matching R exactly):
 5. Build S = Z'·diag(v)·Z (penalty has eigenvalues on diagonal before Z rotation)
 6. Column-wise RMS rescaling of X, S (R's lines 493-498)
 """
-function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
-    absorb_cons::Bool = true)
+function _construct_tprs(
+        spec::SmoothSpec, data, knots; shrink::Bool = false,
+        absorb_cons::Bool = true
+    )
     vars = spec.term_vars
     d = length(vars)
     # mgcv default-order rule: smallest m with 2m > d + 1. A user-supplied m
     # must satisfy 2m > d for the thin-plate kernel to exist.
     m_order = spec.m === nothing ? _tps_default_m(d) : spec.m
-    2 * m_order > d || throw(ArgumentError(
-        "TPS penalty order m=$m_order invalid for d=$d covariates: " *
-        "need 2m > d (mgcv default is m=$(_tps_default_m(d)))"))
+    2 * m_order > d || throw(
+        ArgumentError(
+            "TPS penalty order m=$m_order invalid for d=$d covariates: " *
+                "need 2m > d (mgcv default is m=$(_tps_default_m(d)))"
+        )
+    )
     k = spec.k
 
     # Extract data and choose knots (subsampling data for large n, in any
@@ -696,14 +711,17 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
     # `opnorm(X, Inf)` is a maximum over rows and is therefore invariant.
     _rw = _ROW_WEIGHTS[]
     if _rw !== nothing && length(_rw) != size(Xd, 1)
-        throw(DimensionMismatch(
-            "row_weights has $(length(_rw)) entries but the TPRS basis is " *
-            "being built at $(size(Xd, 1)) covariate values"))
+        throw(
+            DimensionMismatch(
+                "row_weights has $(length(_rw)) entries but the TPRS basis is " *
+                    "being built at $(size(Xd, 1)) covariate values"
+            )
+        )
     end
     _wsum = _rw === nothing ? Float64(size(Xd, 1)) : sum(_rw)
 
     shift = _rw === nothing ? vec(mean(Xd; dims = 1)) :
-            vec((_rw' * Xd) ./ _wsum)
+        vec((_rw' * Xd) ./ _wsum)
     Xd = Xd .- shift'
 
     # mgcv-style guard: the basis needs at least k distinct covariate
@@ -711,11 +729,14 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
     # produces a silently rank-deficient (edf ≈ 0) basis.
     if knots === nothing
         n_unique = d == 1 ? length(unique(vec(Xd))) :
-                   length(unique(collect(eachrow(Xd))))
-        k <= n_unique || throw(ArgumentError(
-            "s($(join(vars, ","))) has fewer unique covariate combinations " *
-            "($n_unique) than the basis dimension k=$k; reduce k (mgcv " *
-            "raises the same error)"))
+            length(unique(collect(eachrow(Xd))))
+        k <= n_unique || throw(
+            ArgumentError(
+                "s($(join(vars, ","))) has fewer unique covariate combinations " *
+                    "($n_unique) than the basis dimension k=$k; reduce k (mgcv " *
+                    "raises the same error)"
+            )
+        )
     end
 
     # Knot rule, matching mgcv (tp constructor lines 5-7 and 47-57): the
@@ -726,15 +747,24 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
     # model than mgcv's: at n = 500, k = 20 the edf was 11.35 against mgcv's
     # 11.44, and the reported `sp` was off by a factor of 38.
     max_knots = Int(get(spec.xt, :max_knots, 2000))::Int
-    max_knots > 0 || throw(ArgumentError(
-        "max_knots must be positive, got $max_knots"))
+    max_knots > 0 || throw(
+        ArgumentError(
+            "max_knots must be positive, got $max_knots"
+        )
+    )
     if knots !== nothing
-        d == 1 || throw(ArgumentError(
-            "user-supplied knots are not supported for multi-dimensional " *
-            "TPS smooths"))
-        length(knots) >= k || throw(ArgumentError(
-            "user-supplied knots for a TPS smooth must have length ≥ k=$k, " *
-            "got $(length(knots))"))
+        d == 1 || throw(
+            ArgumentError(
+                "user-supplied knots are not supported for multi-dimensional " *
+                    "TPS smooths"
+            )
+        )
+        length(knots) >= k || throw(
+            ArgumentError(
+                "user-supplied knots for a TPS smooth must have length ≥ k=$k, " *
+                    "got $(length(knots))"
+            )
+        )
         # mgcv shifts user knots by the same per-covariate mean (line 30).
         XK = reshape(Float64.(knots[1:k]) .- shift[1], :, 1)
     else
@@ -746,7 +776,7 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
         # at full size took 12.8 s against 0.02 s deduplicated — for a fit
         # identical to 5 decimal places.
         rows = d == 1 ? reshape(sort!(unique(vec(Xd))), :, 1) :
-               Matrix(reduce(hcat, unique(collect(eachrow(Xd))))')
+            Matrix(reduce(hcat, unique(collect(eachrow(Xd))))')
         nu = size(rows, 1)
         if nu > max_knots
             # Deterministic evenly-spaced subsample. mgcv draws `max.knots` of
@@ -777,9 +807,12 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
     end
     M = size(T_null, 2)
 
-    k >= M + 1 || throw(ArgumentError(
-        "basis dimension k=$k too small for penalty order m=$m_order " *
-        "(need k ≥ $(M + 1) = null_dim + 1)"))
+    k >= M + 1 || throw(
+        ArgumentError(
+            "basis dimension k=$k too small for penalty order m=$m_order " *
+                "(need k ≥ $(M + 1) = null_dim + 1)"
+        )
+    )
 
     nk = size(XK, 1)
 
@@ -818,10 +851,12 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
         # Row-blocked: the n × nk cross matrix is never materialised. See
         # `_tps_nystrom!` — bit-identical to `_tps_cross_matrix(...) * (U*Z)`.
         UZ = U * Z
-        X_eig = _tps_nystrom!(Matrix{Float64}(undef, size(Xd, 1), size(UZ, 2)),
-                              Xd, Matrix(XK), m_order, UZ)
+        X_eig = _tps_nystrom!(
+            Matrix{Float64}(undef, size(Xd, 1), size(UZ, 2)),
+            Xd, Matrix(XK), m_order, UZ
+        )
         T_data = d == 1 ? _tps_null_space_basis(vec(Xd), m_order) :
-                          _tps_multi_null_basis(Xd, m_order)
+            _tps_multi_null_basis(Xd, m_order)
     else
         # Data-as-knots: X_eig = U·diag(v)·Z
         X_eig = U * Diagonal(v) * Z   # nk × (k-M)
@@ -964,8 +999,10 @@ function _construct_tprs(spec::SmoothSpec, data, knots; shrink::Bool = false,
     )
 end
 
-function _predict_matrix(::Union{ThinPlateSpline, ThinPlateShrink},
-    smooth::ConstructedSmooth, newdata)
+function _predict_matrix(
+        ::Union{ThinPlateSpline, ThinPlateShrink},
+        smooth::ConstructedSmooth, newdata
+    )
     spec = smooth.spec
     vars = spec.term_vars
     d = length(vars)

@@ -47,7 +47,7 @@ function Base.show(io::IO, re::RandomEffectSpec)
         push!(lhs, string(t))
     end
     expr = join(lhs, " + ")
-    print(io, "(", expr, " | ", re.grouping, ")")
+    return print(io, "(", expr, " | ", re.grouping, ")")
 end
 
 # ============================================================================
@@ -107,9 +107,12 @@ function construct_random_effect(spec::RandomEffectSpec, data)
 
     # Number of terms per group
     n_re_terms = (spec.has_intercept ? 1 : 0) + length(spec.terms)
-    n_re_terms > 0 || throw(ArgumentError(
-        "random effect $(spec.label) has no terms: it needs an intercept or " *
-        "at least one slope (e.g. `(1 | g)` or `(0 + x | g)`)"))
+    n_re_terms > 0 || throw(
+        ArgumentError(
+            "random effect $(spec.label) has no terms: it needs an intercept or " *
+                "at least one slope (e.g. `(1 | g)` or `(0 + x | g)`)"
+        )
+    )
 
     q = n_levels * n_re_terms  # total random effect dimension
     Z = zeros(n, q)
@@ -152,12 +155,14 @@ function construct_random_effect(spec::RandomEffectSpec, data)
 
     if spec.correlated && n_re_terms > 1
         @warn "Random-effect terms in $(spec.label) are fitted with independent " *
-              "variance components; correlations between intercept and slopes are " *
-              "assumed zero (not estimable in the penalized-smooth parameterization)" maxlog = 1
+            "variance components; correlations between intercept and slopes are " *
+            "assumed zero (not estimable in the penalized-smooth parameterization)" maxlog = 1
     end
 
-    return ConstructedRandomEffect(spec, Z, levels, n_levels, n_re_terms, S_re, q,
-        nothing, penalties, term_names)
+    return ConstructedRandomEffect(
+        spec, Z, levels, n_levels, n_re_terms, S_re, q,
+        nothing, penalties, term_names
+    )
 end
 
 """
@@ -227,7 +232,7 @@ random effects information.
   with one σ² entry per RE term (intercept, each slope)
 - `gam_model`: the underlying GamModel with smooth + fixed effects
 """
-mutable struct GammModel{D, L<:GLM.Link}
+mutable struct GammModel{D, L <: GLM.Link}
     gam_model::GamModel{D, L}
     random_effects::Vector{ConstructedRandomEffect}
     random_coefs::Vector{Vector{Float64}}
@@ -256,8 +261,10 @@ contribute zero). `type = :link` (default) returns the linear predictor,
 (conditional on the estimated random effects and smoothing parameters);
 response-scale errors are scaled by |dμ/dη|.
 """
-function StatsAPI.predict(m::GammModel, newdata; type::Symbol = :link,
-    se::Bool = false)
+function StatsAPI.predict(
+        m::GammModel, newdata; type::Symbol = :link,
+        se::Bool = false
+    )
     type in (:link, :response) ||
         throw(ArgumentError("type must be :link or :response, got :$type"))
     t = Tables.columntable(newdata)
@@ -294,12 +301,17 @@ function StatsAPI.predict(m::GammModel, newdata; type::Symbol = :link,
     se || return pred
 
     Vp = gm.Vp
-    (size(Vp, 1) >= n_fixed_smooth && any(!iszero, Vp)) || throw(ArgumentError(
-        "predict(se=true) requires a coefficient covariance; this GammModel " *
-        "does not carry one"))
+    (size(Vp, 1) >= n_fixed_smooth && any(!iszero, Vp)) || throw(
+        ArgumentError(
+            "predict(se=true) requires a coefficient covariance; this GammModel " *
+                "does not carry one"
+        )
+    )
     V_fs = @view Vp[1:n_fixed_smooth, 1:n_fixed_smooth]
-    se_eta = [sqrt(max(dot(view(X_new, i, :), V_fs * view(X_new, i, :)), 0.0))
-              for i in 1:size(X_new, 1)]
+    se_eta = [
+        sqrt(max(dot(view(X_new, i, :), V_fs * view(X_new, i, :)), 0.0))
+            for i in 1:size(X_new, 1)
+    ]
     if type == :response
         return pred, se_eta .* abs.(GLM.mueta.(Ref(link), η))
     end
@@ -358,27 +370,31 @@ function VarCorr(m::GammModel)
         vars_i = m.random_vars[i]
         for (j, tn) in enumerate(cre.term_names)
             v = max(j <= length(vars_i) ? vars_i[j] : vars_i[end], 0.0)
-            push!(vc, (
-                group = cre.spec.grouping,
-                label = string(tn),
-                variance = v,
-                std = sqrt(v),
-                n_levels = cre.n_levels,
-                n_terms = cre.n_terms,
-            ))
+            push!(
+                vc, (
+                    group = cre.spec.grouping,
+                    label = string(tn),
+                    variance = v,
+                    std = sqrt(v),
+                    n_levels = cre.n_levels,
+                    n_terms = cre.n_terms,
+                )
+            )
         end
     end
 
     # Add residual variance
     scale = m.gam_model.scale
-    push!(vc, (
-        group = :Residual,
-        label = "Residual",
-        variance = scale,
-        std = sqrt(max(scale, 0.0)),
-        n_levels = Int(nobs(m)),
-        n_terms = 0,
-    ))
+    push!(
+        vc, (
+            group = :Residual,
+            label = "Residual",
+            variance = scale,
+            std = sqrt(max(scale, 0.0)),
+            n_levels = Int(nobs(m)),
+            n_terms = 0,
+        )
+    )
     return VarCorrResult(vc)
 end
 
@@ -399,17 +415,22 @@ Base.lastindex(v::VarCorrResult) = lastindex(v.components)
 
 function Base.show(io::IO, vc::VarCorrResult)
     println(io, "Variance Components:")
-    println(io, " ", rpad("Group", 20), "  ", rpad("Term", 20), "  ",
+    println(
+        io, " ", rpad("Group", 20), "  ", rpad("Term", 20), "  ",
         lpad("Variance", 12), "  ", lpad("Std.Dev.", 12), "  ",
-        lpad("Levels", 8))
+        lpad("Levels", 8)
+    )
     println(io, " ", repeat("─", 78))
     for c in vc.components
         group_str = string(c.group)
         label_str = c.group == :Residual ? "" : c.label
         lev_str = c.group == :Residual ? "" : string(c.n_levels)
-        @printf(io, " %-20s  %-20s  %12.6f  %12.6f  %8s\n",
-            group_str, label_str, c.variance, c.std, lev_str)
+        @printf(
+            io, " %-20s  %-20s  %12.6f  %12.6f  %8s\n",
+            group_str, label_str, c.variance, c.std, lev_str
+        )
     end
+    return
 end
 
 # ============================================================================
@@ -427,10 +448,12 @@ Each random effect becomes an additional smooth with identity penalty,
 so the smooth REML/GCV machinery automatically estimates the
 RE variance (1/λ_re) alongside the smooth penalties.
 """
-function _fit_gamm_lams(y, X_gam, smooths, n_parametric,
-    random_effects::Vector{ConstructedRandomEffect},
-    f, data, family, link, method, weights, control;
-    offset::Union{AbstractVector{<:Real}, Nothing} = nothing)
+function _fit_gamm_lams(
+        y, X_gam, smooths, n_parametric,
+        random_effects::Vector{ConstructedRandomEffect},
+        f, data, family, link, method, weights, control;
+        offset::Union{AbstractVector{<:Real}, Nothing} = nothing
+    )
 
     n = length(y)
     n_re = length(random_effects)
@@ -445,7 +468,8 @@ function _fit_gamm_lams(y, X_gam, smooths, n_parametric,
             cre.block_dim,
             nothing, nothing, nothing,
             false, nothing,
-            cre.spec.label)
+            cre.spec.label
+        )
 
         # The Z matrix IS the design matrix; one identity penalty per RE term
         # so intercepts and slopes get separate variance components
@@ -459,7 +483,8 @@ function _fit_gamm_lams(y, X_gam, smooths, n_parametric,
             nothing, nothing,               # no constraints
             0, 0,                           # first/last_para — set below
             nothing, nothing, nothing,
-            Int[])      # no SCAM metadata, no side constraints
+            Int[]
+        )      # no SCAM metadata, no side constraints
         push!(re_smooths, re_sm)
     end
 
@@ -468,7 +493,7 @@ function _fit_gamm_lams(y, X_gam, smooths, n_parametric,
 
     # Set first_para/last_para for RE smooths (appended after GAM smooths)
     p_start = isempty(smooths) ? n_parametric + 1 :
-              smooths[end].last_para + 1
+        smooths[end].last_para + 1
     for re_sm in re_smooths
         k = size(re_sm.X, 2)
         re_sm.first_para = p_start
@@ -481,12 +506,16 @@ function _fit_gamm_lams(y, X_gam, smooths, n_parametric,
     X_aug = isempty(X_re_parts) ? X_gam : hcat(X_gam, X_re_parts...)
 
     gam_model = if has_linear_constraints(all_smooths)
-        _fit_scasm(y, X_aug, all_smooths, n_parametric,
-            f, data, family, link, method, weights, control; offset = offset)
+        _fit_scasm(
+            y, X_aug, all_smooths, n_parametric,
+            f, data, family, link, method, weights, control; offset = offset
+        )
     else
-        _fit_gam(y, X_aug, all_smooths, n_parametric,
+        _fit_gam(
+            y, X_aug, all_smooths, n_parametric,
             f, data, family, link, method, :pirls, weights, control;
-            offset = offset)
+            offset = offset
+        )
     end
 
     # Extract RE information from the fitted model
@@ -515,7 +544,7 @@ function _fit_gamm_lams(y, X_gam, smooths, n_parametric,
         sm_idx = findfirst(sm -> sm === re_sm, all_smooths)
         cre = random_effects[i]
         if sm_idx !== nothing && sm_idx <= length(sp_ranges) &&
-           last(sp_ranges[sm_idx]) <= length(gam_model.sp)
+                last(sp_ranges[sm_idx]) <= length(gam_model.sp)
             λs = exp.(gam_model.sp[sp_ranges[sm_idx]])
             push!(re_vars, gam_model.scale ./ λs)
         else
@@ -546,10 +575,12 @@ than the direct PIRLS+REML approach used by `_fit_gamm_lams`.
 
 Reference: Breslow & Clayton (1993). JASA 88:9-25.
 """
-function _fit_gamm_pql(y, X_gam, smooths, n_parametric,
-    random_effects::Vector{ConstructedRandomEffect},
-    f, data, family, link, method, weights, control;
-    offset::Union{AbstractVector{<:Real}, Nothing} = nothing)
+function _fit_gamm_pql(
+        y, X_gam, smooths, n_parametric,
+        random_effects::Vector{ConstructedRandomEffect},
+        f, data, family, link, method, weights, control;
+        offset::Union{AbstractVector{<:Real}, Nothing} = nothing
+    )
 
     n = length(y)
     w_prior = weights !== nothing ? Float64.(weights) : ones(n)
@@ -575,7 +606,7 @@ function _fit_gamm_pql(y, X_gam, smooths, n_parametric,
 
     # PQL iteration settings
     max_pql_iter = 20
-    pql_tol = 1e-6
+    pql_tol = 1.0e-6
 
     prev_coefs = Float64[]
     gamm_result = nothing
@@ -588,22 +619,24 @@ function _fit_gamm_pql(y, X_gam, smooths, n_parametric,
 
         @inbounds for i in 1:n
             dm = GLM.mueta(link, η[i])        # dμ/dη = g'⁻¹(η)
-            dm = clamp(dm, 1e-10, 1e10)
+            dm = clamp(dm, 1.0e-10, 1.0e10)
             vm = _variance_scalar(family, μ[i])
-            vm = max(vm, 1e-10)
+            vm = max(vm, 1.0e-10)
 
             # Working response: z = η + (y - μ) / (dμ/dη)
             z[i] = η[i] + (y[i] - μ[i]) / dm
 
             # Working weights: w = prior_w * (dμ/dη)² / V(μ)
-            w[i] = clamp(w_prior[i] * dm * dm / vm, 1e-10, 1e10)
+            w[i] = clamp(w_prior[i] * dm * dm / vm, 1.0e-10, 1.0e10)
         end
 
         # Step 2: Fit Gaussian GAMM to working response z with weights w
         # (offset enters the working model, so η_new = off + Xβ + Zb below)
-        gamm_result = _fit_gamm_lams(z, X_gam, smooths, n_parametric,
+        gamm_result = _fit_gamm_lams(
+            z, X_gam, smooths, n_parametric,
             random_effects, f, data, Normal(), IdentityLink(), method, w, control;
-            offset = offset)
+            offset = offset
+        )
 
         # Step 3: Extract updated linear predictor
         gm = gamm_result.gam_model
@@ -623,8 +656,10 @@ function _fit_gamm_pql(y, X_gam, smooths, n_parametric,
         # Check convergence
         current_coefs = β_all
         if !isempty(prev_coefs) && length(prev_coefs) == length(current_coefs)
-            max_change = maximum(abs.(current_coefs .- prev_coefs) ./
-                                 max.(abs.(prev_coefs), 1e-8))
+            max_change = maximum(
+                abs.(current_coefs .- prev_coefs) ./
+                    max.(abs.(prev_coefs), 1.0e-8)
+            )
             if max_change < pql_tol
                 η .= η_new
                 μ .= μ_new
@@ -669,15 +704,20 @@ function _fit_gamm_pql(y, X_gam, smooths, n_parametric,
             gm.scale, dev_final, null_dev_final, gm.reml, gm.criterion,
             gm.method, gm.Vp, gm.Ve, gm.hat_matrix_diag, gm.R,
             gm.converged, gm.iterations, gm.n_smooth, gm.n_parametric,
-            gm.control, gm.data)
+            gm.control, gm.data
+        )
 
-        return GammModel(gm_pql, random_effects,
-                         gamm_result.random_coefs, gamm_result.random_vars)
+        return GammModel(
+            gm_pql, random_effects,
+            gamm_result.random_coefs, gamm_result.random_vars
+        )
     end
 
     # Fallback: return LAMS result
-    return _fit_gamm_lams(y, X_gam, smooths, n_parametric,
-        random_effects, f, data, family, link, method, weights, control)
+    return _fit_gamm_lams(
+        y, X_gam, smooths, n_parametric,
+        random_effects, f, data, family, link, method, weights, control
+    )
 end
 
 # ============================================================================
@@ -694,8 +734,11 @@ function _parse_random_effect(ex::Expr)
     # ex should be a call to | with two arguments
     # (1 | group) parses as Expr(:call, :|, 1, :group)
     ex.head == :call && ex.args[1] == :(|) ||
-        throw(ArgumentError(
-            "expected a random-effect term of the form `(... | group)`, got `$ex`"))
+        throw(
+        ArgumentError(
+            "expected a random-effect term of the form `(... | group)`, got `$ex`"
+        )
+    )
 
     lhs = ex.args[2]
     rhs_expr = ex.args[3]
@@ -704,9 +747,12 @@ function _parse_random_effect(ex::Expr)
     grouping = if rhs_expr isa Symbol
         rhs_expr
     else
-        throw(ArgumentError(
-            "the grouping factor must be a variable name, got `$rhs_expr` " *
-            "($(typeof(rhs_expr)))"))
+        throw(
+            ArgumentError(
+                "the grouping factor must be a variable name, got `$rhs_expr` " *
+                    "($(typeof(rhs_expr)))"
+            )
+        )
     end
 
     # Parse LHS for intercept and slope terms
@@ -754,16 +800,25 @@ end
 
 function _parse_re_call(ex::Expr)
     ex.head == :call && ex.args[1] == :re ||
-        throw(ArgumentError(
-            "expected `re(group[, slope...])`, got `$ex`"))
-    length(ex.args) >= 2 || throw(ArgumentError(
-        "re() requires at least one argument (the grouping factor), got none"))
+        throw(
+        ArgumentError(
+            "expected `re(group[, slope...])`, got `$ex`"
+        )
+    )
+    length(ex.args) >= 2 || throw(
+        ArgumentError(
+            "re() requires at least one argument (the grouping factor), got none"
+        )
+    )
 
     grouping = ex.args[2]
     grouping isa Symbol ||
-        throw(ArgumentError(
+        throw(
+        ArgumentError(
             "the grouping factor must be a variable name, got `$grouping` " *
-            "($(typeof(grouping)))"))
+                "($(typeof(grouping)))"
+        )
+    )
 
     terms = Symbol[]
     for arg in ex.args[3:end]
@@ -841,7 +896,7 @@ end
 # calls _parse_gamm_rhs! which delegates non-RE terms to _parse_gam_rhs!.
 
 function _parse_gamm_rhs!(ex, parametric, smooth_calls, re_calls, has_intercept)
-    if _is_random_effect_expr(ex)
+    return if _is_random_effect_expr(ex)
         rhs_expr = ex.args[3]
         if _is_nested_grouping(rhs_expr)
             # Expand (lhs | a/b) into (lhs|a) + (lhs|a_b)
@@ -875,13 +930,16 @@ no mention of the formula. Catch it while the expression is still in hand.
 """
 function _check_re_grouping(grouping, ex)
     grouping isa Symbol && return grouping
-    throw(ArgumentError(
-        "the grouping factor in `$ex` must be a variable name, got " *
-        "`$grouping` ($(grouping isa Expr ? "expression" : typeof(grouping))). " *
-        "Write `(1 | group)` with `group` a column of the data; for nested " *
-        "groupings use `(1 | outer / inner)`. Transformations of the " *
-        "grouping variable are not supported — add the derived column to the " *
-        "data first."))
+    throw(
+        ArgumentError(
+            "the grouping factor in `$ex` must be a variable name, got " *
+                "`$grouping` ($(grouping isa Expr ? "expression" : typeof(grouping))). " *
+                "Write `(1 | group)` with `group` a column of the data; for nested " *
+                "groupings use `(1 | outer / inner)`. Transformations of the " *
+                "grouping variable are not supported — add the derived column to the " *
+                "data first."
+        )
+    )
 end
 
 function _build_re_spec_call(ex::Expr)
@@ -924,24 +982,28 @@ function _build_re_spec_call(ex::Expr)
     # Build Symbol[] expression for terms
     terms_expr = Expr(:ref, :Symbol, [QuoteNode(s) for s in term_syms]...)
 
-    return Expr(:call, :(GAM.RandomEffectSpec),
+    return Expr(
+        :call, :(GAM.RandomEffectSpec),
         QuoteNode(grouping),
         terms_expr,
         has_intercept,
         true,
-        label)
+        label
+    )
 end
 
 function _build_re_call_spec(ex::Expr)
     spec = _parse_re_call(ex)
     terms_expr = Expr(:ref, :Symbol, [QuoteNode(s) for s in spec.terms]...)
 
-    return Expr(:call, :(GAM.RandomEffectSpec),
+    return Expr(
+        :call, :(GAM.RandomEffectSpec),
         QuoteNode(spec.grouping),
         terms_expr,
         spec.has_intercept,
         spec.correlated,
-        spec.label)
+        spec.label
+    )
 end
 
 # ============================================================================
@@ -963,12 +1025,16 @@ function Base.show(io::IO, gf::GammFormula)
     for re in gf.random_effects
         print(io, " + ", re)
     end
+    return
 end
 
 function _gamm_formula_expr(ex)
     ex.head == :call && ex.args[1] == :(~) ||
-        throw(ArgumentError(
-            "expected a formula of the form `y ~ ...`, got `$ex`"))
+        throw(
+        ArgumentError(
+            "expected a formula of the form `y ~ ...`, got `$ex`"
+        )
+    )
 
     lhs = ex.args[2]
     rhs = ex.args[3]
@@ -981,14 +1047,19 @@ function _gamm_formula_expr(ex)
 
     _parse_gamm_rhs!(rhs, parametric, smooth_calls, re_calls, has_intercept)
 
-    return esc(quote
-        GammFormula(
-            GamFormula($(QuoteNode(lhs)),
-                Symbol[$(parametric.args...)],
-                $(has_intercept[]),
-                SmoothSpec[$(smooth_calls.args...)]),
-            RandomEffectSpec[$(re_calls.args...)])
-    end)
+    return esc(
+        quote
+            GammFormula(
+                GamFormula(
+                    $(QuoteNode(lhs)),
+                    Symbol[$(parametric.args...)],
+                    $(has_intercept[]),
+                    SmoothSpec[$(smooth_calls.args...)]
+                ),
+                RandomEffectSpec[$(re_calls.args...)]
+            )
+        end
+    )
 end
 
 """
@@ -1029,16 +1100,22 @@ Convert `FunctionTerm{typeof(|)}` from `@formula(y ~ (1|g))` to `RandomEffectSpe
 """
 function _functionterm_to_re_spec(ft::StatsModels.FunctionTerm)
     # ft.args should be [lhs_term, group_term]
-    length(ft.args) == 2 || throw(ArgumentError(
-        "Random effect term needs exactly 2 arguments (lhs | group), got $(length(ft.args))"))
+    length(ft.args) == 2 || throw(
+        ArgumentError(
+            "Random effect term needs exactly 2 arguments (lhs | group), got $(length(ft.args))"
+        )
+    )
 
     group_term = ft.args[2]
     grouping = if group_term isa Term
         group_term.sym
     else
-        throw(ArgumentError(
-            "the grouping factor must be a variable name, got `$group_term` " *
-            "($(typeof(group_term)))"))
+        throw(
+            ArgumentError(
+                "the grouping factor must be a variable name, got `$group_term` " *
+                    "($(typeof(group_term)))"
+            )
+        )
     end
 
     lhs_term = ft.args[1]
@@ -1087,8 +1164,11 @@ Convenience function for random intercepts in `@formula`:
 ```
 """
 function re(vars...; kwargs...)
-    length(vars) >= 1 || throw(ArgumentError(
-        "re() requires at least one variable (the grouping factor), got none"))
+    length(vars) >= 1 || throw(
+        ArgumentError(
+            "re() requires at least one variable (the grouping factor), got none"
+        )
+    )
 
     grouping = vars[1]
     terms = Symbol[]
@@ -1159,25 +1239,29 @@ gamm(@formula(y ~ s(x, k=20) + re(subject)), data)
 # Returns
 A `GammModel` containing the fitted model with random effect estimates.
 """
-function gamm(gf::GammFormula, data;
-    family::UnivariateDistribution = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    backend::Symbol = :LAMS,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    control::GamControl = gam_control(),
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing)
+function gamm(
+        gf::GammFormula, data;
+        family::UnivariateDistribution = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        backend::Symbol = :LAMS,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        control::GamControl = gam_control(),
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Input validation (na_action first — it also length-checks and validates
     # weights/offset, and everything below must see the surviving rows)
-    data, _, weights, offset = _na_prepare(data, gf.gam_formula.response,
-        _model_covariates(gf), na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, gf.gam_formula.response,
+        _model_covariates(gf), na_action; weights = weights, offset = offset
+    )
     _validate_response_in_data(gf.gam_formula.response, data)
     _validate_formula_smooths(gf.gam_formula.smooth_specs, data)
     _validate_gamm_random_effects(gf.random_effects, data)
@@ -1187,18 +1271,26 @@ function gamm(gf::GammFormula, data;
 
     # Bayesian dispatch
     if priors !== nothing
-        offset === nothing || throw(ArgumentError(
-            "offset= is not supported for Bayesian GAMM fitting"))
-        return _fit_gamm_bayes(gf, data, family, link_eff, priors;
+        offset === nothing || throw(
+            ArgumentError(
+                "offset= is not supported for Bayesian GAMM fitting"
+            )
+        )
+        return _fit_gamm_bayes(
+            gf, data, family, link_eff, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            weights = weights, seed = seed)
+            weights = weights, seed = seed
+        )
     end
 
     # Setup GAM part (smooths + parametric)
     y, X, X_para, smooths, n_parametric = setup_gam(gf.gam_formula, data; family = family)
     _validate_response(y, family)
-    offset === nothing || length(offset) == length(y) || throw(ArgumentError(
-        "offset length $(length(offset)) does not match response length $(length(y))"))
+    offset === nothing || length(offset) == length(y) || throw(
+        ArgumentError(
+            "offset length $(length(offset)) does not match response length $(length(y))"
+        )
+    )
 
     # Build random effects
     random_effects = [construct_random_effect(re, data) for re in gf.random_effects]
@@ -1209,12 +1301,16 @@ function gamm(gf::GammFormula, data;
     _gamm_check_backend(backend)
 
     if backend == :PQL || (backend == :LAMS && !(family isa Normal))
-        return _fit_gamm_pql(y, X, smooths, n_parametric, random_effects,
-            f, data, family, link_eff, method, weights, control; offset = offset)
+        return _fit_gamm_pql(
+            y, X, smooths, n_parametric, random_effects,
+            f, data, family, link_eff, method, weights, control; offset = offset
+        )
     end
 
-    return _fit_gamm_lams(y, X, smooths, n_parametric, random_effects,
-        f, data, family, link_eff, method, weights, control; offset = offset)
+    return _fit_gamm_lams(
+        y, X, smooths, n_parametric, random_effects,
+        f, data, family, link_eff, method, weights, control; offset = offset
+    )
 end
 
 # The MixedModels.jl backend is gated off: its smooth-to-random-effect
@@ -1222,10 +1318,13 @@ end
 # broken. Fail fast whether or not the extension is loaded.
 function _gamm_check_backend(backend::Symbol)
     if backend == :MixedModels
-        throw(ErrorException(
-            "The MixedModels backend is disabled: its smooth-to-random-effect " *
-            "encoding is statistically incorrect and its predict/inference paths " *
-            "are broken. Use the default :LAMS backend (or :PQL for non-Gaussian)."))
+        throw(
+            ErrorException(
+                "The MixedModels backend is disabled: its smooth-to-random-effect " *
+                    "encoding is statistically incorrect and its predict/inference paths " *
+                    "are broken. Use the default :LAMS backend (or :PQL for non-Gaussian)."
+            )
+        )
     end
     backend in (:LAMS, :PQL) ||
         throw(ArgumentError("backend must be :LAMS or :PQL, got :$backend"))
@@ -1233,25 +1332,29 @@ function _gamm_check_backend(backend::Symbol)
 end
 
 # @formula dispatch: detect FunctionTerm{typeof(|)} as random effects
-function gamm(f::FormulaTerm, data;
-    family::UnivariateDistribution = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    method::Symbol = :REML,
-    backend::Symbol = :LAMS,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    control::GamControl = gam_control(),
-    priors::Union{PriorSpec, Nothing} = nothing,
-    sampler::Any = nothing,
-    nsamples::Int = 2000,
-    nchains::Int = 4,
-    seed::Union{Integer, Nothing} = nothing)
+function gamm(
+        f::FormulaTerm, data;
+        family::UnivariateDistribution = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        method::Symbol = :REML,
+        backend::Symbol = :LAMS,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        control::GamControl = gam_control(),
+        priors::Union{PriorSpec, Nothing} = nothing,
+        sampler::Any = nothing,
+        nsamples::Int = 2000,
+        nchains::Int = 4,
+        seed::Union{Integer, Nothing} = nothing
+    )
 
     # Input validation
     resp_sym = f.lhs isa Term ? f.lhs.sym : nothing
-    data, _, weights, offset = _na_prepare(data, resp_sym, _model_covariates(f),
-        na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, resp_sym, _model_covariates(f),
+        na_action; weights = weights, offset = offset
+    )
     # The GammFormula front-end reaches _validate_formula_smooths, which names
     # an incomplete covariate; this one does not, so check here instead of
     # letting a `missing` reach smooth_construct as a bare MethodError.
@@ -1261,9 +1364,12 @@ function gamm(f::FormulaTerm, data;
     _validate_link(link_eff, family)
 
     t = Tables.columntable(data)
-    resp_col = f.lhs isa Term ? f.lhs.sym : throw(ArgumentError(
-        "the response must be a single variable, got `$(f.lhs)` " *
-        "($(typeof(f.lhs))); transformed responses are not supported"))
+    resp_col = f.lhs isa Term ? f.lhs.sym : throw(
+            ArgumentError(
+                "the response must be a single variable, got `$(f.lhs)` " *
+                "($(typeof(f.lhs))); transformed responses are not supported"
+            )
+        )
     y = Float64.(Tables.getcolumn(t, resp_col))
     _validate_response(y, family)
     n = length(y)
@@ -1294,11 +1400,16 @@ function gamm(f::FormulaTerm, data;
 
     # If no RE terms found, fall back to regular gam()
     if isempty(re_specs)
-        return gam(f, data; family, link, method, weights, offset, control, priors,
-            sampler, nsamples, nchains)
+        return gam(
+            f, data; family, link, method, weights, offset, control, priors,
+            sampler, nsamples, nchains
+        )
     end
-    offset === nothing || length(offset) == n || throw(ArgumentError(
-        "offset length $(length(offset)) does not match response length $n"))
+    offset === nothing || length(offset) == n || throw(
+        ArgumentError(
+            "offset length $(length(offset)) does not match response length $n"
+        )
+    )
 
     X_para, _ = _build_parametric_matrix(para_terms, t)
     n_parametric = size(X_para, 2)
@@ -1327,24 +1438,33 @@ function gamm(f::FormulaTerm, data;
 
     # Bayesian dispatch
     if priors !== nothing
-        offset === nothing || throw(ArgumentError(
-            "offset= is not supported for Bayesian GAMM fitting"))
-        return _fit_gamm_bayes_from_parts(y, X, smooths, n_parametric, random_effects,
+        offset === nothing || throw(
+            ArgumentError(
+                "offset= is not supported for Bayesian GAMM fitting"
+            )
+        )
+        return _fit_gamm_bayes_from_parts(
+            y, X, smooths, n_parametric, random_effects,
             f, data, family, link_eff, priors;
             sampler = sampler, nsamples = nsamples, nchains = nchains,
-            weights = weights, seed = seed)
+            weights = weights, seed = seed
+        )
     end
 
     _gamm_check_backend(backend)
 
     # PQL backend: use for non-Gaussian, or when explicitly requested
     if backend == :PQL || (backend == :LAMS && !(family isa Normal))
-        return _fit_gamm_pql(y, X, smooths, n_parametric, random_effects,
-            f, data, family, link_eff, method, weights, control; offset = offset)
+        return _fit_gamm_pql(
+            y, X, smooths, n_parametric, random_effects,
+            f, data, family, link_eff, method, weights, control; offset = offset
+        )
     end
 
-    return _fit_gamm_lams(y, X, smooths, n_parametric, random_effects,
-        f, data, family, link_eff, method, weights, control; offset = offset)
+    return _fit_gamm_lams(
+        y, X, smooths, n_parametric, random_effects,
+        f, data, family, link_eff, method, weights, control; offset = offset
+    )
 end
 
 # GamFormula dispatch: no RE support, suggest @formula with random-effect syntax
@@ -1355,9 +1475,9 @@ end
 
 # Positional family argument dispatches (match gam() API)
 gamm(gf::GammFormula, data, family::UnivariateDistribution; kwargs...) =
-    gamm(gf, data; family=family, kwargs...)
+    gamm(gf, data; family = family, kwargs...)
 gamm(f::FormulaTerm, data, family::UnivariateDistribution; kwargs...) =
-    gamm(f, data; family=family, kwargs...)
+    gamm(f, data; family = family, kwargs...)
 
 """
     _functionterm_to_re_from_call(ft::FunctionTerm) → RandomEffectSpec
@@ -1435,5 +1555,5 @@ function Base.show(io::IO, m::GammModel)
     @printf(io, "Deviance:     %12.4f\n", deviance(gm))
     @printf(io, "REML:         %12.4f\n", gm.reml)
     @printf(io, "Scale est.:   %12.6f\n", gm.scale)
-    @printf(io, "n = %d\n", nobs(gm))
+    return @printf(io, "n = %d\n", nobs(gm))
 end

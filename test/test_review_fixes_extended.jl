@@ -18,16 +18,18 @@ using SpecialFunctions: digamma, trigamma
         # Per-observation gradient/Hessian exactly as implemented in
         # estimate_theta!(::NegBinFamily, ...)
         g1_obs(y, mu, th) = digamma(y + th) - digamma(th) + log(th) -
-                            log(mu + th) + (mu - y) / (mu + th)
+            log(mu + th) + (mu - y) / (mu + th)
         g2_obs(y, mu, th) = trigamma(y + th) - trigamma(th) + 1.0 / th -
-                            2.0 / (mu + th) + (th + y) / (mu + th)^2
+            2.0 / (mu + th) + (th + y) / (mu + th)^2
 
-        for (y, mu, th) in [(0.0, 1.5, 0.8), (3.0, 2.0, 1.0), (7.0, 4.5, 2.5),
-                            (1.0, 0.3, 5.0), (12.0, 9.0, 0.4), (2.0, 2.0, 10.0)]
-            h = 1e-6 * max(1.0, th)
+        for (y, mu, th) in [
+                (0.0, 1.5, 0.8), (3.0, 2.0, 1.0), (7.0, 4.5, 2.5),
+                (1.0, 0.3, 5.0), (12.0, 9.0, 0.4), (2.0, 2.0, 10.0),
+            ]
+            h = 1.0e-6 * max(1.0, th)
             fd = (g1_obs(y, mu, th + h) - g1_obs(y, mu, th - h)) / (2h)
             an = g2_obs(y, mu, th)
-            @test isapprox(an, fd; rtol = 1e-5, atol = 1e-8)
+            @test isapprox(an, fd; rtol = 1.0e-5, atol = 1.0e-8)
         end
 
         # Behavioral check: estimate_theta! converges to a root of the score
@@ -43,7 +45,7 @@ using SpecialFunctions: digamma, trigamma
         # Score at the returned θ̂ should be (near) zero
         score = sum(g1_obs(y[i], mu[i], θ̂) for i in 1:n)
         scale_score = sum(abs(g2_obs(y[i], mu[i], θ̂)) for i in 1:n)
-        @test abs(score) / scale_score < 1e-4
+        @test abs(score) / scale_score < 1.0e-4
         # And θ̂ should be in a sane neighborhood of the truth
         @test 1.5 < θ̂ < 4.0
     end
@@ -69,7 +71,7 @@ using SpecialFunctions: digamma, trigamma
 
         for (fam, K, extra) in configs
             ncols = K + div(K * (K + 1), 2)
-            for ξ in (-0.3, -1e-7, 0.0, 1e-7, 0.3)
+            for ξ in (-0.3, -1.0e-7, 0.0, 1.0e-7, 0.3)
                 η_list = Vector{Vector{Float64}}(undef, K)
                 η_list[1] = fill(extra[1], n)
                 η_list[2] = fill(ξ, n)
@@ -84,9 +86,9 @@ using SpecialFunctions: digamma, trigamma
                     ηv = [η_list[k][i] for k in 1:K]
                     for k in 1:K
                         # Step: stay inside the small-|ξ| branch when ξ ≈ 0
-                        h = (k == 2 && abs(ξ) < 1e-6) ? 2e-7 : 1e-5
+                        h = (k == 2 && abs(ξ) < 1.0e-6) ? 2.0e-7 : 1.0e-5
                         fd = fd_grad(fam, yvals[i], ηv, k, h)
-                        @test isapprox(out[i, k], fd; rtol = 1e-4, atol = 1e-5)
+                        @test isapprox(out[i, k], fd; rtol = 1.0e-4, atol = 1.0e-5)
                     end
                 end
             end
@@ -102,7 +104,7 @@ using SpecialFunctions: digamma, trigamma
                 for i in 1:n
                     ηv = [0.2, ξ, 0.3]
                     for (k, col) in zip(1:3, hess_diag_cols)
-                        h = 1e-4
+                        h = 1.0e-4
                         ηp = copy(ηv); ηm = copy(ηv)
                         ηp[k] += h; ηm[k] -= h
                         f0 = GAM.nll_obs(fam, yvals[i], ηv)
@@ -110,7 +112,7 @@ using SpecialFunctions: digamma, trigamma
                         fm = GAM.nll_obs(fam, yvals[i], ηm)
                         # NB: `2f0` would parse as the Float32 literal 2.0f0
                         fd2 = (fp - 2 * f0 + fm) / h^2
-                        @test isapprox(out[i, col], fd2; rtol = 5e-3, atol = 1e-4)
+                        @test isapprox(out[i, col], fd2; rtol = 5.0e-3, atol = 1.0e-4)
                     end
                 end
             end
@@ -120,7 +122,7 @@ using SpecialFunctions: digamma, trigamma
         for fam in (EGPD1Family(), EGPD3Family(), EGPD4Family())
             K = GAM.nparams(fam)
             ncols = K + div(K * (K + 1), 2)
-            for ξ in vcat(collect(range(-2e-6, 2e-6; length = 41)), [-1e-8, 1e-8, 0.0])
+            for ξ in vcat(collect(range(-2.0e-6, 2.0e-6; length = 41)), [-1.0e-8, 1.0e-8, 0.0])
                 ηv = vcat([0.2, ξ], fill(0.1, K - 2))
                 for yi in yvals
                     @test isfinite(GAM.nll_obs(fam, yi, ηv))
@@ -139,7 +141,7 @@ using SpecialFunctions: digamma, trigamma
             ξ = -0.5
             ybad = [3.0]  # σ = 1 (ψ=0): 1 + (-0.5)(3) = -0.5 ≤ 0
             ηv = vcat([0.0, ξ], fill(0.1, K - 2))
-            @test GAM.nll_obs(fam, ybad[1], ηv) >= 1e19
+            @test GAM.nll_obs(fam, ybad[1], ηv) >= 1.0e19
             η_list = [fill(ηv[k], 1) for k in 1:K]
             out = fill(NaN, 1, ncols)
             GAM.nll_derivs!(fam, out, ybad, η_list)
@@ -157,13 +159,15 @@ using SpecialFunctions: digamma, trigamma
         μ_true = @. 1 / (1 + exp(-(-1 + 2x)))
         φ = 8.0
         y = [rand(Beta(μ * φ, (1 - μ) * φ)) for μ in μ_true]
-        y = clamp.(y, 1e-4, 1 - 1e-4)
+        y = clamp.(y, 1.0e-4, 1 - 1.0e-4)
         df = DataFrame(x = x, y = y)
 
-        m = gamlss([GAM.@formulak(y ~ s(x, k=8)), GAM.@formulak(y ~ 1)],
-                   df, BetaRegression();
-                   method = :rs,
-                   gamlss_ctrl = gamlss_control(sp_method = :local_ml))
+        m = gamlss(
+            [GAM.@formulak(y ~ s(x, k = 8)), GAM.@formulak(y ~ 1)],
+            df, BetaRegression();
+            method = :rs,
+            gamlss_ctrl = gamlss_control(sp_method = :local_ml)
+        )
         @test m isa GAM.MultiParameterModel
         μ_fit = @. 1 / (1 + exp(-m.fitted_eta[1]))
         @test cor(μ_fit, μ_true) > 0.9
@@ -178,9 +182,11 @@ using SpecialFunctions: digamma, trigamma
         x = collect(range(0, 1; length = n))
         ddf = DataFrame(x = x, y = randn(n))
 
-        for (bs, first_free) in [(:cv, true), (:cx, true), (:mpi, false),
-                                 (:mpd, false), (:micx, false), (:micv, false),
-                                 (:mdcx, false), (:mdcv, false)]
+        for (bs, first_free) in [
+                (:cv, true), (:cx, true), (:mpi, false),
+                (:mpd, false), (:micx, false), (:micv, false),
+                (:mdcx, false), (:mdcv, false),
+            ]
             gf = GAM.GamFormula(:y, Symbol[], true, [s(:x; bs = bs, k = 10)])
             _, _, _, smooths, _ = GAM.setup_gam(gf, ddf)
             pid = smooths[1].p_ident
@@ -238,7 +244,7 @@ using SpecialFunctions: digamma, trigamma
             sm = smooths[1]
             S = sm.S[1]
             ev = eigvals(Symmetric(S))
-            num_rank = count(>(maximum(ev) * 1e-9), ev)
+            num_rank = count(>(maximum(ev) * 1.0e-9), ev)
             @test num_rank == sm.rank
         end
     end
@@ -259,7 +265,7 @@ using SpecialFunctions: digamma, trigamma
         rmse = sqrt(mean((m.fitted_values .- f_true) .^ 2))
         @test rmse < 0.08
         # Fitted function should be monotone non-decreasing
-        @test all(diff(m.fitted_values) .>= -1e-6)
+        @test all(diff(m.fitted_values) .>= -1.0e-6)
     end
 
     # ========================================================================
@@ -285,7 +291,7 @@ using SpecialFunctions: digamma, trigamma
         m_gam = gam(gf, df; family = Poisson())
         @test cor(m_gam.fitted_values, m_bam.fitted_values) > 0.999
         @test abs(m_gam.deviance_val - m_bam.deviance_val) <
-              0.01 * abs(m_gam.deviance_val)
+            0.01 * abs(m_gam.deviance_val)
 
         # Gaussian init no longer clamped to (0.001, 0.999): values far outside
         Random.seed!(20260619)

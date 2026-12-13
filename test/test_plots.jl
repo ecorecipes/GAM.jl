@@ -61,8 +61,10 @@ using LinearAlgebra: diag
         λ = exp.(0.5 .* sin.(2π .* a) .+ 0.3 .* cos.(2π .* b))
         y_pois = Float64.([rand(rng3, Poisson(l)) for l in λ])
         df_pois = DataFrame(a = a, b = b, y = y_pois)
-        m_pois = gam(@formulak(y ~ te(a, b, k = 5)), df_pois;
-                     family = Poisson(), link = LogLink())
+        m_pois = gam(
+            @formulak(y ~ te(a, b, k = 5)), df_pois;
+            family = Poisson(), link = LogLink()
+        )
 
         v_link = vis_gam(m_pois; n_grid = 10, type = :link)
         v_resp = vis_gam(m_pois; n_grid = 10, type = :response)

@@ -59,12 +59,12 @@ struct PriorSpec
 end
 
 function PriorSpec(;
-    b::Distribution = Normal(0, 10),
-    sds::Distribution = truncated(TDist(3); lower = 0),
-    sigma::Distribution = truncated(Normal(0, 2.5); lower = 0),
-    phi::Distribution = truncated(Normal(0, 5); lower = 0),
-    specific::Dict{String, <:Distribution} = Dict{String, Distribution}(),
-)
+        b::Distribution = Normal(0, 10),
+        sds::Distribution = truncated(TDist(3); lower = 0),
+        sigma::Distribution = truncated(Normal(0, 2.5); lower = 0),
+        phi::Distribution = truncated(Normal(0, 5); lower = 0),
+        specific::Dict{String, <:Distribution} = Dict{String, Distribution}(),
+    )
     return PriorSpec(b, sds, sigma, phi, specific)
 end
 
@@ -92,10 +92,13 @@ function get_prior(ps::PriorSpec, class::Symbol, name::String = "")
     elseif class == :phi
         return ps.phi
     else
-        throw(ArgumentError(
-            "unknown prior class :$class; valid classes are " *
-            ":b (parametric coefficients), :sds (smooth SDs), " *
-            ":sigma (Gaussian scale), :phi (dispersion)"))
+        throw(
+            ArgumentError(
+                "unknown prior class :$class; valid classes are " *
+                    ":b (parametric coefficients), :sds (smooth SDs), " *
+                    ":sigma (Gaussian scale), :phi (dispersion)"
+            )
+        )
     end
 end
 
@@ -116,7 +119,7 @@ function Base.show(io::IO, ::MIME"text/plain", ps::PriorSpec)
     println(io, "  sds (smooth SDs):     ", ps.sds)
     println(io, "  sigma (residual SD):  ", ps.sigma)
     println(io, "  phi (dispersion):     ", ps.phi)
-    if !isempty(ps.specific)
+    return if !isempty(ps.specific)
         println(io, "  Specific overrides:")
         for (k, v) in sort(collect(ps.specific); by = first)
             println(io, "    ", k, " → ", v)
@@ -130,5 +133,5 @@ function Base.show(io::IO, ps::PriorSpec)
     if n_spec > 0
         print(io, ", ", n_spec, " specific")
     end
-    print(io, ")")
+    return print(io, ")")
 end

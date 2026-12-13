@@ -47,9 +47,12 @@ Type produced by [`trans_linear`](@ref). Carries the index penalty choice.
 struct TransLinear <: NestedTransform
     penalty::Symbol
     function TransLinear(penalty::Symbol)
-        penalty in (:diff2, :ridge) || throw(ArgumentError(
-            "trans_linear penalty must be :diff2 or :ridge, got :$penalty"))
-        new(penalty)
+        penalty in (:diff2, :ridge) || throw(
+            ArgumentError(
+                "trans_linear penalty must be :diff2 or :ridge, got :$penalty"
+            )
+        )
+        return new(penalty)
     end
 end
 """
@@ -100,7 +103,7 @@ struct TransMGKS <: NestedTransform
     nn::Int    # neighborhood size (0 = use all training points)
     function TransMGKS(nn::Int)
         nn >= 0 || throw(ArgumentError("trans_mgks nn must be >= 0, got $nn"))
-        new(nn)
+        return new(nn)
     end
 end
 
@@ -145,7 +148,7 @@ function _inner_penalty(t::TransLinear, na::Int)
             D[i, i + 2] = 1.0
         end
         # Small ridge keeps the (standardization-unidentified) scale of `a` proper
-        return D' * D + 1e-4 * I(na)
+        return D' * D + 1.0e-4 * I(na)
     end
     return Matrix{Float64}(I, na, na)
 end
@@ -194,16 +197,20 @@ function _trans_eval(::TransExpSmooth, a::AbstractVector, Xin::AbstractMatrix)
 end
 
 function _trans_eval(::TransMGKS, a::AbstractVector, Xin::AbstractMatrix)
-    return _mgks_smooth(a, Xin, view(Xin, :, 2:size(Xin, 2)), view(Xin, :, 1);
-        exclude_self = true)
+    return _mgks_smooth(
+        a, Xin, view(Xin, :, 2:size(Xin, 2)), view(Xin, :, 1);
+        exclude_self = true
+    )
 end
 
 # Kernel-smooth training values `z` (with coordinates `Ctr`) onto the query
 # coordinates in columns 2:end of Xq. `exclude_self=true` performs
 # leave-one-out smoothing (training); prediction uses all training points.
-function _mgks_smooth(a::AbstractVector, Xq::AbstractMatrix,
-    Ctr::AbstractMatrix, z::AbstractVector; exclude_self::Bool,
-    neigh::Union{Nothing, Matrix{Int}} = nothing)
+function _mgks_smooth(
+        a::AbstractVector, Xq::AbstractMatrix,
+        Ctr::AbstractMatrix, z::AbstractVector; exclude_self::Bool,
+        neigh::Union{Nothing, Matrix{Int}} = nothing
+    )
     nq = size(Xq, 1)
     ntr = size(Ctr, 1)
     d = size(Ctr, 2)
@@ -229,7 +236,7 @@ function _mgks_smooth(a::AbstractVector, Xq::AbstractMatrix,
             num += w * z[j]
             den += w
         end
-        out[i] = num / (den + 1e-300)
+        out[i] = num / (den + 1.0e-300)
     end
     return out
 end
@@ -237,11 +244,13 @@ end
 # Fixed nearest-neighbor sets (std-scaled Euclidean metric on coordinates),
 # computed once at setup: query rows of Cq against training rows of Ctr.
 # `exclude_self=true` skips index i (training leave-one-out).
-function _mgks_neighbors(Cq::AbstractMatrix, Ctr::AbstractMatrix, nn::Int;
-    exclude_self::Bool)
+function _mgks_neighbors(
+        Cq::AbstractMatrix, Ctr::AbstractMatrix, nn::Int;
+        exclude_self::Bool
+    )
     nq, d = size(Cq, 1), size(Cq, 2)
     ntr = size(Ctr, 1)
-    scale = [max(std(view(Ctr, :, l)), 1e-12) for l in 1:d]
+    scale = [max(std(view(Ctr, :, l)), 1.0e-12) for l in 1:d]
     nn_eff = min(nn, exclude_self ? ntr - 1 : ntr)
     neigh = Matrix{Int}(undef, nq, nn_eff)
     d2 = Vector{Float64}(undef, ntr)
@@ -271,7 +280,7 @@ Basis marker for nested effects (`s_nest`). Carries the inner
 [`NestedTransform`](@ref). Nested smooths are fitted by the dedicated joint
 Newton/EFS routine ([`gam_nl`](@ref)); `gam()` routes to it automatically.
 """
-struct NestedBasis{T<:NestedTransform} <: AbstractBasisType
+struct NestedBasis{T <: NestedTransform} <: AbstractBasisType
     trans::T
 end
 
@@ -292,9 +301,11 @@ Usable inside `@formula`/`@formulak`; such formulas are fitted with
 m = gam_nl(@formula(y ~ s(x0) + s_nest(l1, l2, l3, trans=trans_linear(), k=10)), df)
 ```
 """
-function s_nest(vars::Union{Symbol, StatsModels.AbstractTerm}...;
-    trans::NestedTransform = trans_linear(), k::Int = 10,
-    sp = nothing, by = nothing, id = nothing, fx::Bool = false)
+function s_nest(
+        vars::Union{Symbol, StatsModels.AbstractTerm}...;
+        trans::NestedTransform = trans_linear(), k::Int = 10,
+        sp = nothing, by = nothing, id = nothing, fx::Bool = false
+    )
     syms = Symbol[v isa Symbol ? v : v.sym for v in vars]
     isempty(syms) && throw(ArgumentError("s_nest() requires at least one variable"))
     by === nothing || throw(ArgumentError("s_nest does not support by="))
@@ -314,14 +325,19 @@ function s_nest(vars::Union{Symbol, StatsModels.AbstractTerm}...;
     # that the previous `Float64(sp)` produced.
     sp_val = _normalize_sp(sp, "s_nest", syms)
     if sp_val isa AbstractVector
-        throw(ArgumentError(
-            "s_nest($(join(string.(syms), ", ")), sp=$sp): a nested effect has a " *
-            "single outer penalty, so sp= must be a scalar, not a $(length(sp_val))-element " *
-            "vector. The inner transformation's smoothing parameters are selected " *
-            "automatically and cannot be fixed individually."))
+        throw(
+            ArgumentError(
+                "s_nest($(join(string.(syms), ", ")), sp=$sp): a nested effect has a " *
+                    "single outer penalty, so sp= must be a scalar, not a $(length(sp_val))-element " *
+                    "vector. The inner transformation's smoothing parameters are selected " *
+                    "automatically and cannot be fixed individually."
+            )
+        )
     end
-    return SmoothSpec(syms, NestedBasis(trans), k, nothing, nothing,
-        sp_val, false, nothing, label)
+    return SmoothSpec(
+        syms, NestedBasis(trans), k, nothing, nothing,
+        sp_val, false, nothing, label
+    )
 end
 
 """Whether any smooth spec in a collection is a nested effect."""
@@ -329,8 +345,11 @@ has_nested_effects(specs) = any(sp -> sp.basis isa NestedBasis, specs)
 
 # Nested smooths never enter the standard construction pipeline
 function _smooth_construct(::NestedBasis, spec::SmoothSpec, data, knots)
-    throw(ArgumentError(
-        "s_nest terms are fitted by gam_nl()/gam(), not smooth_construct()"))
+    throw(
+        ArgumentError(
+            "s_nest terms are fitted by gam_nl()/gam(), not smooth_construct()"
+        )
+    )
 end
 
 # ============================================================================
@@ -356,8 +375,10 @@ function _nested_outer_basis(k::Int)
     nknots = k + order         # k basis functions
     interior = range(-_NESTED_RANGE, _NESTED_RANGE; length = nknots - 2 * (order - 1))
     dk = step(interior)
-    knots = vcat([interior[1] - dk * i for i in (order - 1):-1:1], collect(interior),
-        [interior[end] + dk * i for i in 1:(order - 1)])
+    knots = vcat(
+        [interior[1] - dk * i for i in (order - 1):-1:1], collect(interior),
+        [interior[end] + dk * i for i in 1:(order - 1)]
+    )
     row0 = _bspline_row_interior(0.0, knots, order, k)
     drop = argmax(abs.(row0))
     return NestedOuterBasis(knots, drop, k - 1)
@@ -477,7 +498,7 @@ function _nested_unit_dev(::Poisson, y, μ)
     return 2.0 * ((y > 0 ? y * log(y / μ) : zero(μ)) - (y - μ))
 end
 function _nested_unit_dev(::Union{Bernoulli, Binomial}, y, μ)
-    ϵ = 1e-10
+    ϵ = 1.0e-10
     μc = min(max(μ, ϵ), 1 - ϵ)
     t1 = y > 0 ? y * log(y / μc) : zero(μc)
     t2 = y < 1 ? (1 - y) * log((1 - y) / (1 - μc)) : zero(μc)
@@ -502,9 +523,9 @@ function _nested_mueta(::LogitLink, η)
 end
 
 _nested_varfun(::Normal, μ) = 1.0
-_nested_varfun(::Poisson, μ) = max(μ, 1e-10)
-_nested_varfun(::Union{Bernoulli, Binomial}, μ) = max(μ * (1.0 - μ), 1e-10)
-_nested_varfun(::Gamma, μ) = max(μ * μ, 1e-20)
+_nested_varfun(::Poisson, μ) = max(μ, 1.0e-10)
+_nested_varfun(::Union{Bernoulli, Binomial}, μ) = max(μ * (1.0 - μ), 1.0e-10)
+_nested_varfun(::Gamma, μ) = max(μ * μ, 1.0e-20)
 
 # ============================================================================
 # Model type
@@ -548,7 +569,7 @@ struct NestedGamModel
     converged::Bool
     iterations::Int
     criterion::Float64                    # negative Fisher-Laplace REML score;
-                                          # the comparator across restarts
+    # the comparator across restarts
 end
 
 # ============================================================================
@@ -585,8 +606,10 @@ end
 
 Construct a [`NestedControl`](@ref) for [`gam_nl`](@ref).
 """
-function nested_control(; outer_maxit::Int = 100, newton_maxit::Int = 200,
-    tol::Real = 1e-7, trace::Bool = false, n_starts::Int = 3)
+function nested_control(;
+        outer_maxit::Int = 100, newton_maxit::Int = 200,
+        tol::Real = 1.0e-7, trace::Bool = false, n_starts::Int = 3
+    )
     outer_maxit >= 1 || throw(ArgumentError("outer_maxit must be >= 1, got $outer_maxit"))
     newton_maxit >= 1 || throw(ArgumentError("newton_maxit must be >= 1, got $newton_maxit"))
     tol > 0 || throw(ArgumentError("tol must be positive, got $tol"))
@@ -656,28 +679,31 @@ predict(m, newdata; type = :response)
 inner_coef(m)     # estimated index direction
 ```
 """
-function gam_nl(gf::GamFormula, data;
-    family::UnivariateDistribution = Normal(),
-    link::Union{GLM.Link, Nothing} = nothing,
-    weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
-    na_action::Symbol = :fail,
-    control::NestedControl = nested_control(),
-    inner_start::Union{Nothing, Vector{Vector{Float64}}} = nothing,
-    outer_maxit::Union{Int, Nothing} = nothing,
-    newton_maxit::Union{Int, Nothing} = nothing,
-    tol::Union{Float64, Nothing} = nothing)
+function gam_nl(
+        gf::GamFormula, data;
+        family::UnivariateDistribution = Normal(),
+        link::Union{GLM.Link, Nothing} = nothing,
+        weights::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        offset::Union{AbstractVector{<:Union{Real, Missing}}, Nothing} = nothing,
+        na_action::Symbol = :fail,
+        control::NestedControl = nested_control(),
+        inner_start::Union{Nothing, Vector{Vector{Float64}}} = nothing,
+        outer_maxit::Union{Int, Nothing} = nothing,
+        newton_maxit::Union{Int, Nothing} = nothing,
+        tol::Union{Float64, Nothing} = nothing
+    )
 
     # Deprecated loose kwargs override the control struct (warn once)
     if outer_maxit !== nothing || newton_maxit !== nothing || tol !== nothing
         @warn "gam_nl: the `outer_maxit`/`newton_maxit`/`tol` keywords are " *
-              "deprecated; use `control = nested_control(...)`" maxlog = 1
+            "deprecated; use `control = nested_control(...)`" maxlog = 1
         control = NestedControl(
             something(outer_maxit, control.outer_maxit),
             something(newton_maxit, control.newton_maxit),
             something(tol, control.tol),
             control.trace,
-            control.n_starts)
+            control.n_starts
+        )
     end
 
     family isa Union{Normal, Poisson, Bernoulli, Binomial, Gamma} ||
@@ -688,8 +714,10 @@ function gam_nl(gf::GamFormula, data;
 
     # na_action first: it length-checks and validates weights/offset, and
     # everything below must see only the surviving rows.
-    data, _, weights, offset = _na_prepare(data, gf.response,
-        _model_covariates(gf), na_action; weights = weights, offset = offset)
+    data, _, weights, offset = _na_prepare(
+        data, gf.response,
+        _model_covariates(gf), na_action; weights = weights, offset = offset
+    )
     _validate_response_in_data(gf.response, data)
     na_action === :fail && _validate_model_columns(data, _model_covariates(gf))
 
@@ -704,16 +732,22 @@ function gam_nl(gf::GamFormula, data;
 
     nested_specs = [sp for sp in gf.smooth_specs if sp.basis isa NestedBasis]
     std_specs = [sp for sp in gf.smooth_specs if !(sp.basis isa NestedBasis)]
-    isempty(nested_specs) && throw(ArgumentError(
-        "gam_nl requires at least one s_nest term; use gam() otherwise"))
+    isempty(nested_specs) && throw(
+        ArgumentError(
+            "gam_nl requires at least one s_nest term; use gam() otherwise"
+        )
+    )
 
     # ── Standard part: parametric columns + constructed smooths ─────────────
     # Parametric terms are schema-applied against the training data so that
     # categorical/string covariates are dummy-coded, as in gam().
     gf_std = GamFormula(gf.response, gf.parametric, gf.has_intercept, std_specs)
-    para_terms = collect(StatsModels.AbstractTerm,
+    para_terms = collect(
+        StatsModels.AbstractTerm,
         _apply_parametric_schema(
-            StatsModels.AbstractTerm[Term(v) for v in gf.parametric], tbl))
+            StatsModels.AbstractTerm[Term(v) for v in gf.parametric], tbl
+        )
+    )
     X_para = _nested_parametric_matrix(para_terms, gf.has_intercept, tbl, n)
     smooths = ConstructedSmooth[]
     Xs_blocks = Matrix{Float64}[]
@@ -816,8 +850,10 @@ function gam_nl(gf::GamFormula, data;
     # blocks contribute rank·log λ (up to a λ-independent constant that
     # cancels in comparisons); overlapping groups (e.g. a tensor smooth's
     # margins in the standard part) get a small local eigendecomposition.
-    supports = [findall(i -> any(!iszero, view(penalties[g], :, i)), 1:p_tot)
-                for g in 1:nsp]
+    supports = [
+        findall(i -> any(!iszero, view(penalties[g], :, i)), 1:p_tot)
+            for g in 1:nsp
+    ]
     group_of = collect(1:nsp)
     for g1 in 1:nsp, g2 in (g1 + 1):nsp
         if !isempty(intersect(supports[g1], supports[g2]))
@@ -841,7 +877,7 @@ function gam_nl(gf::GamFormula, data;
                     Sl .+= exp(lsp[g]) .* penalties[g][idx, idx]
                 end
                 ev = eigvals(Symmetric(Sl))
-                thr = maximum(abs, ev) * 1e-12
+                thr = maximum(abs, ev) * 1.0e-12
                 for e in ev
                     e > thr && (v += log(e))
                 end
@@ -865,7 +901,7 @@ function gam_nl(gf::GamFormula, data;
                 Sl .+= exp(lsp[g]) .* penalties[g][idx, idx]
             end
             E = eigen(Symmetric(Sl))
-            thr = maximum(abs, E.values) * 1e-12
+            thr = maximum(abs, E.values) * 1.0e-12
             for g in gs
                 Sg = penalties[g][idx, idx]
                 acc = 0.0
@@ -883,17 +919,21 @@ function gam_nl(gf::GamFormula, data;
 
     # ── Objective: 0.5·Σ wᵢ·unit_dev + 0.5·ζ\'S_λ ζ  (deviance scale) ──────
     trans_list = NestedTransform[sp.basis.trans for sp in nested_specs]
-    row0s = [_bspline_row_interior(0.0, ob.knots, 4, nested_specs[j].k)
-             for (j, ob) in enumerate(outer_bases)]
+    row0s = [
+        _bspline_row_interior(0.0, ob.knots, 4, nested_specs[j].k)
+            for (j, ob) in enumerate(outer_bases)
+    ]
     k_outer = [sp.k for sp in nested_specs]
 
     function _train_st(j, a)
         t = trans_list[j]
         if t isa TransMGKS
-            return _mgks_smooth(a, nested_data[j],
+            return _mgks_smooth(
+                a, nested_data[j],
                 view(nested_data[j], :, 2:size(nested_data[j], 2)),
                 view(nested_data[j], :, 1);
-                exclude_self = true, neigh = nested_aux[j])
+                exclude_self = true, neigh = nested_aux[j]
+            )
         end
         return _trans_eval(t, a, nested_data[j])
     end
@@ -906,7 +946,7 @@ function gam_nl(gf::GamFormula, data;
             b = ζ[outer_ranges[j]]
             st = _train_st(j, a)
             μs = sum(st) / n
-            σs = sqrt(sum(abs2, st .- μs) / n + 1e-12)
+            σs = sqrt(sum(abs2, st .- μs) / n + 1.0e-12)
             ob = outer_bases[j]
             for i in 1:n
                 u = (st[i] - μs) / σs
@@ -965,7 +1005,7 @@ function gam_nl(gf::GamFormula, data;
     function _ridge_chol(H0)
         F = _safe_cholesky(Symmetric(H0))
         F !== nothing && return F
-        base = max(1e-6 * maximum(abs, diag(H0)), 1e-8)
+        base = max(1.0e-6 * maximum(abs, diag(H0)), 1.0e-8)
         for attempt in 0:8
             Hp = copy(H0)
             for i in 1:p_tot
@@ -996,8 +1036,10 @@ function gam_nl(gf::GamFormula, data;
     if p_para + p_std > 0 && !isempty(std_specs)
         # Warm start γ/β from the standard-part fit
         m0 = try
-            gam(gf_std, data; family = family, link = link_eff,
-                weights = weights, offset = offset)
+            gam(
+                gf_std, data; family = family, link = link_eff,
+                weights = weights, offset = offset
+            )
         catch
             nothing
         end
@@ -1033,7 +1075,7 @@ function gam_nl(gf::GamFormula, data;
             small_improve = false
             for hess_try in 1:2
                 Hcur = hess_try == 1 ? Hgn :
-                       ForwardDiff.hessian(z -> _pen_obj(z, log_sp), ζ)
+                    ForwardDiff.hessian(z -> _pen_obj(z, log_sp), ζ)
                 F = _ridge_chol(Hcur)
                 F === nothing && continue
                 δ = F \ grad
@@ -1071,7 +1113,7 @@ function gam_nl(gf::GamFormula, data;
         edf = p_tot - tr(Ainv * S_λ)
         dev_cur = _dev(ζ)
         φ = family isa Union{Poisson, Bernoulli, Binomial} ? 1.0 :
-            max(dev_cur / max(n_eff_obs - edf, 1.0), 1e-10)
+            max(dev_cur / max(n_eff_obs - edf, 1.0), 1.0e-10)
 
         target = copy(log_sp)
         ld_derivs = _group_ldet_derivs(log_sp)
@@ -1081,27 +1123,27 @@ function gam_nl(gf::GamFormula, data;
             rank_g = ld_derivs[g]
             if scale_free_pen[g]
                 a_g = ζ[scale_free_rng[g]]
-                bSb /= max(dot(a_g, a_g), 1e-300)   # direction-only curvature
+                bSb /= max(dot(a_g, a_g), 1.0e-300)   # direction-only curvature
                 rank_g -= 1.0                       # scale dim is unidentified
             end
             trAS = exp(log_sp[g]) * sum(Ainv .* penalties[g])
             num = max(0.0, rank_g - trAS)
-            if num > 0 && bSb > 1e-12
-                target[g] = clamp(log(max(φ * num / bSb, 1e-15)), -12.0, 12.0)
+            if num > 0 && bSb > 1.0e-12
+                target[g] = clamp(log(max(φ * num / bSb, 1.0e-15)), -12.0, 12.0)
             end
         end
         log_sp_new = log_sp .+ efs_mult .* (target .- log_sp)
         max_change = maximum(abs.(log_sp_new .- log_sp))
 
         score_cur = _cond_score(log_sp, JtWJ, φ)
-        if max_change > 1e-10
+        if max_change > 1.0e-10
             score_new = _cond_score(log_sp_new, JtWJ, φ)
-            if score_new > score_cur + 1e-7 * abs(score_cur)
+            if score_new > score_cur + 1.0e-7 * abs(score_cur)
                 for _halve in 1:4
                     efs_mult *= 0.5
                     log_sp_new = log_sp .+ efs_mult .* (target .- log_sp)
                     score_new = _cond_score(log_sp_new, JtWJ, φ)
-                    score_new <= score_cur + 1e-7 * abs(score_cur) && break
+                    score_new <= score_cur + 1.0e-7 * abs(score_cur) && break
                 end
                 max_change = maximum(abs.(log_sp_new .- log_sp))
             else
@@ -1113,13 +1155,17 @@ function gam_nl(gf::GamFormula, data;
         # Convergence: sp movement small, or the conditional score flat
         # (flat-ridge protection, as in the core EFS loops)
         if control.trace
-            println("gam_nl outer iter $outer: score=$(round(score_cur; digits = 6)), " *
-                    "max sp change=$(round(max_change; digits = 6))")
+            println(
+                "gam_nl outer iter $outer: score=$(round(score_cur; digits = 6)), " *
+                    "max sp change=$(round(max_change; digits = 6))"
+            )
         end
 
-        if max_change < 1e-3 ||
-           (outer > 1 && abs(score_cur - score_prev) <
-                         1e-7 * (abs(score_prev) + 0.1))
+        if max_change < 1.0e-3 ||
+                (
+                outer > 1 && abs(score_cur - score_prev) <
+                    1.0e-7 * (abs(score_prev) + 0.1)
+            )
             converged = true
             control.trace && println("gam_nl converged at outer iteration $outer")
             break
@@ -1135,7 +1181,7 @@ function gam_nl(gf::GamFormula, data;
     for j in 1:n_eff
         trans_list[j] isa TransLinear || continue
         s_a = norm(ζ[inner_ranges[j]])
-        if s_a > 1e-10 && abs(s_a - 1.0) > 1e-12
+        if s_a > 1.0e-10 && abs(s_a - 1.0) > 1.0e-12
             ζ[inner_ranges[j]] ./= s_a
         end
     end
@@ -1154,7 +1200,7 @@ function gam_nl(gf::GamFormula, data;
             rj = inner_ranges[j]
             aj = ζ[rj]
             na2 = dot(aj, aj)
-            na2 > 1e-300 || continue
+            na2 > 1.0e-300 || continue
             v[rj] .-= (dot(v[rj], aj) / na2) .* aj
         end
         return v
@@ -1171,7 +1217,7 @@ function gam_nl(gf::GamFormula, data;
             gproj = _project_scale!(copy(grad))
             maximum(abs, gproj) < control.tol * (1.0 + abs(obj0)) && break
             Hcur = use_ad ? ForwardDiff.hessian(z -> _pen_obj(z, log_sp), ζ) :
-                   Hgn
+                Hgn
             F = _ridge_chol(Hcur)
             F === nothing && break
             δ = _project_scale!(F \ gproj)
@@ -1194,7 +1240,7 @@ function gam_nl(gf::GamFormula, data;
             for j in 1:n_eff
                 trans_list[j] isa TransLinear || continue
                 s_a = norm(ζ[inner_ranges[j]])
-                s_a > 1e-10 && (ζ[inner_ranges[j]] ./= s_a)
+                s_a > 1.0e-10 && (ζ[inner_ranges[j]] ./= s_a)
             end
             if (obj0 - obj1) < control.tol * (abs(obj0) + 0.1)
                 use_ad && break        # stalled under the exact Hessian too
@@ -1215,7 +1261,7 @@ function gam_nl(gf::GamFormula, data;
     edf_total = p_tot - tr(Ainv * S_λ)
     dev_final = _dev(ζ)
     φ = family isa Union{Poisson, Bernoulli, Binomial} ? 1.0 :
-        max(dev_final / max(n_eff_obs - edf_total, 1.0), 1e-10)
+        max(dev_final / max(n_eff_obs - edf_total, 1.0), 1.0e-10)
     Vp = Symmetric(Ainv .* φ) |> Matrix
 
     # The conditional step score omits terms constant only at fixed scale.
@@ -1232,20 +1278,23 @@ function gam_nl(gf::GamFormula, data;
     for j in 1:n_eff
         st = _train_st(j, ζ[inner_ranges[j]])
         μs = sum(st) / n
-        σs = sqrt(sum(abs2, st .- μs) / n + 1e-12)
+        σs = sqrt(sum(abs2, st .- μs) / n + 1.0e-12)
         push!(standardize, (μs, σs))
     end
 
     null_dev = _nested_null_deviance(family, link_eff, y, wt, off)
 
     coef_ranges = Dict{Symbol, UnitRange{Int}}(
-        :parametric => 1:p_para, :smooth => (p_para + 1):(p_para + p_std))
+        :parametric => 1:p_para, :smooth => (p_para + 1):(p_para + p_std)
+    )
 
-    model = NestedGamModel(gf, family, link_eff, y, wt, off, ζ, coef_ranges,
+    model = NestedGamModel(
+        gf, family, link_eff, y, wt, off, ζ, coef_ranges,
         para_terms, smooths, X_fixed, nested_specs, nested_data, nested_aux,
         outer_bases, inner_ranges, outer_ranges, standardize, log_sp,
         penalties, edf_total, φ, dev_final, null_dev, Vp, converged,
-        iterations, final_score)
+        iterations, final_score
+    )
 
     # ── Multi-start ────────────────────────────────────────────────────────
     # The joint (index direction, smoothing parameter) problem is non-convex,
@@ -1260,21 +1309,27 @@ function gam_nl(gf::GamFormula, data;
     # NA-filtered values from above, so re-entering is consistent and
     # idempotent; `n_starts = 1` on the recursive calls stops the recursion.
     if inner_start === nothing && control.n_starts > 1 && n_eff > 0
-        ctl1 = NestedControl(control.outer_maxit, control.newton_maxit,
-            control.tol, control.trace, 1)
+        ctl1 = NestedControl(
+            control.outer_maxit, control.newton_maxit,
+            control.tol, control.trace, 1
+        )
         best = model
         for k in 1:(control.n_starts - 1)
-            st = [_alt_inner_start(trans_list[j], length(inner_ranges[j]), k)
-                  for j in 1:n_eff]
+            st = [
+                _alt_inner_start(trans_list[j], length(inner_ranges[j]), k)
+                    for j in 1:n_eff
+            ]
             cand = try
-                gam_nl(gf, data; family = family, link = link_eff,
+                gam_nl(
+                    gf, data; family = family, link = link_eff,
                     weights = weights, offset = offset, na_action = na_action,
-                    control = ctl1, inner_start = st)
+                    control = ctl1, inner_start = st
+                )
             catch
                 nothing   # a restart that fails must never lose the fit we have
             end
             if cand !== nothing && isfinite(cand.criterion) &&
-               cand.criterion < best.criterion
+                    cand.criterion < best.criterion
                 best = cand
             end
         end
@@ -1285,8 +1340,9 @@ end
 
 """Parametric design matrix from schema-applied terms (intercept first)."""
 function _nested_parametric_matrix(
-    para_terms::AbstractVector{<:StatsModels.AbstractTerm},
-    has_intercept::Bool, tbl, n::Int)
+        para_terms::AbstractVector{<:StatsModels.AbstractTerm},
+        has_intercept::Bool, tbl, n::Int
+    )
     X = has_intercept ? ones(n, 1) : Matrix{Float64}(undef, n, 0)
     for pt in para_terms
         X = hcat(X, _term_matrix(pt, tbl))
@@ -1299,8 +1355,8 @@ by 1-D Fisher scoring (used for initialization and the null deviance)."""
 function _nested_null_intercept(family, link, y, wt, off)
     μ0 = sum(wt .* y) / sum(wt)
     β0 = link isa IdentityLink ? μ0 :
-         link isa LogLink ? log(max(μ0, 1e-8)) :
-         GLM.linkfun(link, clamp(μ0, 1e-8, 1.0 - 1e-8))
+        link isa LogLink ? log(max(μ0, 1.0e-8)) :
+        GLM.linkfun(link, clamp(μ0, 1.0e-8, 1.0 - 1.0e-8))
     all(iszero, off) && link isa IdentityLink && return β0
     for _ in 1:100
         g = 0.0
@@ -1313,9 +1369,9 @@ function _nested_null_intercept(family, link, y, wt, off)
             g -= wt[i] * (y[i] - μ) * dμ / V
             h += wt[i] * dμ * dμ / V
         end
-        step = g / max(h, 1e-12)
+        step = g / max(h, 1.0e-12)
         β0 -= step
-        abs(step) < 1e-10 && break
+        abs(step) < 1.0e-10 && break
     end
     return β0
 end
@@ -1326,26 +1382,32 @@ mgcv/R's glm."""
 function _nested_null_deviance(family, link, y, wt, off)
     if all(iszero, off)
         μ̄ = sum(wt .* y) / sum(wt)
-        return sum(wt[i] * _nested_unit_dev(family, y[i], μ̄)
-                   for i in eachindex(y))
+        return sum(
+            wt[i] * _nested_unit_dev(family, y[i], μ̄)
+                for i in eachindex(y)
+        )
     end
     β0 = _nested_null_intercept(family, link, y, wt, off)
-    return sum(wt[i] * _nested_unit_dev(family, y[i],
-        _nested_linkinv(link, β0 + off[i])) for i in eachindex(y))
+    return sum(
+        wt[i] * _nested_unit_dev(
+            family, y[i],
+            _nested_linkinv(link, β0 + off[i])
+        ) for i in eachindex(y)
+    )
 end
 
 """Convert a plain StatsModels formula (possibly containing `s_nest`/`s`
 FunctionTerms) into a `GamFormula` without constructing any smooth."""
 function _nested_formula_to_gamformula(f::StatsModels.FormulaTerm)
     response = f.lhs isa Term ? f.lhs.sym :
-               throw(ArgumentError("gam_nl requires a single response variable"))
+        throw(ArgumentError("gam_nl requires a single response variable"))
     rhs = f.rhs isa Tuple ? f.rhs : (f.rhs,)
     parametric = Symbol[]
     specs = SmoothSpec[]
     has_intercept = true
     for t in rhs
         if t isa StatsModels.InterceptTerm{false} ||
-           (t isa ConstantTerm && iszero(t.n))
+                (t isa ConstantTerm && iszero(t.n))
             has_intercept = false
         elseif t isa StatsModels.InterceptTerm || t isa ConstantTerm
             has_intercept = true
@@ -1382,10 +1444,12 @@ end
 function _model_train_st(m::NestedGamModel, j::Int, a::AbstractVector)
     t = m.nested_specs[j].basis.trans
     if t isa TransMGKS
-        return _mgks_smooth(a, m.nested_data[j],
+        return _mgks_smooth(
+            a, m.nested_data[j],
             view(m.nested_data[j], :, 2:size(m.nested_data[j], 2)),
             view(m.nested_data[j], :, 1);
-            exclude_self = true, neigh = m.nested_aux[j])
+            exclude_self = true, neigh = m.nested_aux[j]
+        )
     end
     return _trans_eval(t, a, m.nested_data[j])
 end
@@ -1394,19 +1458,23 @@ end
 # for delta-method standard errors). Design pieces that do not depend on ζ
 # (parametric/standard-smooth matrices, mgks prediction neighborhoods) are
 # passed in precomputed.
-function _nested_eta_newdata_ζ(m::NestedGamModel, ζ::AbstractVector,
-    X_lin::Matrix{Float64}, Xins::Vector{Matrix{Float64}},
-    pred_neighs::Vector{Union{Nothing, Matrix{Int}}}, n_new::Int)
+function _nested_eta_newdata_ζ(
+        m::NestedGamModel, ζ::AbstractVector,
+        X_lin::Matrix{Float64}, Xins::Vector{Matrix{Float64}},
+        pred_neighs::Vector{Union{Nothing, Matrix{Int}}}, n_new::Int
+    )
     η = X_lin * ζ[1:(m.coef_ranges[:smooth].stop)]
     for (j, sp) in enumerate(m.nested_specs)
         a = ζ[m.inner_ranges[j]]
         t = sp.basis.trans
         st = t isa TransMGKS ?
-             _mgks_smooth(a, Xins[j],
+            _mgks_smooth(
+                a, Xins[j],
                 view(m.nested_data[j], :, 2:size(m.nested_data[j], 2)),
                 view(m.nested_data[j], :, 1);
-                exclude_self = false, neigh = pred_neighs[j]) :
-             _trans_eval(t, a, Xins[j])
+                exclude_self = false, neigh = pred_neighs[j]
+            ) :
+            _trans_eval(t, a, Xins[j])
         # Standardization constants recomputed from the training data as a
         # function of `a` (matching the fitting objective): at ζ = ζ̂ they
         # equal the stored values, and differentiating through them keeps the
@@ -1415,7 +1483,7 @@ function _nested_eta_newdata_ζ(m::NestedGamModel, ζ::AbstractVector,
         st_tr = _model_train_st(m, j, a)
         ntr = length(st_tr)
         μs = sum(st_tr) / ntr
-        σs = sqrt(sum(abs2, st_tr .- μs) / ntr + 1e-12)
+        σs = sqrt(sum(abs2, st_tr .- μs) / ntr + 1.0e-12)
         b = ζ[m.outer_ranges[j]]
         ob = m.outer_bases[j]
         row0 = _bspline_row_interior(0.0, ob.knots, 4, sp.k)
@@ -1429,8 +1497,10 @@ end
 
 # Precompute the ζ-independent prediction pieces for a new table
 function _nested_predict_pieces(m::NestedGamModel, tbl, n_new::Int)
-    X_para = _nested_parametric_matrix(m.para_terms,
-        m.formula.has_intercept, tbl, n_new)
+    X_para = _nested_parametric_matrix(
+        m.para_terms,
+        m.formula.has_intercept, tbl, n_new
+    )
     Xs = Matrix{Float64}[predict_matrix(sm, tbl) for sm in m.smooths]
     X_lin = isempty(Xs) ? X_para : hcat(X_para, Xs...)
     Xins = Matrix{Float64}[]
@@ -1443,8 +1513,12 @@ function _nested_predict_pieces(m::NestedGamModel, tbl, n_new::Int)
         if t isa TransMGKS && t.nn > 0
             j = length(Xins)
             Ctr = m.nested_data[j][:, 2:end]
-            push!(pred_neighs, _mgks_neighbors(Xin[:, 2:end], Ctr, t.nn;
-                exclude_self = false))
+            push!(
+                pred_neighs, _mgks_neighbors(
+                    Xin[:, 2:end], Ctr, t.nn;
+                    exclude_self = false
+                )
+            )
         else
             push!(pred_neighs, nothing)
         end
@@ -1470,15 +1544,20 @@ location and smoothed over *all* stored training points, so `predict` on the
 training table includes each point's own value and differs from `fitted`,
 which uses the leave-one-out smoother of the fitting objective.
 """
-function StatsAPI.predict(m::NestedGamModel, newdata; type::Symbol = :link,
-    se::Bool = false, offset::Union{AbstractVector{<:Real}, Nothing} = nothing)
+function StatsAPI.predict(
+        m::NestedGamModel, newdata; type::Symbol = :link,
+        se::Bool = false, offset::Union{AbstractVector{<:Real}, Nothing} = nothing
+    )
     type in (:link, :response) ||
         throw(ArgumentError("type must be :link or :response, got :$type"))
     tbl = Tables.columntable(newdata)
     n_new = length(Tables.getcolumn(tbl, first(Tables.columnnames(tbl))))
     off_new = offset === nothing ? nothing : Float64.(offset)
-    off_new === nothing || length(off_new) == n_new || throw(ArgumentError(
-        "offset length $(length(off_new)) does not match number of rows $n_new"))
+    off_new === nothing || length(off_new) == n_new || throw(
+        ArgumentError(
+            "offset length $(length(off_new)) does not match number of rows $n_new"
+        )
+    )
     X_lin, Xins, pred_neighs = _nested_predict_pieces(m, tbl, n_new)
     η = _nested_eta_newdata_ζ(m, m.ζ, X_lin, Xins, pred_neighs, n_new)
     off_new === nothing || (η .+= off_new)
@@ -1486,9 +1565,12 @@ function StatsAPI.predict(m::NestedGamModel, newdata; type::Symbol = :link,
     pred = type == :link ? η : μ
     se || return pred
     J = ForwardDiff.jacobian(
-        z -> _nested_eta_newdata_ζ(m, z, X_lin, Xins, pred_neighs, n_new), m.ζ)
-    se_eta = [sqrt(max(dot(view(J, i, :), m.Vp * view(J, i, :)), 0.0))
-              for i in 1:n_new]
+        z -> _nested_eta_newdata_ζ(m, z, X_lin, Xins, pred_neighs, n_new), m.ζ
+    )
+    se_eta = [
+        sqrt(max(dot(view(J, i, :), m.Vp * view(J, i, :)), 0.0))
+            for i in 1:n_new
+    ]
     if type == :response
         dμdη = [abs(GLM.mueta(m.link, e)) for e in η]
         return pred, se_eta .* dμdη
@@ -1533,7 +1615,7 @@ largest-magnitude entry is positive.
 function inner_coef(m::NestedGamModel, j::Int = 1)
     a = copy(m.ζ[m.inner_ranges[j]])
     if m.nested_specs[j].basis.trans isa TransLinear
-        a ./= (norm(a) + 1e-300)
+        a ./= (norm(a) + 1.0e-300)
         if a[findmax(abs.(a))[2]] < 0
             a .= -a
         end
@@ -1550,12 +1632,16 @@ function Base.show(io::IO, m::NestedGamModel)
     for sp in m.nested_specs
         t = sp.basis.trans
         tname = t isa TransLinear ? "trans_linear" :
-                t isa TransExpSmooth ? "trans_nexpsm" : "trans_mgks"
+            t isa TransExpSmooth ? "trans_nexpsm" : "trans_mgks"
         println(io, "    ", sp.label, "  [", tname, ", k=", sp.k, "]")
     end
-    println(io, "  Deviance: ", round(m.deviance; digits = 4),
-        "   Deviance explained: ", round(100 * deviance_explained(m); digits = 1), "%")
-    println(io, "  Total EDF: ", round(m.edf_total; digits = 2),
-        "   Scale: ", round(m.scale; digits = 5))
-    print(io, "  Converged: ", m.converged, " (", m.iterations, " outer iterations)")
+    println(
+        io, "  Deviance: ", round(m.deviance; digits = 4),
+        "   Deviance explained: ", round(100 * deviance_explained(m); digits = 1), "%"
+    )
+    println(
+        io, "  Total EDF: ", round(m.edf_total; digits = 2),
+        "   Scale: ", round(m.scale; digits = 5)
+    )
+    return print(io, "  Converged: ", m.converged, " (", m.iterations, " outer iterations)")
 end

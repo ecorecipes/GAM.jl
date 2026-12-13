@@ -30,9 +30,11 @@ using Statistics: mean, std
         freq_σ = sqrt(m_freq.scale)
 
         # Bayesian fit
-        m_bayes = gam(@formulak(y ~ s(x, k = 10)), df;
+        m_bayes = gam(
+            @formulak(y ~ s(x, k = 10)), df;
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 1000, nchains = 1)
+            nsamples = 1000, nchains = 1
+        )
 
         @test m_bayes isa BayesGamModel
         @test StatsAPI.nobs(m_bayes) == n
@@ -60,7 +62,7 @@ using Statistics: mean, std
 
         V = StatsAPI.vcov(m_bayes)
         @test size(V, 1) == size(V, 2)
-        @test all(eigvals(Symmetric(V)) .> -1e-10)  # positive semi-definite
+        @test all(eigvals(Symmetric(V)) .> -1.0e-10)  # positive semi-definite
 
         ll = pointwise_loglikelihood(m_bayes)
         l = loo(m_bayes)
@@ -83,7 +85,7 @@ using Statistics: mean, std
         @test l.method == :psis
         @test all(isfinite, l.pareto_k)
         @test all(x -> isnan(x) || x > 0, l.n_eff)
-        @test l_psis.looic ≈ l.looic atol = 1e-10
+        @test l_psis.looic ≈ l.looic atol = 1.0e-10
         @test l_psis.method == :psis
         @test l_is.method == :is
         @test length(l_is.pareto_k) == n
@@ -128,12 +130,16 @@ using Statistics: mean, std
         y = [rand(Poisson(λ)) for λ in λ_true]
         df = DataFrame(y = y, x = x)
 
-        m_freq = gam(@formulak(y ~ s(x, k = 10)), df;
-            family = Poisson(), link = LogLink())
-        m_bayes = gam(@formulak(y ~ s(x, k = 10)), df;
+        m_freq = gam(
+            @formulak(y ~ s(x, k = 10)), df;
+            family = Poisson(), link = LogLink()
+        )
+        m_bayes = gam(
+            @formulak(y ~ s(x, k = 10)), df;
             family = Poisson(), link = LogLink(),
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 1000, nchains = 1)
+            nsamples = 1000, nchains = 1
+        )
 
         @test m_bayes isa BayesGamModel
 
@@ -154,12 +160,16 @@ using Statistics: mean, std
         y = Float64.([rand(Bernoulli(p)) for p in p_true])
         df = DataFrame(y = y, x = x)
 
-        m_freq = gam(@formulak(y ~ s(x, k = 8)), df;
-            family = Bernoulli(), link = LogitLink())
-        m_bayes = gam(@formulak(y ~ s(x, k = 8)), df;
+        m_freq = gam(
+            @formulak(y ~ s(x, k = 8)), df;
+            family = Bernoulli(), link = LogitLink()
+        )
+        m_bayes = gam(
+            @formulak(y ~ s(x, k = 8)), df;
             family = Bernoulli(), link = LogitLink(),
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 1000, nchains = 1)
+            nsamples = 1000, nchains = 1
+        )
 
         @test m_bayes isa BayesGamModel
 
@@ -179,9 +189,11 @@ using Statistics: mean, std
         y = sin.(2π .* x1) .+ 0.5 .* x2 .+ 0.3 .* randn(n)
         df = DataFrame(y = y, x1 = x1, x2 = x2)
 
-        m_bayes = gam(@formulak(y ~ s(x1, k = 8) + s(x2, k = 8)), df;
+        m_bayes = gam(
+            @formulak(y ~ s(x1, k = 8) + s(x2, k = 8)), df;
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 1000, nchains = 1)
+            nsamples = 1000, nchains = 1
+        )
 
         @test m_bayes isa BayesGamModel
         @test m_bayes.n_smooth == 2
@@ -207,14 +219,18 @@ using Statistics: mean, std
         df = DataFrame(y = y, x = x)
 
         # Tight prior on sds → more smoothing (smaller σ_s)
-        m_tight = gam(@formulak(y ~ s(x, k = 10)), df;
+        m_tight = gam(
+            @formulak(y ~ s(x, k = 10)), df;
             priors = PriorSpec(sds = Exponential(0.1)),
-            nsamples = 500, nchains = 1)
+            nsamples = 500, nchains = 1
+        )
 
         # Wide prior on sds → less smoothing (larger σ_s)
-        m_wide = gam(@formulak(y ~ s(x, k = 10)), df;
+        m_wide = gam(
+            @formulak(y ~ s(x, k = 10)), df;
             priors = PriorSpec(sds = Exponential(5.0)),
-            nsamples = 500, nchains = 1)
+            nsamples = 500, nchains = 1
+        )
 
         σ_tight = mean(vec(m_tight.chains[Symbol("σ_s[1]")].data))
         σ_wide = mean(vec(m_wide.chains[Symbol("σ_s[1]")].data))
@@ -274,9 +290,11 @@ using Statistics: mean, std
         df = DataFrame(x = x, y = y, group = string.(group))
 
         # Fit via @formula with re()
-        m = gamm(@formula(y ~ cr(x, 10) + re(group)), df;
+        m = gamm(
+            @formula(y ~ cr(x, 10) + re(group)), df;
             priors = PriorSpec(sds = Exponential(1.0), sigma = Exponential(1.0)),
-            nsamples = 500, nchains = 1)
+            nsamples = 500, nchains = 1
+        )
 
         @test m isa GAM.BayesGamModel
         @test length(m.coef_names) >= 2  # intercept + smooth fixed part
@@ -287,9 +305,11 @@ using Statistics: mean, std
         @test all(isfinite, β_mean)
 
         # Fit via @formula
-        m2 = gamm(@formula(y ~ s(x, k = 10) + (1|group)), df;
+        m2 = gamm(
+            @formula(y ~ s(x, k = 10) + (1 | group)), df;
             priors = PriorSpec(sds = Exponential(1.0), sigma = Exponential(1.0)),
-            nsamples = 500, nchains = 1)
+            nsamples = 500, nchains = 1
+        )
 
         @test m2 isa GAM.BayesGamModel
     end
@@ -308,9 +328,11 @@ using Statistics: mean, std
         # at 4bc1de4 and passed at 2449bfa with no code change between them.
         # `seed` passes an explicit rng down to AbstractMCMC, which derives
         # each chain's seed from it.
-        m = gam(@formulak(y ~ s(x, k = 10)), df;
+        m = gam(
+            @formulak(y ~ s(x, k = 10)), df;
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 1000, nchains = 2, seed = 20260901)
+            nsamples = 1000, nchains = 2, seed = 20260901
+        )
 
         @test m isa BayesGamModel
 
@@ -331,9 +353,11 @@ using Statistics: mean, std
         n = 120
         x = sort(rand(n))
         df = DataFrame(y = sin.(2π .* x) .+ 0.3 .* randn(n), x = x)
-        f(sd) = gam(@formulak(y ~ s(x, k = 8)), df;
+        f(sd) = gam(
+            @formulak(y ~ s(x, k = 8)), df;
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 200, nchains = 2, seed = sd)
+            nsamples = 200, nchains = 2, seed = sd
+        )
         v(m) = vec(Array(m.chains))
         # Same seed reproduces exactly -- this is what `Random.seed!` alone
         # cannot do once nchains > 1 puts the chains on threads.
@@ -352,16 +376,22 @@ using Statistics: mean, std
         v(m) = vec(Array(m.chains))
 
         dfs = DataFrame(x = x, y = 2 .* x .+ 0.5 .* x .^ 2 .+ 0.1 .* randn(n))
-        sc(sd) = scam(@formulak(y ~ s(x, bs = :mpi, k = 8)), dfs;
-            priors = PriorSpec(), nsamples = 200, nchains = 2, seed = sd)
+        sc(sd) = scam(
+            @formulak(y ~ s(x, bs = :mpi, k = 8)), dfs;
+            priors = PriorSpec(), nsamples = 200, nchains = 2, seed = sd
+        )
         @test v(sc(11)) == v(sc(11))
         @test v(sc(11)) != v(sc(12))
         @test v(sc(nothing)) != v(sc(nothing))
 
-        dfg = DataFrame(x = x, g = repeat(string.(1:5), inner = 20),
-            y = sin.(2π .* x) .+ 0.2 .* randn(n))
-        gm(sd) = gamm(@gamm_formula(y ~ s(x, k = 6) + re(g)), dfg;
-            priors = PriorSpec(), nsamples = 200, nchains = 2, seed = sd)
+        dfg = DataFrame(
+            x = x, g = repeat(string.(1:5), inner = 20),
+            y = sin.(2π .* x) .+ 0.2 .* randn(n)
+        )
+        gm(sd) = gamm(
+            @gamm_formula(y ~ s(x, k = 6) + re(g)), dfg;
+            priors = PriorSpec(), nsamples = 200, nchains = 2, seed = sd
+        )
         @test v(gm(11)) == v(gm(11))
         @test v(gm(11)) != v(gm(12))
         @test v(gm(nothing)) != v(gm(nothing))
@@ -377,9 +407,11 @@ using Statistics: mean, std
         # No wall-clock assertion: elapsed time measures the CI host, not the
         # code, and a loaded runner turns it into pure flake. Completing the
         # fit and returning the right type is the testable part.
-        m = gam(@formulak(y ~ s(x, k = 10)), df;
+        m = gam(
+            @formulak(y ~ s(x, k = 10)), df;
             priors = PriorSpec(sds = Exponential(1.0)),
-            nsamples = 500, nchains = 1)
+            nsamples = 500, nchains = 1
+        )
 
         @test m isa BayesGamModel
     end

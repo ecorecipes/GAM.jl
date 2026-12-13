@@ -87,8 +87,8 @@ using Distributions
             Xp = predict_matrix(sm, NamedTuple{(vsym,)}((gvals,)))
             f_true = Xp * m2.coefficients[idx]
             se_true = sqrt.(max.(diag(Xp * m2.Vp[idx, idx] * Xp'), 0.0))
-            @test maximum(abs.(se_id.estimate[(row0 + 1):(row0 + 25)] .- f_true)) < 1e-10
-            @test maximum(abs.(se_id.se[(row0 + 1):(row0 + 25)] .- se_true)) < 1e-10
+            @test maximum(abs.(se_id.estimate[(row0 + 1):(row0 + 25)] .- f_true)) < 1.0e-10
+            @test maximum(abs.(se_id.se[(row0 + 1):(row0 + 25)] .- se_true)) < 1.0e-10
             row0 += 25
         end
 
@@ -105,11 +105,11 @@ using Distributions
         Xf[:, idx] .= Xp
         Xf[:, 1] .= 1.0
         se_true = sqrt.(max.(diag(Xf * m.Vp * Xf'), 0.0))
-        @test maximum(abs.(se_ou.se .- se_true)) < 1e-10
-        @test maximum(abs.(se_ou.estimate .- Xp * m.coefficients[idx])) < 1e-10
+        @test maximum(abs.(se_ou.se .- se_true)) < 1.0e-10
+        @test maximum(abs.(se_ou.estimate .- Xp * m.coefficients[idx])) < 1.0e-10
         # and it must genuinely differ from the conditional se
         se_cond = smooth_estimates(m; data = gridc, overall_uncertainty = false)
-        @test maximum(abs.(se_ou.se .- se_cond.se)) > 1e-6
+        @test maximum(abs.(se_ou.se .- se_cond.se)) > 1.0e-6
     end
 
     # ─── partial_residuals ───────────────────────────────────────────────
@@ -188,7 +188,7 @@ using Distributions
         @test cor(de_fwd.derivative, derivatives(m; n = 30, type = :central).derivative) > 0.97
 
         # Derivative of sin(2πx) should be approximately 2π·cos(2πx)
-        de_fine = derivatives(m; n = 100, type = :central, eps = 1e-5)
+        de_fine = derivatives(m; n = 100, type = :central, eps = 1.0e-5)
         x_grid = de_fine.x
         expected_deriv = 2π .* cos.(2π .* x_grid)
         # Correlation should be high even if values aren't exact
@@ -287,11 +287,11 @@ using Distributions
     end
 
     @testset "seeded predictive coefficient draws and noise are independent" begin
-        mi = gam(GAM.@formula(y ~ 1), (y=sin.(1.0:16.0),))
-        newdata = (unused=[0.0],)
+        mi = gam(GAM.@formula(y ~ 1), (y = sin.(1.0:16.0),))
+        newdata = (unused = [0.0],)
         ndraw = 10000
-        mu = vec(fitted_samples(mi; n=ndraw, data=newdata, seed=123))
-        ys = vec(predicted_samples(mi; n=ndraw, data=newdata, seed=123))
+        mu = vec(fitted_samples(mi; n = ndraw, data = newdata, seed = 123))
+        ys = vec(predicted_samples(mi; n = ndraw, data = newdata, seed = 123))
         noise = ys .- mu
         expected_var = mi.Vp[1, 1] + mi.scale
 
@@ -299,10 +299,10 @@ using Distributions
         # at least 4x headroom. Restarting both RNGs at the same seed gave
         # correlation 1 and a 45.8% variance error on this fixture.
         @test abs(cor(mu, noise)) < 0.05
-        @test var(ys) ≈ expected_var rtol=0.07
-        @test ys == vec(predicted_samples(mi; n=ndraw, data=newdata, seed=123))
-        @test ys != vec(predicted_samples(mi; n=ndraw, data=newdata, seed=124))
-        @test predicted_samples(mi; n=10) != predicted_samples(mi; n=10)
+        @test var(ys) ≈ expected_var rtol = 0.07
+        @test ys == vec(predicted_samples(mi; n = ndraw, data = newdata, seed = 123))
+        @test ys != vec(predicted_samples(mi; n = ndraw, data = newdata, seed = 124))
+        @test predicted_samples(mi; n = 10) != predicted_samples(mi; n = 10)
     end
 
     # ─── appraise ────────────────────────────────────────────────────────
@@ -348,9 +348,9 @@ using Distributions
         # (Two unseeded vignette QQ panels were being redrawn every render.)
         @test appraise(m).qq_theoretical == appraise(m).qq_theoretical
         @test appraise(m; seed = nothing).qq_theoretical !=
-              appraise(m; seed = nothing).qq_theoretical
+            appraise(m; seed = nothing).qq_theoretical
         @test derivatives(m; n = 20, interval = :simultaneous, n_sim = 200).lower ==
-              derivatives(m; n = 20, interval = :simultaneous, n_sim = 200).lower
+            derivatives(m; n = 20, interval = :simultaneous, n_sim = 200).lower
         # ... while the sampling functions must keep drawing fresh values
         @test posterior_samples(m; n = 20) != posterior_samples(m; n = 20)
         @test fitted_samples(m; n = 10) != fitted_samples(m; n = 10)
@@ -366,8 +366,10 @@ using Distributions
         mu_p = exp.(1.0 .+ 2.0 .* sin.(2π .* x_p))
         y_p = Float64.([rand(rng_p, Distributions.Poisson(max(m, 0.1))) for m in mu_p])
         df_p = DataFrame(x = x_p, y = y_p)
-        m_p = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df_p;
-            family = Poisson(), link = LogLink())
+        m_p = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df_p;
+            family = Poisson(), link = LogLink()
+        )
 
         rd = rootogram(m_p)
         @test rd isa RootogramData
@@ -433,8 +435,10 @@ using Distributions
         @test_throws BoundsError smooth_estimates(m; select = 5)
 
         # Derivatives with simultaneous intervals
-        de_sim = derivatives(m; n = 30, interval = :simultaneous,
-            n_sim = 100, seed = 42)
+        de_sim = derivatives(
+            m; n = 30, interval = :simultaneous,
+            n_sim = 100, seed = 42
+        )
         @test length(de_sim.derivative) == 30
         @test all(de_sim.lower .<= de_sim.derivative)
 

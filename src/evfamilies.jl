@@ -18,7 +18,7 @@
 # throughout that band. The derivative audit (test_derivative_audit.jl) pins
 # both branches near the switch.
 
-const _EV_XI_EPS = 1e-4
+const _EV_XI_EPS = 1.0e-4
 
 # ============================================================================
 # GEV family
@@ -56,14 +56,14 @@ function nll_obs(::GEVFamily, yi::Real, η::AbstractVector)
         return η[2] + z + exp(-z)
     end
     t = 1 + ξ * z
-    t <= 0 && return oftype(η[1], 1e20)
-    return η[2] + (1/ξ + 1) * log(t) + t^(-1/ξ)
+    t <= 0 && return oftype(η[1], 1.0e20)
+    return η[2] + (1 / ξ + 1) * log(t) + t^(-1 / ξ)
 end
 
 function initial_eta(::GEVFamily, y::AbstractVector)
     n = length(y)
     μ0 = mean(y)
-    σ0 = max(std(y) * sqrt(6) / π, 1e-4)
+    σ0 = max(std(y) * sqrt(6) / π, 1.0e-4)
     ψ0 = log(σ0)
     ξ0 = 0.1
     return [fill(μ0, n), fill(ψ0, n), fill(ξ0, n)]
@@ -92,7 +92,7 @@ struct GPDFamily <: MultiParameterFamily
     threshold::Float64
 end
 
-GPDFamily(; threshold::Real=0.0) = GPDFamily(Float64(threshold))
+GPDFamily(; threshold::Real = 0.0) = GPDFamily(Float64(threshold))
 
 nparams(::GPDFamily) = 2
 param_names(::GPDFamily) = ["logscale", "shape"]
@@ -107,14 +107,14 @@ function nll_obs(f::GPDFamily, yi::Real, η::AbstractVector)
         return η[1] + yj / σ
     end
     t = 1 + ξ * yj / σ
-    t <= 0 && return oftype(η[1], 1e20)
-    return η[1] + (1/ξ + 1) * log(t)
+    t <= 0 && return oftype(η[1], 1.0e20)
+    return η[1] + (1 / ξ + 1) * log(t)
 end
 
 function initial_eta(f::GPDFamily, y::AbstractVector)
     n = length(y)
     exc = y .- f.threshold
-    σ0 = max(mean(exc), 1e-4)
+    σ0 = max(mean(exc), 1.0e-4)
     ψ0 = log(σ0)
     ξ0 = 0.1
     return [fill(ψ0, n), fill(ξ0, n)]
@@ -132,9 +132,11 @@ Compute exact GEV per-observation NLL derivatives.
 Direct translation of evgam's gevd12 C++ function.
 out is n×9: columns [d_μ, d_ψ, d_ξ, d_μμ, d_μψ, d_ψψ, d_μξ, d_ψξ, d_ξξ]
 """
-function gev_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
-                               μvec::AbstractVector, ψvec::AbstractVector,
-                               ξvec::AbstractVector)
+function gev_nll_derivs_exact!(
+        out::Matrix{Float64}, y::AbstractVector,
+        μvec::AbstractVector, ψvec::AbstractVector,
+        ξvec::AbstractVector
+    )
     n = length(y)
     @inbounds for j in 1:n
         yj = y[j]
@@ -175,10 +177,22 @@ function gev_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
             out[j, 7] = -(ee19 / ee1)                                        # H[μ,ξ]
             out[j, 6] = -((ee10 + xi * (ee23 * ee2 / ee9 - 1.0) * ee7) / ee5 * ee2 / ee1) # H[ψ,ψ]
             out[j, 8] = -(ee19 * ee2 / ee1)                                  # H[ψ,ξ]
-            out[j, 9] = ((((ee2 / ee9 - 2.0 * (ee11 / xi)) / ee5^(ee6 - 1.0) -
-                ee2 / ee1) / ee5 + (2.0 + ee17 - ee22) * ee11 / xi) / xi +
-                (ee13 / (ee5^(ee6 + 2.0) * ee1) + (1.0 / ee12 - ee11 / (xi *
-                ee12)) / xi) * ee2 / ee1) / xi - (ee20 + 1.0 / (xi * xi)) * ee2 / ee9
+            out[j, 9] = (
+                (
+                    (
+                        (ee2 / ee9 - 2.0 * (ee11 / xi)) / ee5^(ee6 - 1.0) -
+                            ee2 / ee1
+                    ) / ee5 + (2.0 + ee17 - ee22) * ee11 / xi
+                ) / xi +
+                    (
+                    ee13 / (ee5^(ee6 + 2.0) * ee1) + (
+                        1.0 / ee12 - ee11 / (
+                            xi *
+                                ee12
+                        )
+                    ) / xi
+                ) * ee2 / ee1
+            ) / xi - (ee20 + 1.0 / (xi * xi)) * ee2 / ee9
         else
             # Gumbel limit: ξ → 0 limits of the exact GEV derivatives.
             # From the expansion nll = ψ + z + e⁻ᶻ
@@ -202,8 +216,10 @@ function gev_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
             out[j, 6] = ee7 * z                     # H[ψ,ψ]
             out[j, 7] = -dxi_dz / ee1               # H[μ,ξ]
             out[j, 8] = -z * dxi_dz                  # H[ψ,ξ]
-            out[j, 9] = 2.0 * ((z^3 / 3.0 - 0.5 * z * z) +
-                               ez * (z^4 / 8.0 - z^3 / 3.0))  # H[ξ,ξ]
+            out[j, 9] = 2.0 * (
+                (z^3 / 3.0 - 0.5 * z * z) +
+                    ez * (z^4 / 8.0 - z^3 / 3.0)
+            )  # H[ξ,ξ]
         end
     end
     return out
@@ -216,8 +232,10 @@ Compute exact GPD per-observation NLL derivatives.
 Direct translation of evgam's gpdd12 C++ function.
 out is n×5: columns [d_ψ, d_ξ, d_ψψ, d_ψξ, d_ξξ]
 """
-function gpd_nll_derivs_exact!(out::Matrix{Float64}, y::AbstractVector,
-                               ψvec::AbstractVector, ξvec::AbstractVector)
+function gpd_nll_derivs_exact!(
+        out::Matrix{Float64}, y::AbstractVector,
+        ψvec::AbstractVector, ξvec::AbstractVector
+    )
     n = length(y)
     @inbounds for j in 1:n
         yj = y[j]
@@ -278,8 +296,8 @@ function nll_total(::GEVFamily, y::AbstractVector, η_list::Vector{<:AbstractVec
         ξ = η_list[3][j]
         if abs(ξ) > _EV_XI_EPS
             t = ξ * (y[j] - μ) / exp(ψ)
-            t <= -1.0 && return 1e20
-            nllh += ψ + (1/ξ + 1) * log1p(t) + (1 + t)^(-1/ξ)
+            t <= -1.0 && return 1.0e20
+            nllh += ψ + (1 / ξ + 1) * log1p(t) + (1 + t)^(-1 / ξ)
         else
             z = (y[j] - μ) / exp(ψ)
             nllh += ψ + z + exp(-z)
@@ -297,8 +315,8 @@ function nll_total(f::GPDFamily, y::AbstractVector, η_list::Vector{<:AbstractVe
         ξ = η_list[2][j]
         if abs(ξ) > _EV_XI_EPS
             t = ξ * yj / exp(ψ)
-            t <= -1.0 && return 1e20
-            nllh += ψ + (1/ξ + 1) * log1p(t)
+            t <= -1.0 && return 1.0e20
+            nllh += ψ + (1 / ξ + 1) * log1p(t)
         else
             nllh += ψ + yj / exp(ψ)
         end
@@ -306,8 +324,10 @@ function nll_total(f::GPDFamily, y::AbstractVector, η_list::Vector{<:AbstractVe
     return nllh
 end
 
-function nll_derivs!(::GEVFamily, out::Matrix{Float64}, y::AbstractVector,
-                     η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        ::GEVFamily, out::Matrix{Float64}, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     # Use hand-coded exact derivatives (translated from evgam's gevC.cpp).
     # These match ForwardDiff AD to machine precision (~5e-12 max error)
     # and are ~42x faster per call.
@@ -315,8 +335,10 @@ function nll_derivs!(::GEVFamily, out::Matrix{Float64}, y::AbstractVector,
     return out
 end
 
-function nll_derivs!(f::GPDFamily, out::Matrix{Float64}, y::AbstractVector,
-                     η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        f::GPDFamily, out::Matrix{Float64}, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     y_exc = y .- f.threshold
     gpd_nll_derivs_exact!(out, y_exc, η_list[1], η_list[2])
     return out

@@ -16,8 +16,10 @@
 
     rng_mx = StableRNG(7)
     n = 400
-    df = DataFrame(x = rand(rng_mx, n), z = rand(rng_mx, n),
-        g = string.(rand(rng_mx, 1:5, n)))
+    df = DataFrame(
+        x = rand(rng_mx, n), z = rand(rng_mx, n),
+        g = string.(rand(rng_mx, 1:5, n))
+    )
     df.y = sin.(2π .* df.x) .+ df.z .+ 0.3 .* randn(rng_mx, n)
 
     cases = (
@@ -94,13 +96,13 @@
         @test concurvity(mr; full = true) == concurvity(md; full = true)
         @test concurvity(mr; full = false) == concurvity(md; full = false)
         @test anova_gam(mr).smooth_table.p_value ==
-              anova_gam(md).smooth_table.p_value
+            anova_gam(md).smooth_table.p_value
         @test GAM.partial_residuals(mr).residual ==
-              GAM.partial_residuals(md).residual
+            GAM.partial_residuals(md).residual
         @test smooth_estimates(mr; select = 1, n = 50).estimate ==
-              smooth_estimates(md; select = 1, n = 50).estimate
+            smooth_estimates(md; select = 1, n = 50).estimate
         @test GAM.fitted_samples(mr; n = 5, seed = 1) ==
-              GAM.fitted_samples(md; n = 5, seed = 1)
+            GAM.fitted_samples(md; n = 5, seed = 1)
         @test predict(mr, df; type = :response) == predict(md, df; type = :response)
         @test lpmatrix(mr, df) == lpmatrix(md, df)
         @test GAM.leverage(mr) == GAM.leverage(md)
@@ -119,10 +121,12 @@
         # `sm.X`, so they read it directly — reassembling the full matrix to
         # slice it would be strictly worse, and inside a per-smooth loop it
         # would happen once per smooth.
-        for f in (GAM.@formula(y ~ s(x) + s(z)),
-                  GAM.@formula(y ~ te(x, z, k = 4)),
-                  GAM.@formula(y ~ g + s(x)),
-                  GAM.@formula(y ~ s(x) + s(z) + te(x, z, k = 4)))
+        for f in (
+                GAM.@formula(y ~ s(x) + s(z)),
+                GAM.@formula(y ~ te(x, z, k = 4)),
+                GAM.@formula(y ~ g + s(x)),
+                GAM.@formula(y ~ s(x) + s(z) + te(x, z, k = 4)),
+            )
             m = gam(f, df)
             for sm in m.smooths
                 @test _bitwise(m.X[:, sm.first_para:sm.last_para], sm.X)

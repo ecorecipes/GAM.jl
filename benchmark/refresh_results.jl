@@ -16,13 +16,13 @@ function environment_stamp()
     end
     arch = Sys.ARCH in (:aarch64, :arm64) ? "ARM64" : string(Sys.ARCH)
     os = Sys.isapple() ? "macOS" : Sys.islinux() ? "Linux" : Sys.iswindows() ? "Windows" : string(Sys.KERNEL)
-    "($(_today_stamp()), Julia $(VERSION), R $(rver), $(os) $(arch))"
+    return "($(_today_stamp()), Julia $(VERSION), R $(rver), $(os) $(arch))"
 end
 
 function main()
     out_path = get(ENV, "GAM_BENCHMARK_RESULTS_PATH", joinpath(@__DIR__, "results.txt"))
     tmp_path, tmp_io = mktemp()
-    try
+    return try
         redirect_stdout(tmp_io) do
             run_benchmarks()
         end
@@ -32,9 +32,11 @@ function main()
         # stale: replace any existing "(...)" annotation after the suite title,
         # or append one if absent.
         stamp = environment_stamp()
-        report = replace(report,
+        report = replace(
+            report,
             r"GAM\.jl vs R Benchmark Suite(  \([^)]*\))?" =>
-                "GAM.jl vs R Benchmark Suite  $(stamp)"; count = 1)
+                "GAM.jl vs R Benchmark Suite  $(stamp)"; count = 1
+        )
         write(out_path, report)
         print(report)
         println("\nWrote benchmark snapshot to $(out_path)")

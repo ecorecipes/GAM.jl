@@ -20,7 +20,7 @@
         @test !exact2
         @test length(xu2) <= 50
         @test maximum(i -> abs(xu2[k2[i]] - xc[i]), eachindex(xc)) <=
-              (maximum(xc) - minimum(xc)) / (50 - 1)   # within half a grid step
+            (maximum(xc) - minimum(xc)) / (50 - 1)   # within half a grid step
         @test extrema(k2)[1] >= 1
         @test extrema(k2)[2] <= length(xu2)
 
@@ -51,8 +51,10 @@
         x2 = b(rand(rng_e, n))
         y = sin.(2π .* x1) .+ 0.5 .* x2 .+ 0.3 .* randn(rng_e, n)
         df = DataFrame(x1 = x1, x2 = x2, y = y)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 20, bs = :cr), GAM.s(:x2; k = 20, bs = :cr)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 20, bs = :cr), GAM.s(:x2; k = 20, bs = :cr)]
+        )
 
         md = bam(gf, df)
         mk = bam(gf, df; discrete = true)
@@ -83,10 +85,10 @@
         # deviance tolerances are therefore ten times the stopping tolerance,
         # not twice one machine's measurement.
         relc = maximum(abs.(coef(md) .- coef(mk))) / maximum(abs.(coef(md)))
-        @test relc < 1e-6
-        @test maximum(abs.(fitted(md) .- fitted(mk))) < 1e-6
-        @test abs(md.edf_total - mk.edf_total) < 1e-4
-        @test abs(md.deviance_val - mk.deviance_val) < 1e-5
+        @test relc < 1.0e-6
+        @test maximum(abs.(fitted(md) .- fitted(mk))) < 1.0e-6
+        @test abs(md.edf_total - mk.edf_total) < 1.0e-4
+        @test abs(md.deviance_val - mk.deviance_val) < 1.0e-5
     end
 
     # ------------------------------------------------------------------
@@ -99,8 +101,10 @@
         x2 = round.(rand(rng_k, n) .* 99) ./ 99
         y = sin.(2π .* x1) .+ x2 .+ 0.2 .* randn(rng_k, n)
         df = DataFrame(x1 = x1, x2 = x2, y = y)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 12, bs = :cr), GAM.s(:x2; k = 12, bs = :cr)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 12, bs = :cr), GAM.s(:x2; k = 12, bs = :cr)]
+        )
         _, X, _, sm, _ = GAM.setup_gam(gf, df)
 
         Dd = GAM.bam_design(X)
@@ -118,30 +122,32 @@
 
         e1 = zeros(n); e2 = zeros(n)
         GAM.mul_eta!(e1, Dd, beta); GAM.mul_eta!(e2, Dk, beta)
-        @test maximum(abs.(e1 .- e2)) < 1e-10 * maximum(abs.(e1))
+        @test maximum(abs.(e1 .- e2)) < 1.0e-10 * maximum(abs.(e1))
 
         A1 = zeros(p, p); A2 = zeros(p, p)
         GAM.accumulate_XtWX!(A1, Dd, w); GAM.accumulate_XtWX!(A2, Dk, w)
-        @test maximum(abs.(A1 .- A2)) < 1e-9 * maximum(abs.(A1))
+        @test maximum(abs.(A1 .- A2)) < 1.0e-9 * maximum(abs.(A1))
         @test issymmetric(round.(A2; digits = 10))
 
         B1 = zeros(p, p); B2 = zeros(p, p)
         b1 = zeros(p); b2 = zeros(p)
         GAM.accumulate_XtWX_XtWz!(B1, b1, Dd, w, z)
         GAM.accumulate_XtWX_XtWz!(B2, b2, Dk, w, z)
-        @test maximum(abs.(B1 .- B2)) < 1e-9 * maximum(abs.(B1))
-        @test maximum(abs.(b1 .- b2)) < 1e-9 * maximum(abs.(b1))
+        @test maximum(abs.(B1 .- B2)) < 1.0e-9 * maximum(abs.(B1))
+        @test maximum(abs.(b1 .- b2)) < 1.0e-9 * maximum(abs.(b1))
 
         # `hat_diag` is O(n*p^2) either way, but must still be right — the
         # discrete path gathers rows a chunk at a time rather than holding X.
-        S = GAM.total_penalty(GAM.setup_penalties(sm, 1),
-            GAM.setup_penalties(sm, 1).sp, p)
+        S = GAM.total_penalty(
+            GAM.setup_penalties(sm, 1),
+            GAM.setup_penalties(sm, 1).sp, p
+        )
         Ach = cholesky(Symmetric(B1 .+ S))
         f1 = GAM.design_finalize(Dd, w, B1, Ach)
         f2 = GAM.design_finalize(Dk, w, B2, Ach)
-        @test maximum(abs.(f1[1] .- f2[1])) < 1e-9
+        @test maximum(abs.(f1[1] .- f2[1])) < 1.0e-9
         @test length(f2[2]) == n
-        @test maximum(abs.(f1[2] .- f2[2])) < 1e-8
+        @test maximum(abs.(f1[2] .- f2[2])) < 1.0e-8
         # ...and may be declined, as on the Gaussian fast path.
         @test isempty(GAM.design_finalize(Dk, w, B2, Ach; compute_hat_diag = false)[2])
     end
@@ -170,8 +176,10 @@
         # accumulation. This assertion previously pinned the opposite, when
         # tensors were out of scope. See test_discrete_tensor.jl for the
         # structural precondition and the kernel parity checks.
-        gft = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.te(:x1, :x2; k = 4, bs = [:cr, :cr])])
+        gft = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.te(:x1, :x2; k = 4, bs = [:cr, :cr])]
+        )
         _, Xt, _, smt, _ = GAM.setup_gam(gft, df)
         Dt = GAM.bam_design(Xt, smt, df, true)
         @test Dt isa GAM.DiscreteDesign
@@ -179,8 +187,10 @@
         @test isempty(Dt.blocks)
 
         # A `by=` smooth is skipped, but a plain 1-D sibling is still taken.
-        gfb = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 8, bs = :cr, by = :by)])
+        gfb = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 8, bs = :cr, by = :by)]
+        )
         _, Xb, _, smb, _ = GAM.setup_gam(gfb, df)
         Db = GAM.bam_design(Xb, smb, df, true)
         @test Db isa GAM.DiscreteDesign
@@ -191,7 +201,7 @@
         # every discretised covariate here is exactly representable.
         mdb = bam(gfb, df)
         mkb = bam(gfb, df; discrete = true)
-        @test maximum(abs.(fitted(mdb) .- fitted(mkb))) < 1e-8
+        @test maximum(abs.(fitted(mdb) .- fitted(mkb))) < 1.0e-8
     end
 
     # ------------------------------------------------------------------
@@ -206,22 +216,27 @@
         x2 = rand(rng_c, n)
         y = sin.(2π .* x1) .+ x2 .^ 2 .+ 0.3 .* randn(rng_c, n)
         df = DataFrame(x1 = x1, x2 = x2, y = y)
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 20, bs = :cr), GAM.s(:x2; k = 20, bs = :cr)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 20, bs = :cr), GAM.s(:x2; k = 20, bs = :cr)]
+        )
 
         md = bam(gf, df)
         mk = bam(gf, df; discrete = true)
         rngf = maximum(fitted(md)) - minimum(fitted(md))
 
-        @test !all(blk -> blk.exact, GAM.bam_design(
-            GAM.setup_gam(gf, df)[2], GAM.setup_gam(gf, df)[4], df, true).blocks)
-        @test maximum(abs.(fitted(md) .- fitted(mk))) / rngf < 3e-3
-        @test abs(md.edf_total - mk.edf_total) / md.edf_total < 1e-3
+        @test !all(
+            blk -> blk.exact, GAM.bam_design(
+                GAM.setup_gam(gf, df)[2], GAM.setup_gam(gf, df)[4], df, true
+            ).blocks
+        )
+        @test maximum(abs.(fitted(md) .- fitted(mk))) / rngf < 3.0e-3
+        @test abs(md.edf_total - mk.edf_total) / md.edf_total < 1.0e-3
 
         # A coarser grid is a worse approximation — the knob does something.
         mc = bam(gf, df; discrete = 40)
         @test maximum(abs.(fitted(md) .- fitted(mc))) >
-              maximum(abs.(fitted(md) .- fitted(mk)))
+            maximum(abs.(fitted(md) .- fitted(mk)))
     end
 
     # ------------------------------------------------------------------
@@ -257,8 +272,10 @@
         df = DataFrame(x = x, y = sin.(2π .* x) .+ 0.3 .* randn(rng_r, m * rep))
 
         for bs in (:tp, :cr, :ps, :bs, :cc)
-            gf = GAM.GamFormula(:y, Symbol[], true,
-                GAM.SmoothSpec[GAM.s(:x; k = 12, bs = bs)])
+            gf = GAM.GamFormula(
+                :y, Symbol[], true,
+                GAM.SmoothSpec[GAM.s(:x; k = 12, bs = bs)]
+            )
             _, Xd, _, smd, _ = GAM.setup_gam(gf, df)
             _, Xr, _, smr, _ = GAM.setup_gam_discrete(gf, df, 1000)
 
@@ -267,12 +284,12 @@
             # and re-added, so a minority of entries differ by one ulp
             # (measured max|Δ| 5.6e-17, 110/120 bitwise equal).
             @test length(smd[1].knots) == length(smr[1].knots)
-            @test maximum(abs, smd[1].knots .- smr[1].knots) < 1e-14
+            @test maximum(abs, smd[1].knots .- smr[1].knots) < 1.0e-14
 
             @test size(Xr) == size(Xd)
-            @test maximum(abs, Xd .- Xr) / maximum(abs, Xd) < 1e-11
+            @test maximum(abs, Xd .- Xr) / maximum(abs, Xd) < 1.0e-11
             @test maximum(abs, smd[1].S[1] .- smr[1].S[1]) /
-                  maximum(abs, smd[1].S[1]) < 1e-11
+                maximum(abs, smd[1].S[1]) < 1.0e-11
             # sm.X stays REDUCED — one row per unique covariate value — with
             # `rowmap` carrying the expansion. Re-expanding here used to cost a
             # second full copy of every block (116.0 MiB against 117.5 for
@@ -284,7 +301,7 @@
             # `setup_gam_discrete` wrote into the model matrix (bitwise: same
             # source, same gather, so any drift would be a scatter bug).
             @test GAM.smooth_matrix(smr[1]) ==
-                  Xr[:, smr[1].first_para:smr[1].last_para]
+                Xr[:, smr[1].first_para:smr[1].last_para]
         end
     end
 
@@ -306,18 +323,22 @@
 
         sm_full = GAM.smooth_construct(spec, t)
         @test length(sm_full.knots) == length(sm_red.knots)
-        @test maximum(abs, sm_full.knots .- sm_red.knots) < 1e-14
+        @test maximum(abs, sm_full.knots .- sm_red.knots) < 1.0e-14
     end
 
     @testset "side constraints fall back to dense construction" begin
         # Smooths sharing a covariate trigger `side_constrain!`, which needs
         # the n-row blocks, so reduced construction must not be attempted.
-        shared = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 8), GAM.s(:x, :z; k = 16)])
+        shared = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 8), GAM.s(:x, :z; k = 16)]
+        )
         @test GAM._smooths_share_variables(shared.smooth_specs)
 
-        ns = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x; k = 8), GAM.s(:z; k = 8)])
+        ns = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x; k = 8), GAM.s(:z; k = 8)]
+        )
         @test !GAM._smooths_share_variables(ns.smooth_specs)
 
         rng_s = StableRNG(21)
@@ -355,15 +376,21 @@
         rng_pb = StableRNG(31)
         n = 400
         xpb = round.(rand(rng_pb, n) .* 30) ./ 30   # 31 unique values: lossless binning
-        dfpb = DataFrame(x = xpb,
-            y = sin.(2π .* xpb) .+ 0.25 .* randn(rng_pb, n))
+        dfpb = DataFrame(
+            x = xpb,
+            y = sin.(2π .* xpb) .+ 0.25 .* randn(rng_pb, n)
+        )
 
         # Bases needing special data/fitters, excluded with reasons:
         #   multi-covariate or non-Real inputs: :re :fs :sz :mrf :sos :so :spde
         #   SCAM shape-constrained (scam() only): :sc :scad :mpi :mpd :cv :cx
         #                                         :micx :micv :mdcx :mdcv
-        excluded = Set([:re, :fs, :sz, :mrf, :sos, :so, :spde,
-            :sc, :scad, :mpi, :mpd, :cv, :cx, :micx, :micv, :mdcx, :mdcv])
+        excluded = Set(
+            [
+                :re, :fs, :sz, :mrf, :sos, :so, :spde,
+                :sc, :scad, :mpi, :mpd, :cv, :cx, :micx, :micv, :mdcx, :mdcv,
+            ]
+        )
         # The whitelist as of this writing; a basis moving buckets without
         # this test being updated is exactly the silent change to catch.
         expect_reduced = Set([:tp, :ts, :cr, :cs, :cc, :ps, :cps, :bs])
@@ -371,8 +398,10 @@
         probed = 0
         for bsym in sort!(collect(keys(GAM.BASIS_TYPES)))
             bsym in excluded && continue
-            gfb = GAM.GamFormula(:y, Symbol[], true,
-                GAM.SmoothSpec[GAM.s(:x; k = 10, bs = bsym, sp = 0.9)])
+            gfb = GAM.GamFormula(
+                :y, Symbol[], true,
+                GAM.SmoothSpec[GAM.s(:x; k = 10, bs = bsym, sp = 0.9)]
+            )
             md = bam(gfb, dfpb; discrete = false)
             mq = bam(gfb, dfpb; discrete = true)
             probed += 1
@@ -380,20 +409,23 @@
             # Same model in both modes: identical coefficient count …
             @test length(coef(mq)) == length(coef(md))
             # … and fitted parity regardless of bucket.
-            @test maximum(abs.(fitted(mq) .- fitted(md))) < 1e-8
+            @test maximum(abs.(fitted(mq) .- fitted(md))) < 1.0e-8
 
             red = any(GAM.is_reduced(s) for s in mq.smooths)
             if bsym in expect_reduced
                 @test red                      # silent demotion caught here
-                @test maximum(abs.(coef(mq) .- coef(md))) < 1e-10
+                @test maximum(abs.(coef(mq) .- coef(md))) < 1.0e-10
             else
                 @test !red                     # silent promotion caught here
             end
         end
         # Guard the guard: if registration changes, the loop must still have
         # probed every non-excluded basis, and every whitelisted one.
-        @test probed == length(keys(GAM.BASIS_TYPES)) - length(intersect(
-            excluded, keys(GAM.BASIS_TYPES)))
+        @test probed == length(keys(GAM.BASIS_TYPES)) - length(
+            intersect(
+                excluded, keys(GAM.BASIS_TYPES)
+            )
+        )
         @test issubset(expect_reduced, keys(GAM.BASIS_TYPES))
     end
 end

@@ -88,9 +88,12 @@ function _gp_cor_mgcv(e::Float64, gptype::Int, kappa::Float64)
         ee = exp(-e)
         return ee + (e * ee) * (1.0 + 0.4e + e^2 / 15.0)
     else
-        throw(ArgumentError(
-            "GP correlation type $gptype is not one of mgcv's 1..5 " *
-            "(1 spherical, 2 power exponential, 3/4/5 Matérn κ = 1.5/2.5/3.5)"))
+        throw(
+            ArgumentError(
+                "GP correlation type $gptype is not one of mgcv's 1..5 " *
+                    "(1 spherical, 2 power exponential, 3/4/5 Matérn κ = 1.5/2.5/3.5)"
+            )
+        )
     end
 end
 
@@ -119,20 +122,25 @@ function _gp_correlation(d::Float64, corfun::Symbol, params::Vector{Float64})
         p = isempty(params) ? 1.5 : params[1]
         return exp(-d^p)
     else
-        throw(ArgumentError(
-            "Unknown GP correlation function :$corfun; valid options are " *
-            ":matern32, :mgcv_m32, :matern52, :exponential, :gaussian/:sqexp, " *
-            ":power_exp. mgcv's own families are selected with `m` instead " *
-            "(see the `bs=:gp` docstring)."))
+        throw(
+            ArgumentError(
+                "Unknown GP correlation function :$corfun; valid options are " *
+                    ":matern32, :mgcv_m32, :matern52, :exponential, :gaussian/:sqexp, " *
+                    ":power_exp. mgcv's own families are selected with `m` instead " *
+                    "(see the `bs=:gp` docstring)."
+            )
+        )
     end
 end
 
 # Dispatch a single scaled distance through whichever correlation the cache
 # resolved at construction time.
-@inline function _gp_eval(e::Float64, gptype::Int, kappa::Float64,
-                          corfun::Symbol, params::Vector{Float64})
+@inline function _gp_eval(
+        e::Float64, gptype::Int, kappa::Float64,
+        corfun::Symbol, params::Vector{Float64}
+    )
     return corfun === :mgcv ? _gp_cor_mgcv(e, gptype, kappa) :
-           _gp_correlation(e, corfun, params)
+        _gp_correlation(e, corfun, params)
 end
 
 """
@@ -152,8 +160,11 @@ by `test/test_gp_parity.jl`.
 function _gp_dist(X::AbstractMatrix{Float64}, K::AbstractMatrix{Float64})
     n, d = size(X)
     nk = size(K, 1)
-    size(K, 2) == d || throw(DimensionMismatch(
-        "GP: evaluation points have $d columns but knots have $(size(K, 2))"))
+    size(K, 2) == d || throw(
+        DimensionMismatch(
+            "GP: evaluation points have $d columns but knots have $(size(K, 2))"
+        )
+    )
     D = Matrix{Float64}(undef, n, nk)
     if d == 1
         @inbounds for j in 1:nk
@@ -185,9 +196,11 @@ correlations between evaluation points and knots, with Euclidean distances
 divided by `rho`. `X` and `knots` are row-per-point matrices, so this works in
 any dimension.
 """
-function _gp_E(X::AbstractMatrix{Float64}, knots::AbstractMatrix{Float64},
-               rho::Float64, gptype::Int, kappa::Float64,
-               corfun::Symbol, params::Vector{Float64})
+function _gp_E(
+        X::AbstractMatrix{Float64}, knots::AbstractMatrix{Float64},
+        rho::Float64, gptype::Int, kappa::Float64,
+        corfun::Symbol, params::Vector{Float64}
+    )
     D = _gp_dist(X, knots)
     @inbounds for i in eachindex(D)
         D[i] = _gp_eval(D[i] / rho, gptype, kappa, corfun, params)
@@ -224,8 +237,11 @@ function _gp_model_matrix(x_raw::AbstractMatrix{Float64}, c::GPPredictCache)
     # in smooth.construct.gp.smooth.spec and Predict.matrix.gp.smooth). Doing
     # it here rather than at the call sites means prediction cannot forget it.
     n, d = size(x_raw)
-    d == length(c.shift) || throw(DimensionMismatch(
-        "GP smooth was built on $(length(c.shift)) covariate(s) but $d supplied"))
+    d == length(c.shift) || throw(
+        DimensionMismatch(
+            "GP smooth was built on $(length(c.shift)) covariate(s) but $d supplied"
+        )
+    )
     xs = Matrix{Float64}(undef, n, d)
     @inbounds for col in 1:d, i in 1:n
         xs[i, col] = x_raw[i, col] - c.shift[col]
@@ -259,8 +275,11 @@ function _gp_covariate_matrix(vars::Vector{Symbol}, data)
     X[:, 1] .= col1
     @inbounds for c in 2:d
         colc = Float64.(Tables.getcolumn(data, vars[c]))
-        length(colc) == n || throw(ArgumentError(
-            "arguments of GP smooth are not the same length"))
+        length(colc) == n || throw(
+            ArgumentError(
+                "arguments of GP smooth are not the same length"
+            )
+        )
         X[:, c] .= colc
     end
     return X
@@ -353,10 +372,13 @@ function _smooth_construct(::GPSmooth, spec::SmoothSpec, data, user_knots)
     end
     nu = size(xu, 1)
     if user_knots === nothing
-        nu >= spec.k || throw(ArgumentError(
-            "s($label) has fewer unique covariate combinations ($nu) " *
-            "than the basis dimension k=$(spec.k); reduce k (mgcv raises the " *
-            "same error)"))
+        nu >= spec.k || throw(
+            ArgumentError(
+                "s($label) has fewer unique covariate combinations ($nu) " *
+                    "than the basis dimension k=$(spec.k); reduce k (mgcv raises the " *
+                    "same error)"
+            )
+        )
     end
 
     # --- correlation definition, resolved once ------------------------------
@@ -367,21 +389,30 @@ function _smooth_construct(::GPSmooth, spec::SmoothSpec, data, user_knots)
     gptype = abs(m_raw)
     kappa = Float64(get(spec.xt, :kappa, 1.0))::Float64
     if corfun === :mgcv
-        (1 <= gptype <= 5) || throw(ArgumentError(
-            "s($label, bs=:gp, m=$m_raw): |m| must be 1..5 (mgcv's gpE types); " *
-            "a negative m selects the stationary variant"))
-        (0 < kappa <= 2) || throw(ArgumentError(
-            "s($label, bs=:gp): xt[:kappa] must satisfy 0 < kappa <= 2 " *
-            "(mgcv: \"incorrect arguments to GP smoother\")"))
+        (1 <= gptype <= 5) || throw(
+            ArgumentError(
+                "s($label, bs=:gp, m=$m_raw): |m| must be 1..5 (mgcv's gpE types); " *
+                    "a negative m selects the stationary variant"
+            )
+        )
+        (0 < kappa <= 2) || throw(
+            ArgumentError(
+                "s($label, bs=:gp): xt[:kappa] must satisfy 0 < kappa <= 2 " *
+                    "(mgcv: \"incorrect arguments to GP smoother\")"
+            )
+        )
     end
 
     # --- knots: unique covariate combinations, capped at max.knots ---------
     max_knots = Int(get(spec.xt, :max_knots, 2000))::Int
     local knots::Matrix{Float64}
     if user_knots !== nothing
-        d == 1 || throw(ArgumentError(
-            "s($label, bs=:gp): user-supplied knots are only supported for " *
-            "1-D GP smooths; omit `knots` for a $(d)-D term"))
+        d == 1 || throw(
+            ArgumentError(
+                "s($label, bs=:gp): user-supplied knots are only supported for " *
+                    "1-D GP smooths; omit `knots` for a $(d)-D term"
+            )
+        )
         knots = reshape(sort(Float64.(user_knots)), :, 1)
     elseif n > max_knots && nu > max_knots
         # mgcv samples `max.knots` of the unique combinations under a fixed
@@ -429,9 +460,12 @@ function _smooth_construct(::GPSmooth, spec::SmoothSpec, data, user_knots)
     null_dim = stationary ? 1 : d + 1
     bs_dim = spec.k
     if bs_dim < null_dim + 1
-        throw(ArgumentError(
-            "s($label, bs=:gp): k=$bs_dim is below the minimum $(null_dim + 1) " *
-            "for this null space (mgcv resets to ncol(knt)+2 with a warning)"))
+        throw(
+            ArgumentError(
+                "s($label, bs=:gp): k=$bs_dim is below the minimum $(null_dim + 1) " *
+                    "for this null space (mgcv resets to ncol(knt)+2 with a warning)"
+            )
+        )
     end
     kE = bs_dim - null_dim                 # penalized (eigen) columns
 
@@ -454,15 +488,20 @@ function _smooth_construct(::GPSmooth, spec::SmoothSpec, data, user_knots)
         # mgcv's `else` branch: no point eigen-reducing, so U is the identity
         # and the penalty is E itself. That is only dimensionally consistent
         # when the penalized block is exactly the knot count.
-        kE == nk || throw(ArgumentError(
-            "s($label, bs=:gp): k=$bs_dim needs $kE penalized columns but only " *
-            "$nk knots are available; reduce k or supply more knots"))
+        kE == nk || throw(
+            ArgumentError(
+                "s($label, bs=:gp): k=$bs_dim needs $kE penalized columns but only " *
+                    "$nk knots are available; reduce k or supply more knots"
+            )
+        )
         UZ = Matrix{Float64}(I, nk, nk)
         S[1:nk, 1:nk] .= Esym
     end
 
-    cache = GPPredictCache(shift, kc, UZ, gptype, rho, kappa,
-                           stationary, corfun, params)
+    cache = GPPredictCache(
+        shift, kc, UZ, gptype, rho, kappa,
+        stationary, corfun, params
+    )
     X = _gp_model_matrix(Xr, cache)
 
     penalties = Matrix{Float64}[Matrix(Symmetric(S))]
@@ -490,9 +529,12 @@ function _predict_matrix(::GPSmooth, smooth::ConstructedSmooth, newdata)
     x_new = _gp_covariate_matrix(smooth.spec.term_vars, newdata)
 
     cache = smooth.predict_cache
-    cache isa GPPredictCache || throw(ArgumentError(
-        "GP smooth $(smooth.spec.label) has no prediction cache; the basis " *
-        "cannot be rebuilt without the correlation definition fixed at fit time"))
+    cache isa GPPredictCache || throw(
+        ArgumentError(
+            "GP smooth $(smooth.spec.label) has no prediction cache; the basis " *
+                "cannot be rebuilt without the correlation definition fixed at fit time"
+        )
+    )
 
     X_new = _gp_model_matrix(x_new, cache)
 

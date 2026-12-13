@@ -28,20 +28,24 @@
         θ_true = 2.0
         x = rand(_rng, n)
         μ = exp.(2.5 .+ 0.9 .* sin.(2π .* x))
-        y_nb = [rand(_rng, NegativeBinomial(θ_true, θ_true / (θ_true + m)))
-                for m in μ]
+        y_nb = [
+            rand(_rng, NegativeBinomial(θ_true, θ_true / (θ_true + m)))
+                for m in μ
+        ]
         df = DataFrame(x = x, y = Float64.(y_nb))
         f = GAM.@formulak(y ~ s(x, k = 15, bs = :cr))
 
         m_plain = gam(f, df; family = NegBinFamily(), link = LogLink())
-        m_off = gam(f, df; family = NegBinFamily(), link = LogLink(),
-            offset = fill(1.0, n))
+        m_off = gam(
+            f, df; family = NegBinFamily(), link = LogLink(),
+            offset = fill(1.0, n)
+        )
 
         # The headline assertion: a constant offset must not move theta.
         # Tolerance is 1e-3 relative — far tighter than the 45% error the bug
         # produced, and loose enough for the alternating theta/beta scheme,
         # which lands within ~2e-5 relative here.
-        @test isapprox(m_plain.family.theta, m_off.family.theta; rtol = 1e-3)
+        @test isapprox(m_plain.family.theta, m_off.family.theta; rtol = 1.0e-3)
         # And theta is still near the simulation truth, so the test fails if a
         # future change makes BOTH wrong in the same way.
         @test isapprox(m_plain.family.theta, θ_true; rtol = 0.15)
@@ -51,40 +55,54 @@
         # near machine precision — this separates "the fit handles offsets"
         # from "the reported extra parameter survives".
         θ̂ = m_plain.family.theta
-        m2 = gam(f, df;
+        m2 = gam(
+            f, df;
             family = NegBinFamily(theta = θ̂, estimate_theta = false),
-            link = LogLink())
-        m3 = gam(f, df;
+            link = LogLink()
+        )
+        m3 = gam(
+            f, df;
             family = NegBinFamily(theta = θ̂, estimate_theta = false),
-            link = LogLink(), offset = fill(1.0, n))
+            link = LogLink(), offset = fill(1.0, n)
+        )
         # Measured 7.0e-6 here; 1e-4 leaves room for optimizer wobble while
         # staying three orders below the 0.37% that a mis-estimated theta
         # induces through the smoothing-parameter selection.
         @test maximum(abs.(fitted(m2) .- fitted(m3))) /
-              maximum(fitted(m2)) < 1e-4
+            maximum(fitted(m2)) < 1.0e-4
 
         # Same defect class, other families: the null fit mutated whichever
         # extra parameter the family carries, so Tweedie p and Beta phi were
         # equally exposed even though only NB was reported.
         y_tw = [rand(_rng, Poisson(m / 3)) * 3.0 for m in μ]
         df_tw = DataFrame(x = x, y = y_tw)
-        t_plain = gam(f, df_tw;
-            family = TweedieFamily(p = 1.5, estimate_p = true), link = LogLink())
-        t_off = gam(f, df_tw;
+        t_plain = gam(
+            f, df_tw;
+            family = TweedieFamily(p = 1.5, estimate_p = true), link = LogLink()
+        )
+        t_off = gam(
+            f, df_tw;
             family = TweedieFamily(p = 1.5, estimate_p = true), link = LogLink(),
-            offset = fill(1.0, n))
-        @test isapprox(t_plain.family.p, t_off.family.p; rtol = 1e-3)
+            offset = fill(1.0, n)
+        )
+        @test isapprox(t_plain.family.p, t_off.family.p; rtol = 1.0e-3)
 
         u = rand(_rng, n)
         ηb = 0.4 .* sin.(2π .* x)
         μb = 1.0 ./ (1.0 .+ exp.(-ηb))
         φ_true = 12.0
-        y_b = [clamp(rand(_rng, Beta(m * φ_true, (1 - m) * φ_true)),
-                     1e-6, 1 - 1e-6) for m in μb]
+        y_b = [
+            clamp(
+                rand(_rng, Beta(m * φ_true, (1 - m) * φ_true)),
+                1.0e-6, 1 - 1.0e-6
+            ) for m in μb
+        ]
         df_b = DataFrame(x = x, y = y_b)
         b_plain = gam(f, df_b; family = BetaFamily(), link = LogitLink())
-        b_off = gam(f, df_b; family = BetaFamily(), link = LogitLink(),
-            offset = fill(0.5, n))
+        b_off = gam(
+            f, df_b; family = BetaFamily(), link = LogitLink(),
+            offset = fill(0.5, n)
+        )
         # Beta's phi is the least well-determined of the three, so the band is
         # wider — but it is measured, not guessed: on this data the bug gave a
         # 19.9% discrepancy and the fix leaves 1.2%, so 3% fails loudly if the
@@ -110,16 +128,24 @@
         y = sin.(2π .* x) .+ 0.4 .* randn(_rng, n)
         df = DataFrame(x = x, z = z, y = y)
 
-        m_ts = gam(GAM.@formulak(y ~ s(x, k = 15, bs = :ts) +
-                                     s(z, k = 15, bs = :ts)), df)
-        m_cs = gam(GAM.@formulak(y ~ s(x, k = 15, bs = :cs) +
-                                     s(z, k = 15, bs = :cs)), df)
+        m_ts = gam(
+            GAM.@formulak(
+                y ~ s(x, k = 15, bs = :ts) +
+                    s(z, k = 15, bs = :ts)
+            ), df
+        )
+        m_cs = gam(
+            GAM.@formulak(
+                y ~ s(x, k = 15, bs = :cs) +
+                    s(z, k = 15, bs = :cs)
+            ), df
+        )
 
         # The irrelevant term is shrunk essentially to nothing. Before the
         # bound was raised, `:cs` stalled at edf = 0.286 — 5000x larger than
         # the 5e-5 it reaches now, and visibly a term still in the model.
-        @test edf(m_ts)[2] < 1e-3
-        @test edf(m_cs)[2] < 1e-3
+        @test edf(m_ts)[2] < 1.0e-3
+        @test edf(m_cs)[2] < 1.0e-3
         # ...while the real term keeps its structure, so the test fails if a
         # future change simply shrinks everything.
         @test edf(m_ts)[1] > 5.0
@@ -130,8 +156,12 @@
         # irrelevant covariate survives however large lambda grows. This is
         # the contrast that makes the shrinkage bases worth having, and it
         # guards against "fixing" shrinkage by over-penalizing everything.
-        m_tp = gam(GAM.@formulak(y ~ s(x, k = 15, bs = :tp) +
-                                     s(z, k = 15, bs = :tp)), df)
+        m_tp = gam(
+            GAM.@formulak(
+                y ~ s(x, k = 15, bs = :tp) +
+                    s(z, k = 15, bs = :tp)
+            ), df
+        )
         @test edf(m_tp)[2] > 0.9
 
         # The bound itself is shared by every optimizer, so it cannot drift
@@ -172,7 +202,7 @@
         # --- factor by: one curve per level, grid repeated per level
         amp = Dict("a" => 2.0, "b" => 1.0, "c" => 0.3)
         y_fac = [amp[g[i]] * sin(2π * x[i]) for i in 1:n] .+
-                0.2 .* randn(_rng, n)
+            0.2 .* randn(_rng, n)
         df_fac = DataFrame(x = x, g = g, y = y_fac)
         m_fac = gam(GAM.@formulak(y ~ g + s(x, k = 10, by = g)), df_fac)
 
@@ -220,13 +250,15 @@
         m_auto = gam(GAM.@formulak(y ~ s(week, k = 10, bs = :cc)), df)
         p_auto = predict(m_auto, nd)
         # The bug: period taken from the data range (0..51), so the ends miss.
-        @test abs(p_auto[1] - p_auto[2]) > 1e-3
+        @test abs(p_auto[1] - p_auto[2]) > 1.0e-3
 
-        m_kn = gam(GAM.@formulak(y ~ s(week, k = 10, bs = :cc)), df;
-            knots = Dict(:week => [0.0, 52.0]))
+        m_kn = gam(
+            GAM.@formulak(y ~ s(week, k = 10, bs = :cc)), df;
+            knots = Dict(:week => [0.0, 52.0])
+        )
         p_kn = predict(m_kn, nd)
         # With the period set, the wrap is exact by construction.
-        @test abs(p_kn[1] - p_kn[2]) < 1e-10
+        @test abs(p_kn[1] - p_kn[2]) < 1.0e-10
 
         # Two knots on a cyclic basis are the PERIOD ENDPOINTS (mgcv's
         # convention) and the interior is filled in — the basis keeps its
@@ -236,10 +268,12 @@
         # Validation of the mapping itself.
         @test_throws ArgumentError gam(
             GAM.@formulak(y ~ s(week, k = 10, bs = :cc)), df;
-            knots = Dict(:week => [52.0, 0.0]))     # not sorted
+            knots = Dict(:week => [52.0, 0.0])
+        )     # not sorted
         @test_throws ArgumentError gam(
             GAM.@formulak(y ~ s(week, k = 10, bs = :cc)), df;
-            knots = Dict(:week => [26.0]))          # too few
+            knots = Dict(:week => [26.0])
+        )          # too few
     end
 
     # ------------------------------------------------------------------
@@ -253,7 +287,7 @@
         for f in (GAM.s, GAM.te, GAM.ti, GAM.t2)
             err = try
                 f === GAM.s ? f(:x; bs = :bs, m = [3, 2]) :
-                              f(:x, :z; bs = :cr, m = [3, 2])
+                    f(:x, :z; bs = :cr, m = [3, 2])
                 nothing
             catch e
                 e

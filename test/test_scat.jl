@@ -7,9 +7,9 @@ using LinearAlgebra
 using ForwardDiff
 using StatsAPI: fitted, coef, predict
 using GAM: ScatFamily, scat_Dd, _scat_loglik, _deviance, _deviance_residuals,
-           _variance, _dvariance_scalar_mu, _has_Dd, _estimates_scale,
-           _default_link, _initialize_mu, _null_deviance, _preinitialize!,
-           _use_expected_information, estimate_theta!
+    _variance, _dvariance_scalar_mu, _has_Dd, _estimates_scale,
+    _default_link, _initialize_mu, _null_deviance, _preinitialize!,
+    _use_expected_information, estimate_theta!
 
 # Unit deviance exactly as mgcv's scat()$dev.resids defines it. Every
 # derivative in `scat_Dd` is checked against automatic differentiation of this
@@ -39,23 +39,26 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
                 d1(m) = ForwardDiff.derivative(g, m)
                 d2(m) = ForwardDiff.derivative(d1, m)
 
-                @test ForwardDiff.derivative(g, mu[i]) ≈ dd[:Dmu][i] rtol = 1e-9
-                @test d2(mu[i]) ≈ dd[:Dmu2][i] rtol = 1e-8
-                @test ForwardDiff.derivative(d2, mu[i]) ≈ dd[:Dmu3][i] rtol = 1e-8
+                @test ForwardDiff.derivative(g, mu[i]) ≈ dd[:Dmu][i] rtol = 1.0e-9
+                @test d2(mu[i]) ≈ dd[:Dmu2][i] rtol = 1.0e-8
+                @test ForwardDiff.derivative(d2, mu[i]) ≈ dd[:Dmu3][i] rtol = 1.0e-8
 
                 # Derivatives w.r.t. the internal parameters θ = (log(ν-min_df), log σ)
                 hθ(θ) = _scat_unit_dev(y[i], mu[i], wt[i], exp(θ[1]) + min_df, exp(θ[2]))
-                @test ForwardDiff.gradient(hθ, θ0) ≈ dd[:Dth][i, :] rtol = 1e-8
+                @test ForwardDiff.gradient(hθ, θ0) ≈ dd[:Dth][i, :] rtol = 1.0e-8
 
                 hμθ(θ) = ForwardDiff.derivative(
-                    m -> _scat_unit_dev(y[i], m, wt[i], exp(θ[1]) + min_df, exp(θ[2])), mu[i])
-                @test ForwardDiff.gradient(hμθ, θ0) ≈ dd[:Dmuth][i, :] rtol = 1e-8
+                    m -> _scat_unit_dev(y[i], m, wt[i], exp(θ[1]) + min_df, exp(θ[2])), mu[i]
+                )
+                @test ForwardDiff.gradient(hμθ, θ0) ≈ dd[:Dmuth][i, :] rtol = 1.0e-8
 
                 hμ2θ(θ) = ForwardDiff.derivative(
                     m -> ForwardDiff.derivative(
-                        m2 -> _scat_unit_dev(y[i], m2, wt[i], exp(θ[1]) + min_df, exp(θ[2])), m),
-                    mu[i])
-                @test ForwardDiff.gradient(hμ2θ, θ0) ≈ dd[:Dmu2th][i, :] rtol = 1e-7
+                        m2 -> _scat_unit_dev(y[i], m2, wt[i], exp(θ[1]) + min_df, exp(θ[2])), m
+                    ),
+                    mu[i]
+                )
+                @test ForwardDiff.gradient(hμ2θ, θ0) ≈ dd[:Dmu2th][i, :] rtol = 1.0e-7
             end
         end
     end
@@ -102,9 +105,9 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         f = ScatFamily(; nu = 7.0, sigma = 1.1)
         ll = _scat_loglik(f.nu, f.sigma, y, mu, wt)
         ll_sat = _scat_loglik(f.nu, f.sigma, y, y, wt)
-        @test _deviance(f, y, mu, wt) ≈ 2 * (ll_sat - ll) rtol = 1e-12
+        @test _deviance(f, y, mu, wt) ≈ 2 * (ll_sat - ll) rtol = 1.0e-12
         # Deviance residuals square (and sum) back to the deviance.
-        @test sum(abs2, _deviance_residuals(f, y, mu, wt)) ≈ _deviance(f, y, mu, wt) rtol = 1e-12
+        @test sum(abs2, _deviance_residuals(f, y, mu, wt)) ≈ _deviance(f, y, mu, wt) rtol = 1.0e-12
     end
 
     @testset "family interface registration" begin
@@ -150,7 +153,7 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         nd = _null_deviance(f, y, wt)
         @test nd <= _deviance(f, y, fill(mean(y), 200), wt)
         for m in range(minimum(y), maximum(y); length = 400)
-            @test nd <= _deviance(f, y, fill(m, 200), wt) + 1e-8
+            @test nd <= _deviance(f, y, fill(m, 200), wt) + 1.0e-8
         end
     end
 
@@ -167,14 +170,14 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         f = ScatFamily()
         _preinitialize!(f, y)
         estimate_theta!(f, y, mu, ones(n), 1.0)
-        @test f.nu ≈ ν_true rtol = 0.20
+        @test f.nu ≈ ν_true rtol = 0.2
         @test f.sigma ≈ σ_true rtol = 0.05
 
         # It must sit at a stationary point of the conditional log-likelihood.
         min_df = f.min_df
         obj(θ) = -_scat_loglik(exp(θ[1]) + min_df, exp(θ[2]), y, mu, ones(n))
         g = ForwardDiff.gradient(obj, [log(f.nu - min_df), log(f.sigma)])
-        @test maximum(abs, g) < 1e-4 * n
+        @test maximum(abs, g) < 1.0e-4 * n
 
         # Gaussian data drives ν to the large-ν (Gaussian) limit.
         yg = mu .+ 1.3 .* randn(rng, n)
@@ -225,7 +228,7 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         y[[10, 60, 120, 180, 240, 290]] .+= [8.0, -9.0, 7.0, -8.5, 9.5, -7.5]
         df = DataFrame(x = x, y = y)
 
-        m  = gam(@formula(y ~ s(x, k = 10)), df; family = ScatFamily())
+        m = gam(@formula(y ~ s(x, k = 10)), df; family = ScatFamily())
         mg = gam(@formula(y ~ s(x, k = 10)), df)
         rmse(p) = sqrt(mean(abs2, p .- ft))
 
@@ -239,7 +242,7 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         # link the P-IRLS weight is exactly clamp(Dmu2/2, eps, 1e10), so this
         # reconstructs what the fit actually used at its own solution.
         dd = scat_Dd(m.family, df.y, fitted(m), ones(n); level = 0)
-        w = clamp.(0.5 .* dd[:Dmu2], eps(), 1e10)
+        w = clamp.(0.5 .* dd[:Dmu2], eps(), 1.0e10)
         outliers = [10, 60, 120, 180, 240, 290]
         @test maximum(w[outliers]) < 0.05 * median(w)
         @test all(dd[:Dmu2][outliers] .< 0)      # past the redescending point
@@ -253,7 +256,7 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         ft = sin.(2π .* x) .+ 0.4 .* x
         df = DataFrame(x = x, y = ft .+ 0.3 .* randn(rng, n))
 
-        m  = gam(@formula(y ~ s(x, k = 10)), df; family = ScatFamily())
+        m = gam(@formula(y ~ s(x, k = 10)), df; family = ScatFamily())
         mg = gam(@formula(y ~ s(x, k = 10)), df)
         @test m.family.nu > 20.0                       # no heavy tails to find
         @test m.family.sigma ≈ 0.3 rtol = 0.25
@@ -266,8 +269,10 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         n = 200
         x = sort(rand(rng, n))
         df = DataFrame(x = x, y = sin.(2π .* x) .+ 0.3 .* randn(rng, n))
-        m = gam(@formula(y ~ s(x, k = 8)), df;
-            family = ScatFamily(; nu = 5.0, sigma = 0.4, estimate_theta = false))
+        m = gam(
+            @formula(y ~ s(x, k = 8)), df;
+            family = ScatFamily(; nu = 5.0, sigma = 0.4, estimate_theta = false)
+        )
         @test m.family.nu == 5.0
         @test m.family.sigma == 0.4
         @test m.converged
@@ -286,15 +291,17 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         t3 = [randn(rng) / sqrt(sum(abs2, randn(rng, 3)) / 3.0) for _ in 1:n]
         df = DataFrame(x = x, y = ft .+ 0.3 .* t3)
 
-        models = [gam(@formula(y ~ s(x, k = 10, sp = 0.001)), df; family = ScatFamily()),
-                  gam(@formula(y ~ s(x, k = 10, sp = 0.1)), df; family = ScatFamily()),
-                  gam(@formula(y ~ s(x, k = 10, sp = 10.0)), df; family = ScatFamily())]
+        models = [
+            gam(@formula(y ~ s(x, k = 10, sp = 0.001)), df; family = ScatFamily()),
+            gam(@formula(y ~ s(x, k = 10, sp = 0.1)), df; family = ScatFamily()),
+            gam(@formula(y ~ s(x, k = 10, sp = 10.0)), df; family = ScatFamily()),
+        ]
         for m in models
             @test m.converged
             md = m.family.min_df
             obj(θ) = -_scat_loglik(exp(θ[1]) + md, exp(θ[2]), df.y, fitted(m), ones(n))
             g = ForwardDiff.gradient(obj, [log(m.family.nu - md), log(m.family.sigma)])
-            @test maximum(abs, g) < 1e-6
+            @test maximum(abs, g) < 1.0e-6
             # Only domain sanity here — NOT recovery of the true (ν, σ). A fixed
             # *numeric* sp means different amounts of smoothing on different basis
             # parameterizations: at sp = 10 the tprs fit collapses to edf ≈ 3.7
@@ -345,7 +352,7 @@ _scat_unit_dev(yi, mui, wi, ν, σ) = wi * (ν + 1) * log1p(((yi - mui) / σ)^2 
         @test length(p) == n
         @test all(isfinite, se)
         @test all(>(0), se)
-        @test p ≈ fitted(m) rtol = 1e-8
+        @test p ≈ fitted(m) rtol = 1.0e-8
         @test sprint(show, m) isa String
     end
 end

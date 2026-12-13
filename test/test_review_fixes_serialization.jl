@@ -14,8 +14,8 @@ using LinearAlgebra
 using Serialization
 using StatsAPI: fitted, predict
 
-const RTOL_FITTED = 1e-6
-const RTOL_ROUND  = 1e-8
+const RTOL_FITTED = 1.0e-6
+const RTOL_ROUND = 1.0e-8
 
 """
 Run the two checks for a fitted model `m` against its training `df`.
@@ -23,11 +23,11 @@ Run the two checks for a fitted model `m` against its training `df`.
 old objectid-dict approach would definitely fail.
 """
 function check_serialization(name, m, df)
-    @testset "$name" begin
+    return @testset "$name" begin
         pred = predict(m, df)
         fit = fitted(m)
         @test length(pred) == length(fit)
-        @test isapprox(pred, fit; rtol = RTOL_FITTED, atol = 1e-8)
+        @test isapprox(pred, fit; rtol = RTOL_FITTED, atol = 1.0e-8)
 
         buf = IOBuffer()
         serialize(buf, m)
@@ -39,7 +39,7 @@ function check_serialization(name, m, df)
         GC.gc()
 
         pred2 = predict(m2, df)
-        @test isapprox(pred2, pred; rtol = RTOL_ROUND, atol = 1e-10)
+        @test isapprox(pred2, pred; rtol = RTOL_ROUND, atol = 1.0e-10)
     end
 end
 
@@ -107,7 +107,7 @@ end
     let
         Random.seed!(6)
         n = 200
-        lat = π/2 .* (2 .* rand(n) .- 1)
+        lat = π / 2 .* (2 .* rand(n) .- 1)
         lon = π .* (2 .* rand(n) .- 1)
         y = sin.(lat) .* cos.(lon) .+ 0.1 .* randn(n)
         df = DataFrame(lat = lat, lon = lon, y = y)
@@ -130,15 +130,15 @@ end
     let
         Random.seed!(8)
         nb = zeros(Int, 6, 6)
-        nb[1,2] = nb[2,1] = 1; nb[2,3] = nb[3,2] = 1
-        nb[4,5] = nb[5,4] = 1; nb[5,6] = nb[6,5] = 1
-        nb[1,4] = nb[4,1] = 1; nb[2,5] = nb[5,2] = 1; nb[3,6] = nb[6,3] = 1
+        nb[1, 2] = nb[2, 1] = 1; nb[2, 3] = nb[3, 2] = 1
+        nb[4, 5] = nb[5, 4] = 1; nb[5, 6] = nb[6, 5] = 1
+        nb[1, 4] = nb[4, 1] = 1; nb[2, 5] = nb[5, 2] = 1; nb[3, 6] = nb[6, 3] = 1
         n = 300
         regions = rand(1:6, n)
         effects = [0.0, 1.0, 2.0, 0.5, 1.5, 2.5]
         y = [effects[r] for r in regions] .+ 0.3 .* randn(n)
         df = DataFrame(region = regions, y = y)
-        spec = s(:region, bs = :mrf, xt = Dict{Symbol,Any}(:nb => nb))
+        spec = s(:region, bs = :mrf, xt = Dict{Symbol, Any}(:nb => nb))
         gf = GamFormula(:y, Symbol[], true, SmoothSpec[spec])
         m = gam(gf, df)
         check_serialization("mrf", m, df)
@@ -153,8 +153,14 @@ end
         y = 0.05 .+ 0.9 .* rand(n)
         z = sin.(2π .* x) .* cos.(2π .* y) .+ 0.1 .* randn(n)
         df = DataFrame(x = x, y = y, z = z)
-        m = gam(GAM.@formulak(z ~ s(x, y, bs = :so, k = 15,
-                  xt = Dict{Symbol,Any}(:bnd => bnd, :nmax => 40))), df)
+        m = gam(
+            GAM.@formulak(
+                z ~ s(
+                    x, y, bs = :so, k = 15,
+                    xt = Dict{Symbol, Any}(:bnd => bnd, :nmax => 40)
+                )
+            ), df
+        )
         check_serialization("so", m, df)
     end
 

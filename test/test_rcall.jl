@@ -27,21 +27,23 @@ Pull a fitted mgcv model's summary statistics into a NamedTuple.
 Assumes `m` is already defined in the R global environment.
 """
 function r_gam_summary(model_name::String)
-    reval("""
-    .m <- $model_name
-    .out <- list(
-        edf       = sum(.m[["edf"]]),
-        deviance  = deviance(.m),
-        scale     = .m[["scale"]],
-        sp        = .m[["sp"]],
-        coef      = coef(.m),
-        fitted    = fitted(.m),
-        resid_dev = residuals(.m, type="deviance"),
-        r2        = summary(.m)[["r.sq"]],
-        n         = nobs(.m),
-        edf_per   = .m[["edf"]]
+    reval(
+        """
+        .m <- $model_name
+        .out <- list(
+            edf       = sum(.m[["edf"]]),
+            deviance  = deviance(.m),
+            scale     = .m[["scale"]],
+            sp        = .m[["sp"]],
+            coef      = coef(.m),
+            fitted    = fitted(.m),
+            resid_dev = residuals(.m, type="deviance"),
+            r2        = summary(.m)[["r.sq"]],
+            n         = nobs(.m),
+            edf_per   = .m[["edf"]]
+        )
+        """
     )
-    """)
     out = rcopy(reval(".out"))
     return out
 end
@@ -122,9 +124,9 @@ end
         # Since the `max_knots` fix (mgcv's rule: subsample only above 2000 knots,
         # not the old rank-k Nyström fallback above max(3k, 200)) the TPRS basis
         # matches mgcv's to near machine precision on this model.
-        @test abs(m.edf_total - rs[:edf]) < 1e-4
-        @test abs(m.deviance_val - rs[:deviance]) / rs[:deviance] < 1e-6
-        @test maximum(abs.(m.fitted_values .- rs[:fitted])) < 1e-5
+        @test abs(m.edf_total - rs[:edf]) < 1.0e-4
+        @test abs(m.deviance_val - rs[:deviance]) / rs[:deviance] < 1.0e-6
+        @test maximum(abs.(m.fitted_values .- rs[:fitted])) < 1.0e-5
     end
 
     # ──────────────────────────────────────────────────────────────────────
@@ -148,9 +150,9 @@ end
         df2 = DataFrame(u = rcopy(R"u"), v = rcopy(R"v"), y = rcopy(R"y"))
         m2 = gam(@formulak(y ~ s(u, v, k = 30, bs = :tp)), df2; method = :REML)
 
-        @test abs(m2.edf_total - rs2[:edf]) < 1e-4
-        @test abs(m2.deviance_val - rs2[:deviance]) / rs2[:deviance] < 1e-6
-        @test maximum(abs.(m2.fitted_values .- rs2[:fitted])) < 1e-5
+        @test abs(m2.edf_total - rs2[:edf]) < 1.0e-4
+        @test abs(m2.deviance_val - rs2[:deviance]) / rs2[:deviance] < 1.0e-6
+        @test maximum(abs.(m2.fitted_values .- rs2[:fitted])) < 1.0e-5
     end
 
     # ──────────────────────────────────────────────────────────────────────
@@ -196,8 +198,10 @@ end
         r_y = rcopy(R"y")
 
         df = DataFrame(x1 = r_x1, x2 = r_x2, y = r_y)
-        m = gam(@formulak(y ~ s(x1, k = 12, bs = :cr) + s(x2, k = 10, bs = :cr)),
-            df; method = :REML)
+        m = gam(
+            @formulak(y ~ s(x1, k = 12, bs = :cr) + s(x2, k = 10, bs = :cr)),
+            df; method = :REML
+        )
 
         @test m.edf_total ≈ rs[:edf] atol = 0.1
         @test m.deviance_val ≈ rs[:deviance] atol = 0.1
@@ -223,8 +227,10 @@ end
         r_y = rcopy(R"as.numeric(y)")
 
         df = DataFrame(x = r_x, y = r_y)
-        m = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
-            family = Poisson(), link = LogLink(), method = :REML)
+        m = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            family = Poisson(), link = LogLink(), method = :REML
+        )
 
         @test abs(m.edf_total - rs[:edf]) < 2.0
         @test abs(m.deviance_val - rs[:deviance]) / rs[:deviance] < 0.05
@@ -249,8 +255,10 @@ end
         r_y = rcopy(R"as.numeric(y)")
 
         df = DataFrame(x = r_x, y = r_y)
-        m = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
-            family = Binomial(), link = LogitLink(), method = :REML)
+        m = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            family = Binomial(), link = LogitLink(), method = :REML
+        )
 
         @test abs(m.edf_total - rs[:edf]) < 2.0
         @test abs(m.deviance_val - rs[:deviance]) / rs[:deviance] < 0.1
@@ -276,8 +284,10 @@ end
         r_y = rcopy(R"as.numeric(y)")
 
         df = DataFrame(x = r_x, y = r_y)
-        m = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
-            family = QuasiPoissonFamily(), link = LogLink(), method = :REML)
+        m = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            family = QuasiPoissonFamily(), link = LogLink(), method = :REML
+        )
 
         @test abs(m.edf_total - rs[:edf]) < 4.0
         @test abs(m.deviance_val - rs[:deviance]) / max(rs[:deviance], 1.0) < 0.1
@@ -310,9 +320,11 @@ end
         r_w = rcopy(R"as.numeric(w)")
 
         df = DataFrame(x = r_x, y = r_y)
-        m = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
+        m = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
             family = QuasiBinomialFamily(), link = LogitLink(),
-            weights = r_w, method = :REML)
+            weights = r_w, method = :REML
+        )
 
         @test abs(m.edf_total - rs[:edf]) < 3.0
         @test abs(m.deviance_val - rs[:deviance]) / max(rs[:deviance], 1.0) < 0.1
@@ -339,8 +351,10 @@ end
         r_y = rcopy(R"y")
 
         df = DataFrame(x = r_x, y = r_y)
-        m = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
-            family = Gamma(), link = LogLink(), method = :REML)
+        m = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            family = Gamma(), link = LogLink(), method = :REML
+        )
 
         @test abs(m.edf_total - rs[:edf]) < 2.0
         @test abs(m.deviance_val - rs[:deviance]) / max(rs[:deviance], 1.0) < 0.1
@@ -363,7 +377,7 @@ end
 
         jl_ld = [GAM._tweedie_logdensity(yi, mui, p_tw, phi_tw) for (yi, mui) in zip(y_tw, mu_tw)]
 
-        @test maximum(abs.(jl_ld .- ld_tw)) < 1e-8
+        @test maximum(abs.(jl_ld .- ld_tw)) < 1.0e-8
     end
 
     @testset "Tweedie Dd vs mgcv tw()" begin
@@ -372,7 +386,7 @@ end
         wt_tw = [1.0, 0.7, 1.2, 0.9, 1.5]
         p_tw = 1.4
 
-        dd_jl = GAM.tweedie_Dd(TweedieFamily(p = p_tw), y_tw, mu_tw, wt_tw; level=0)
+        dd_jl = GAM.tweedie_Dd(TweedieFamily(p = p_tw), y_tw, mu_tw, wt_tw; level = 0)
 
         R"""
         y_dd <- $y_tw
@@ -383,9 +397,9 @@ end
         dd_tw <- fam_dd$Dd(y_dd, mu_dd, fam_dd$getTheta(), wt_dd, level = 0)
         """
 
-        @test maximum(abs.(dd_jl[:Dmu] .- rcopy(R"dd_tw$Dmu"))) < 1e-12
-        @test maximum(abs.(dd_jl[:Dmu2] .- rcopy(R"dd_tw$Dmu2"))) < 1e-12
-        @test maximum(abs.(dd_jl[:EDmu2] .- rcopy(R"dd_tw$EDmu2"))) < 1e-12
+        @test maximum(abs.(dd_jl[:Dmu] .- rcopy(R"dd_tw$Dmu"))) < 1.0e-12
+        @test maximum(abs.(dd_jl[:Dmu2] .- rcopy(R"dd_tw$Dmu2"))) < 1.0e-12
+        @test maximum(abs.(dd_jl[:EDmu2] .- rcopy(R"dd_tw$EDmu2"))) < 1.0e-12
     end
 
     @testset "Tweedie model loglikelihood vs mgcv density" begin
@@ -398,8 +412,10 @@ end
         y = simulate_tweedie_rcall(rng_tw, mu_true, true_p, true_phi)
 
         df = DataFrame(x = x, y = y)
-        m = gam(@formulak(y ~ s(x, k = 12, bs = :cr)), df;
-            family = TweedieFamily(p = true_p), method = :REML)
+        m = gam(
+            @formulak(y ~ s(x, k = 12, bs = :cr)), df;
+            family = TweedieFamily(p = true_p), method = :REML
+        )
 
         R"""
         y_ll <- $y
@@ -411,14 +427,14 @@ end
         """
         r_ll = Float64(rcopy(R"ll_tw_model"))
 
-        @test loglikelihood(m) ≈ r_ll atol = 1e-8
-        @test aic(m) ≈ -2 * r_ll + 2 * dof(m) atol = 1e-8
+        @test loglikelihood(m) ≈ r_ll atol = 1.0e-8
+        @test aic(m) ≈ -2 * r_ll + 2 * dof(m) atol = 1.0e-8
     end
 
     @testset "Tweedie CR — estimated power" begin
         rng_tw = StableRNG(777)
         n = 320
-        x = range(0, 1; length=n) |> collect
+        x = range(0, 1; length = n) |> collect
         mu_true = exp.(0.35 .+ 0.6 .* sin.(2π .* x))
         true_p = 1.45
         true_phi = 0.8
@@ -434,9 +450,11 @@ end
         r_tw_p = Float64(rcopy(R"r_tw_p"))
         r_tw_fit = rcopy(R"as.numeric(r_tw_fit)")
 
-        df = DataFrame(x=x, y=y)
-        m = gam(@formulak(y ~ s(x, k = 12, bs = :cr)), df;
-            family = TweedieFamily(p = 1.8, estimate_p = true), method = :REML)
+        df = DataFrame(x = x, y = y)
+        m = gam(
+            @formulak(y ~ s(x, k = 12, bs = :cr)), df;
+            family = TweedieFamily(p = 1.8, estimate_p = true), method = :REML
+        )
 
         @test m.converged
         @test abs(m.family.p - r_tw_p) < 0.15
@@ -511,7 +529,7 @@ end
         pred_r = r_X * beta_r
         pred_j = sm.X * beta_j
         @test cor(pred_r, pred_j) > 0.9999
-        @test maximum(abs.(pred_r .- pred_j)) < 1e-6
+        @test maximum(abs.(pred_r .- pred_j)) < 1.0e-6
     end
 
     # ──────────────────────────────────────────────────────────────────────
@@ -647,8 +665,10 @@ end
         r_y = rcopy(R"y")
 
         df = DataFrame(x1 = r_x1, x2 = r_x2, y = r_y)
-        m = gam(@formulak(y ~ s(x1, k = 12, bs = :cr) + s(x2, k = 8, bs = :cr)),
-            df; method = :REML)
+        m = gam(
+            @formulak(y ~ s(x1, k = 12, bs = :cr) + s(x2, k = 8, bs = :cr)),
+            df; method = :REML
+        )
 
         r_edf_per = rs[:edf_per]
         # Per-smooth EDFs should roughly agree
@@ -702,8 +722,10 @@ end
         r_y = rcopy(R"y")
 
         df = DataFrame(x = r_x, y = r_y)
-        m = bam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
-            bam_ctrl = bam_control(chunk_size = 1000))
+        m = bam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            bam_ctrl = bam_control(chunk_size = 1000)
+        )
 
         # Fitted values should correlate well
         @test cor(m.fitted_values, rs[:fitted]) > 0.999
@@ -728,9 +750,11 @@ end
         r_y = rcopy(reval("as.numeric(y)"))
 
         df = DataFrame(x = r_x, y = r_y)
-        m = bam(@formulak(y ~ s(x, k = 12, bs = :cr)), df;
+        m = bam(
+            @formulak(y ~ s(x, k = 12, bs = :cr)), df;
             family = Poisson(), link = LogLink(),
-            bam_ctrl = bam_control(chunk_size = 500))
+            bam_ctrl = bam_control(chunk_size = 500)
+        )
 
         @test cor(m.fitted_values, rs[:fitted]) > 0.99
         @test abs(sum(edf(m)) - rs[:edf]) < 2.0
@@ -740,16 +764,18 @@ end
     # 18. GINLA — Gaussian, compare posterior modes vs R
     # ──────────────────────────────────────────────────────────────────────────
     @testset "18. GINLA Gaussian vs R" begin
-        reval("""
-        set.seed(42)
-        n <- 200
-        x <- runif(n)
-        y <- sin(2*pi*x) + rnorm(n, 0, 0.3)
-        G <- gam(y ~ s(x, k=10, bs="cr"), fit=FALSE)
-        gi <- ginla(G, nk=16, nb=100)
-        r_beta <- gi[["beta"]]
-        r_dens <- gi[["density"]]
-        """)
+        reval(
+            """
+            set.seed(42)
+            n <- 200
+            x <- runif(n)
+            y <- sin(2*pi*x) + rnorm(n, 0, 0.3)
+            G <- gam(y ~ s(x, k=10, bs="cr"), fit=FALSE)
+            gi <- ginla(G, nk=16, nb=100)
+            r_beta <- gi[["beta"]]
+            r_dens <- gi[["density"]]
+            """
+        )
         r_beta = rcopy(reval("r_beta"))   # p × nb
         r_dens = rcopy(reval("r_dens"))   # p × nb
 
@@ -785,18 +811,20 @@ end
     # 19. GINLA — Poisson, compare posterior modes vs R
     # ──────────────────────────────────────────────────────────────────────────
     @testset "19. GINLA Poisson vs R" begin
-        reval("""
-        set.seed(99)
-        n <- 300
-        x <- runif(n)
-        eta <- 1.5 * sin(2*pi*x)
-        y <- rpois(n, exp(eta))
-        G <- gam(y ~ s(x, k=8, bs="cr"), family=poisson(), fit=FALSE)
-        gip <- ginla(G, nk=16, nb=100)
-        r_beta_p <- gip[["beta"]]
-        r_dens_p <- gip[["density"]]
-        r_coef_p <- coef(gam(G=G))
-        """)
+        reval(
+            """
+            set.seed(99)
+            n <- 300
+            x <- runif(n)
+            eta <- 1.5 * sin(2*pi*x)
+            y <- rpois(n, exp(eta))
+            G <- gam(y ~ s(x, k=8, bs="cr"), family=poisson(), fit=FALSE)
+            gip <- ginla(G, nk=16, nb=100)
+            r_beta_p <- gip[["beta"]]
+            r_dens_p <- gip[["density"]]
+            r_coef_p <- coef(gam(G=G))
+            """
+        )
         r_beta_p = rcopy(reval("r_beta_p"))
         r_dens_p = rcopy(reval("r_dens_p"))
         r_coef = rcopy(reval("r_coef_p"))
@@ -805,8 +833,10 @@ end
         r_x = rcopy(reval("x"))
         r_y = rcopy(reval("as.numeric(y)"))
         df = DataFrame(x = r_x, y = r_y)
-        m = gam(@formulak(y ~ s(x, k = 8, bs = :cr)), df;
-            family = Poisson(), link = LogLink())
+        m = gam(
+            @formulak(y ~ s(x, k = 8, bs = :cr)), df;
+            family = Poisson(), link = LogLink()
+        )
         gi = ginla(m; nk = 16, nb = 100)
 
         p = size(gi.beta, 1)
@@ -848,49 +878,49 @@ end
         @test m.sp[1] ≈ log(rs[:sp][1]) atol = 0.05
         # Coefficient vector, elementwise (observed max abs diff ~9e-8)
         @test length(coef(m)) == length(rs[:coef])
-        @test maximum(abs.(coef(m) .- rs[:coef])) < 1e-5
+        @test maximum(abs.(coef(m) .- rs[:coef])) < 1.0e-5
         # Prediction standard errors vs predict(se.fit=TRUE), elementwise
         # (observed max rel diff ~5e-7)
         se_r = rcopy(Vector{Float64}, R"pr_inf$se.fit")
         _, se_jl = predict(m, df; se = true)
-        @test maximum(abs.(se_jl .- se_r) ./ se_r) < 1e-4
+        @test maximum(abs.(se_jl .- se_r) ./ se_r) < 1.0e-4
         # AIC. Both mgcv conventions are now reproduced directly:
         #     AIC(m)  = family$aic(...) + 2*sum(edf2)  [stats::AIC -> logLik.gam]
         #     m$aic   = family$aic(...) + 2*sum(edf)   [gam.outer]
         # `aic(m)` targets the first (what an mgcv user gets from AIC());
         # `conditional_aic(m)` targets the second.
-        @test aic(m) ≈ rcopy(R"AIC(r_inf)") atol = 2e-3
-        @test conditional_aic(m) ≈ rcopy(R"r_inf$aic") atol = 1e-3
-        @test loglikelihood(m) ≈ rcopy(R"as.numeric(logLik(r_inf))") atol = 1e-3
+        @test aic(m) ≈ rcopy(R"AIC(r_inf)") atol = 2.0e-3
+        @test conditional_aic(m) ≈ rcopy(R"r_inf$aic") atol = 1.0e-3
+        @test loglikelihood(m) ≈ rcopy(R"as.numeric(logLik(r_inf))") atol = 1.0e-3
         # the edf2 correction itself, isolated from any fit difference
         edf2_gap = rcopy(R"2*(sum(r_inf$edf2) - sum(r_inf$edf))")
-        @test aic(m) - conditional_aic(m) ≈ edf2_gap atol = 2e-3
+        @test aic(m) - conditional_aic(m) ≈ edf2_gap atol = 2.0e-3
         # logLik's df attribute is sum(edf2) + 1 when the scale is estimated
-        @test dof(m) ≈ rcopy(R"""attr(logLik(r_inf), "df")""") atol = 1e-3
+        @test dof(m) ≈ rcopy(R"""attr(logLik(r_inf), "df")""") atol = 1.0e-3
         # BIC follows the same decomposition (df enters as log(n)*df)
         @test bic(m) - (-2loglikelihood(m) + log(nobs(m)) * conditional_dof(m)) ≈
-              log(nobs(m)) * rcopy(R"(sum(r_inf$edf2) - sum(r_inf$edf))") atol = 6e-3
+            log(nobs(m)) * rcopy(R"(sum(r_inf$edf2) - sum(r_inf$edf))") atol = 6.0e-3
         # edf1 / edf2 / Ref.df totals. Basis-invariant only: elementwise
         # comparison is meaningless because the bases are ordered differently
         # and mgcv rescales each S by its own S.scale.
-        @test sum(m.edf1) ≈ rcopy(R"sum(r_inf$edf1)") rtol = 1e-3
-        @test sum(edf2(m)) ≈ rcopy(R"sum(r_inf$edf2)") rtol = 1e-3
-        @test ref_df(m)[1] ≈ rcopy(R"""sm_inf$s.table[1, "Ref.df"]""") rtol = 1e-3
+        @test sum(m.edf1) ≈ rcopy(R"sum(r_inf$edf1)") rtol = 1.0e-3
+        @test sum(edf2(m)) ≈ rcopy(R"sum(r_inf$edf2)") rtol = 1.0e-3
+        @test ref_df(m)[1] ≈ rcopy(R"""sm_inf$s.table[1, "Ref.df"]""") rtol = 1.0e-3
         # Vc, through the quantity it exists to change: mgcv's
         # predict(unconditional = TRUE) standard errors, and the widening
         # factor they imply relative to the conditional ones.
         R"""pr_unc <- predict(r_inf, se.fit = TRUE, unconditional = TRUE)"""
         se_unc_r = rcopy(Vector{Float64}, R"pr_unc$se.fit")
         _, se_unc = predict(m, df; se = true, unconditional = true)
-        @test maximum(abs.(se_unc .- se_unc_r) ./ se_unc_r) < 1e-3
-        @test mean(se_unc ./ se_jl) ≈ mean(se_unc_r ./ se_r) rtol = 1e-3
+        @test maximum(abs.(se_unc .- se_unc_r) ./ se_unc_r) < 1.0e-3
+        @test mean(se_unc ./ se_jl) ≈ mean(se_unc_r ./ se_r) rtol = 1.0e-3
         # Smooth-term test: edf and ref_df match; the test STATISTIC differs
         # (GAM.jl uses a documented simplification of Wood (2013) testStat,
         # observed F 160.4 vs mgcv 132.6), so only edf and the (here
         # decisive) p-value magnitude are asserted.
         st = anova_gam(m).smooth_table
         @test st.edf[1] ≈ rcopy(R"sm_inf$s.table[1,\"edf\"]") atol = 0.05
-        @test st.p_value[1] < 1e-10 && rcopy(R"sm_inf$s.table[1,\"p-value\"]") < 1e-10
+        @test st.p_value[1] < 1.0e-10 && rcopy(R"sm_inf$s.table[1,\"p-value\"]") < 1.0e-10
     end
 
     @testset "Inference parity — Poisson CR (sp, SE, AIC)" begin
@@ -904,8 +934,10 @@ end
         pr_pinf <- predict(r_pinf, se.fit=TRUE)
         """
         df = DataFrame(xp = rcopy(R"xp"), yp = Float64.(rcopy(R"yp")))
-        m = gam(@formulak(yp ~ s(xp, k = 12, bs = :cr)), df;
-            family = Poisson(), method = :REML)
+        m = gam(
+            @formulak(yp ~ s(xp, k = 12, bs = :cr)), df;
+            family = Poisson(), method = :REML
+        )
         # observed: sp log-diff 0.012, SE max rel 0.0021
         @test m.sp[1] ≈ rcopy(R"log(r_pinf$sp[1])") atol = 0.1
         se_r = rcopy(Vector{Float64}, R"pr_pinf$se.fit")
@@ -917,7 +949,7 @@ end
         @test aic(m) ≈ rcopy(R"AIC(r_pinf)") atol = 0.05
         @test conditional_aic(m) ≈ rcopy(R"r_pinf$aic") atol = 0.05
         @test aic(m) - conditional_aic(m) ≈
-              rcopy(R"2*(sum(r_pinf$edf2) - sum(r_pinf$edf))") atol = 0.05
+            rcopy(R"2*(sum(r_pinf$edf2) - sum(r_pinf$edf))") atol = 0.05
         # Poisson's scale is known, so mgcv's REML Hessian carries no log-φ
         # coordinate and Vc is built on the M×M block directly.
         @test sum(edf2(m)) ≈ rcopy(R"sum(r_pinf$edf2)") rtol = 0.03
@@ -955,8 +987,10 @@ end
         r_fs2 <- gam(yf ~ s(xf, gf, bs="fs", k=8), method="REML",
                      data=data.frame(xf=xf, gf=gf, yf=yf))
         """
-        df = DataFrame(xf = rcopy(R"xf"), g = string.(rcopy(R"as.integer(gf)")),
-            yf = rcopy(R"yf"))
+        df = DataFrame(
+            xf = rcopy(R"xf"), g = string.(rcopy(R"as.integer(gf)")),
+            yf = rcopy(R"yf")
+        )
         m = gam(@formulak(yf ~ s(xf, g, bs = :fs, k = 8)), df; method = :REML)
         f_r = rcopy(Vector{Float64}, R"fitted(r_fs2)")
         # post-rewrite fs matches mgcv basis dimension and fit
@@ -974,15 +1008,19 @@ end
         x_fs = rand(rng_fs, n_fs) .* 3
         mu_fs = exp.(0.5 .+ 0.6 .* sin.(x_fs .* 2))
         y_fs = Float64[rand(rng_fs, Distributions.NegativeBinomial(1.4, 1.4 / (1.4 + m))) for m in mu_fs]
-        m_fs = gam(GAM.@formulak(y ~ s(x, k = 10, bs = :cr)),
-            DataFrame(x = x_fs, y = y_fs); family = QuasiPoissonFamily())
+        m_fs = gam(
+            GAM.@formulak(y ~ s(x, k = 10, bs = :cr)),
+            DataFrame(x = x_fs, y = y_fs); family = QuasiPoissonFamily()
+        )
         @rput y_fs x_fs
-        RCall.reval("""
-        dat_fs <- data.frame(x = x_fs, y = y_fs)
-        m_fsr <- mgcv::gam(y ~ s(x, k = 10, bs = "cr"), data = dat_fs,
-                           family = quasipoisson(), method = "REML")
-        sc_fsr <- summary(m_fsr)[["scale"]]
-        """)
+        RCall.reval(
+            """
+            dat_fs <- data.frame(x = x_fs, y = y_fs)
+            m_fsr <- mgcv::gam(y ~ s(x, k = 10, bs = "cr"), data = dat_fs,
+                               family = quasipoisson(), method = "REML")
+            sc_fsr <- summary(m_fsr)[["scale"]]
+            """
+        )
         sc_r = rcopy(R"sc_fsr")
         @test m_fs.scale ≈ sc_r rtol = 0.05
     end
@@ -996,18 +1034,20 @@ end
         n = 300
         x1 = rand(rng, n); x2 = rand(rng, n)
         y = sin.(2π .* x1) .+ 0.3 .* randn(rng, n)
-        df = DataFrame(y=y, x1=x1, x2=x2)
+        df = DataFrame(y = y, x1 = x1, x2 = x2)
         @rput y x1 x2
         RCall.reval("dr_sh <- data.frame(y=y, x1=x1, x2=x2)")
         for (mj, bstr, tol) in (
-            (gam(GAM.@formula(y ~ s(x1, k=10, bs=:ts) + s(x2, k=10, bs=:ts)), df), "ts", 0.08),
-            (gam(GAM.@formula(y ~ s(x1, k=10, bs=:cs) + s(x2, k=10, bs=:cs)), df), "cs", 0.05),
-        )
-            RCall.reval("""
-            mr_sh <- gam(y ~ s(x1, k=10, bs="$bstr") + s(x2, k=10, bs="$bstr"),
-                         data=dr_sh, method="REML")
-            fit_sh <- as.vector(fitted(mr_sh)); edf_sh <- summary(mr_sh)\$edf
-            """)
+                (gam(GAM.@formula(y ~ s(x1, k = 10, bs = :ts) + s(x2, k = 10, bs = :ts)), df), "ts", 0.08),
+                (gam(GAM.@formula(y ~ s(x1, k = 10, bs = :cs) + s(x2, k = 10, bs = :cs)), df), "cs", 0.05),
+            )
+            RCall.reval(
+                """
+                mr_sh <- gam(y ~ s(x1, k=10, bs="$bstr") + s(x2, k=10, bs="$bstr"),
+                             data=dr_sh, method="REML")
+                fit_sh <- as.vector(fitted(mr_sh)); edf_sh <- summary(mr_sh)\$edf
+                """
+            )
             fit_r = rcopy(Vector{Float64}, R"fit_sh")
             edf_r = rcopy(Vector{Float64}, R"edf_sh")
             @test maximum(abs.(fitted(mj) .- fit_r)) < tol
@@ -1029,38 +1069,48 @@ end
         x = rand(rng, n) .* 2
         mu = exp.(0.5 .+ sin.(π .* x))
         ynb = Float64.([rand(rng, NegativeBinomial(2.0, 2.0 / (2.0 + m))) for m in mu])
-        dfn = DataFrame(y=ynb, x=x)
+        dfn = DataFrame(y = ynb, x = x)
         @rput ynb x
-        RCall.reval("""
-        drn <- data.frame(y=ynb, x=x)
-        mr_nbf <- gam(y ~ s(x, k=10, bs="cr"), data=drn, family=negbin(theta=2), method="REML")
-        fit_nbf <- as.vector(fitted(mr_nbf)); edf_nbf <- sum(summary(mr_nbf)\$edf)
-        mr_nbe <- gam(y ~ s(x, k=10, bs="cr"), data=drn, family=nb(), method="REML")
-        fit_nbe <- as.vector(fitted(mr_nbe)); th_nbe <- mr_nbe\$family\$getTheta(TRUE)
-        """)
-        mjf = gam(GAM.@formula(y ~ s(x, k=10, bs=:cr)), dfn,
-            NegBinFamily(theta=2.0, estimate_theta=false))
+        RCall.reval(
+            """
+            drn <- data.frame(y=ynb, x=x)
+            mr_nbf <- gam(y ~ s(x, k=10, bs="cr"), data=drn, family=negbin(theta=2), method="REML")
+            fit_nbf <- as.vector(fitted(mr_nbf)); edf_nbf <- sum(summary(mr_nbf)\$edf)
+            mr_nbe <- gam(y ~ s(x, k=10, bs="cr"), data=drn, family=nb(), method="REML")
+            fit_nbe <- as.vector(fitted(mr_nbe)); th_nbe <- mr_nbe\$family\$getTheta(TRUE)
+            """
+        )
+        mjf = gam(
+            GAM.@formula(y ~ s(x, k = 10, bs = :cr)), dfn,
+            NegBinFamily(theta = 2.0, estimate_theta = false)
+        )
         fit_rf = rcopy(Vector{Float64}, R"fit_nbf")
         edf_rf = rcopy(Float64, R"edf_nbf")
         @test cor(fitted(mjf), fit_rf) > 0.999
         @test maximum(abs.(fitted(mjf) .- fit_rf) ./ fit_rf) < 0.15
         @test abs(mjf.edf[1] - edf_rf) < 0.75    # mgcv summary edf excludes intercept
-        mje = gam(GAM.@formula(y ~ s(x, k=10, bs=:cr)), dfn, NegBinFamily())
+        mje = gam(GAM.@formula(y ~ s(x, k = 10, bs = :cr)), dfn, NegBinFamily())
         fit_re = rcopy(Vector{Float64}, R"fit_nbe")
         th_re = rcopy(Float64, R"th_nbe")
         @test abs(mje.family.theta - th_re) < 0.5
         @test cor(fitted(mje), fit_re) > 0.995
 
-        ybeta = clamp.([rand(rng, Beta(pm * 8, (1 - pm) * 8))
-                        for pm in (0.2 .+ 0.6 .* sin.(π .* x ./ 2) .^ 2)], 1e-4, 1 - 1e-4)
-        dfb = DataFrame(y=ybeta, x=x)
+        ybeta = clamp.(
+            [
+                rand(rng, Beta(pm * 8, (1 - pm) * 8))
+                    for pm in (0.2 .+ 0.6 .* sin.(π .* x ./ 2) .^ 2)
+            ], 1.0e-4, 1 - 1.0e-4
+        )
+        dfb = DataFrame(y = ybeta, x = x)
         @rput ybeta x
-        RCall.reval("""
-        drb <- data.frame(y=ybeta, x=x)
-        mr_bt <- gam(y ~ s(x, k=10, bs="cr"), data=drb, family=betar(), method="REML")
-        fit_bt <- as.vector(fitted(mr_bt)); phi_bt <- mr_bt\$family\$getTheta(TRUE)
-        """)
-        mjb = gam(GAM.@formula(y ~ s(x, k=10, bs=:cr)), dfb, BetaFamily())
+        RCall.reval(
+            """
+            drb <- data.frame(y=ybeta, x=x)
+            mr_bt <- gam(y ~ s(x, k=10, bs="cr"), data=drb, family=betar(), method="REML")
+            fit_bt <- as.vector(fitted(mr_bt)); phi_bt <- mr_bt\$family\$getTheta(TRUE)
+            """
+        )
+        mjb = gam(GAM.@formula(y ~ s(x, k = 10, bs = :cr)), dfb, BetaFamily())
         fit_rb = rcopy(Vector{Float64}, R"fit_bt")
         phi_rb = rcopy(Float64, R"phi_bt")
         @test maximum(abs.(fitted(mjb) .- fit_rb)) < 0.05
@@ -1079,25 +1129,27 @@ end
         n = 300
         xg = rand(rng, n) .* 2π
         yg = sin.(xg) .+ 0.3 .* randn(rng, n)
-        dfg = DataFrame(y=yg, x=xg)
-        mg = gam(GAM.@formula(y ~ s(x, k=12, bs=:cr)), dfg)
-        se_def = smooth_estimates(mg; n=200)
-        se_no = smooth_estimates(mg; n=200, overall_uncertainty=false)
+        dfg = DataFrame(y = yg, x = xg)
+        mg = gam(GAM.@formula(y ~ s(x, k = 12, bs = :cr)), dfg)
+        se_def = smooth_estimates(mg; n = 200)
+        se_no = smooth_estimates(mg; n = 200, overall_uncertainty = false)
         @rput yg xg
-        RCall.reval("""
-        drg <- data.frame(y=yg, x=xg)
-        mr_ci <- gam(y ~ s(x, k=12, bs="cr"), data=drg, method="REML")
-        grid_ci <- data.frame(x = seq(min(xg), max(xg), length=200))
-        pt <- predict(mr_ci, newdata=grid_ci, type="terms", se.fit=TRUE)
-        est_tm <- as.vector(pt\$fit[,1]); se_tm <- as.vector(pt\$se.fit[,1])
-        se_it <- as.vector(predict(mr_ci, newdata=grid_ci, type="iterms", se.fit=TRUE)\$se.fit[,1])
-        """)
+        RCall.reval(
+            """
+            drg <- data.frame(y=yg, x=xg)
+            mr_ci <- gam(y ~ s(x, k=12, bs="cr"), data=drg, method="REML")
+            grid_ci <- data.frame(x = seq(min(xg), max(xg), length=200))
+            pt <- predict(mr_ci, newdata=grid_ci, type="terms", se.fit=TRUE)
+            est_tm <- as.vector(pt\$fit[,1]); se_tm <- as.vector(pt\$se.fit[,1])
+            se_it <- as.vector(predict(mr_ci, newdata=grid_ci, type="iterms", se.fit=TRUE)\$se.fit[,1])
+            """
+        )
         est_tm = rcopy(Vector{Float64}, R"est_tm")
         se_tm = rcopy(Vector{Float64}, R"se_tm")
         se_it = rcopy(Vector{Float64}, R"se_it")
-        @test maximum(abs.(se_def.estimate .- est_tm)) < 5e-6
-        @test maximum(abs.(se_def.se .- se_it) ./ se_it) < 5e-6
-        @test maximum(abs.(se_no.se .- se_tm) ./ se_tm) < 5e-6
+        @test maximum(abs.(se_def.estimate .- est_tm)) < 5.0e-6
+        @test maximum(abs.(se_def.se .- se_it) ./ se_it) < 5.0e-6
+        @test maximum(abs.(se_no.se .- se_tm) ./ se_tm) < 5.0e-6
     end
 
     # ── Round-4 parity: tensor smooths te/ti elementwise ───────────────────
@@ -1108,25 +1160,27 @@ end
         n = 300
         xt = rand(rng, n); zt = rand(rng, n)
         yt = sin.(2π .* xt) .* cos.(π .* zt) .+ 0.2 .* randn(rng, n)
-        dft = DataFrame(y=yt, x=xt, z=zt)
+        dft = DataFrame(y = yt, x = xt, z = zt)
         @rput yt xt zt
-        RCall.reval("""
-        drt <- data.frame(y=yt, x=xt, z=zt)
-        mr_te <- gam(y ~ te(x, z), data=drt, method="REML")
-        fit_te <- as.vector(fitted(mr_te)); edf_te <- sum(summary(mr_te)\$edf)
-        mr_ti <- gam(y ~ s(x, k=8, bs="cr") + s(z, k=8, bs="cr") + ti(x, z),
-                     data=drt, method="REML")
-        fit_ti <- as.vector(fitted(mr_ti)); edf_ti <- sum(summary(mr_ti)\$edf)
-        """)
+        RCall.reval(
+            """
+            drt <- data.frame(y=yt, x=xt, z=zt)
+            mr_te <- gam(y ~ te(x, z), data=drt, method="REML")
+            fit_te <- as.vector(fitted(mr_te)); edf_te <- sum(summary(mr_te)\$edf)
+            mr_ti <- gam(y ~ s(x, k=8, bs="cr") + s(z, k=8, bs="cr") + ti(x, z),
+                         data=drt, method="REML")
+            fit_ti <- as.vector(fitted(mr_ti)); edf_ti <- sum(summary(mr_ti)\$edf)
+            """
+        )
         mte = gam(GAM.@formula(y ~ te(x, z)), dft)
         fit_te = rcopy(Vector{Float64}, R"fit_te")
         edf_te = rcopy(Float64, R"edf_te")
-        @test maximum(abs.(fitted(mte) .- fit_te)) < 1e-3
+        @test maximum(abs.(fitted(mte) .- fit_te)) < 1.0e-3
         @test abs((mte.edf_total - 1) - edf_te) < 0.2
-        mti = gam(GAM.@formula(y ~ s(x, k=8, bs=:cr) + s(z, k=8, bs=:cr) + ti(x, z)), dft)
+        mti = gam(GAM.@formula(y ~ s(x, k = 8, bs = :cr) + s(z, k = 8, bs = :cr) + ti(x, z)), dft)
         fit_ti = rcopy(Vector{Float64}, R"fit_ti")
         edf_ti = rcopy(Float64, R"edf_ti")
-        @test maximum(abs.(fitted(mti) .- fit_ti)) < 2e-3
+        @test maximum(abs.(fitted(mti) .- fit_ti)) < 2.0e-3
         @test abs((mti.edf_total - 1) - edf_ti) < 0.2
     end
 
@@ -1147,16 +1201,18 @@ end
         tbl = (gi = gi, gs = gs, g2 = g2, x = xv, z = zv)
 
         @rput gi gs g2 xv zv
-        RCall.reval("""
-        library(mgcv)
-        dre <- data.frame(gi=gi, gs=factor(gs), g2=factor(g2), x=xv, z=zv)
-        recol <- function(f) ncol(smoothCon(eval(parse(text=f)), data=dre,
-                                            absorb.cons=FALSE)[[1]]\$X)
-        nc_gi  <- recol('s(gi,bs="re")');    nc_gs <- recol('s(gs,bs="re")')
-        nc_x   <- recol('s(x,bs="re")');     nc_xz <- recol('s(x,z,bs="re")')
-        nc_gsg2<- recol('s(gs,g2,bs="re")'); nc_gsx<- recol('s(gs,x,bs="re")')
-        nc_xgs <- recol('s(x,gs,bs="re")')
-        """)
+        RCall.reval(
+            """
+            library(mgcv)
+            dre <- data.frame(gi=gi, gs=factor(gs), g2=factor(g2), x=xv, z=zv)
+            recol <- function(f) ncol(smoothCon(eval(parse(text=f)), data=dre,
+                                                absorb.cons=FALSE)[[1]]\$X)
+            nc_gi  <- recol('s(gi,bs="re")');    nc_gs <- recol('s(gs,bs="re")')
+            nc_x   <- recol('s(x,bs="re")');     nc_xz <- recol('s(x,z,bs="re")')
+            nc_gsg2<- recol('s(gs,g2,bs="re")'); nc_gsx<- recol('s(gs,x,bs="re")')
+            nc_xgs <- recol('s(x,gs,bs="re")')
+            """
+        )
 
         jl(sp) = size(GAM.smooth_construct(sp, tbl).X, 2)
         # Integer codes are numeric in both: a single multiplier column

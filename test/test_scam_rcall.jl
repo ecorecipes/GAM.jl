@@ -30,12 +30,14 @@ R"library(scam)"
         X_r = rcopy(R"X_r")
         cmx_r = rcopy(R"cmx_r")
 
-        spec = GAM.SmoothSpec([:x], GAM.MonoIncBasis(), 10, nothing, nothing,
-            nothing, false, nothing, "s(x)")
+        spec = GAM.SmoothSpec(
+            [:x], GAM.MonoIncBasis(), 10, nothing, nothing,
+            nothing, false, nothing, "s(x)"
+        )
         sm = smooth_construct(spec, DataFrame(x = x))
 
-        @test sm.cmX ≈ cmx_r atol = 1e-10
-        @test sm.X ≈ X_r atol = 1e-10
+        @test sm.cmX ≈ cmx_r atol = 1.0e-10
+        @test sm.X ≈ X_r atol = 1.0e-10
     end
 
     @testset "MPI fitted values match R" begin
@@ -126,8 +128,10 @@ R"library(scam)"
         """
         fitted_r = rcopy(R"fitted_r")
 
-        m_jl = scam(@formulak(y_f ~ s(x, bs = :mpi, k = 10)),
-            DataFrame(x = x, y_f = y_f); family = Poisson())
+        m_jl = scam(
+            @formulak(y_f ~ s(x, bs = :mpi, k = 10)),
+            DataFrame(x = x, y_f = y_f); family = Poisson()
+        )
         @test cor(m_jl.fitted_values, fitted_r) > 0.99
     end
 
@@ -150,12 +154,14 @@ R"library(scam)"
         df_g = DataFrame(x = x_g, y = y_g)
         m_jl = scam(GAM.@formulak(y ~ s(x, bs = :mpi, k = 12)), df_g)
         @rput y_g x_g
-        RCall.reval("""
-        dat_g <- data.frame(x = x_g, y = y_g)
-        m_rg <- scam(y ~ s(x, bs = "mpi", k = 12), data = dat_g)
-        sp_rg <- m_rg[["sp"]][1]; edf_rg <- sum(m_rg[["edf"]])
-        fit_rg <- as.vector(fitted(m_rg))
-        """)
+        RCall.reval(
+            """
+            dat_g <- data.frame(x = x_g, y = y_g)
+            m_rg <- scam(y ~ s(x, bs = "mpi", k = 12), data = dat_g)
+            sp_rg <- m_rg[["sp"]][1]; edf_rg <- sum(m_rg[["edf"]])
+            fit_rg <- as.vector(fitted(m_rg))
+            """
+        )
         sp_r = rcopy(R"sp_rg")
         edf_r = rcopy(R"edf_rg")
         fit_r = rcopy(Vector{Float64}, R"fit_rg")

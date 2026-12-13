@@ -52,11 +52,11 @@ function _re_warn_if_group_codes(spec, var, col)
     nu = _count_distinct_upto(col, max(2, n ÷ 2))
     (nu >= 2 && nu < n && nu <= max(2, n ÷ 2)) || return nothing
     @warn "Random-effect smooth $(spec.label): variable :$var is numeric with " *
-          "$nu distinct values, so it enters as a linear (random-slope) term " *
-          "on those values — matching mgcv, which treats non-factors as " *
-          "numeric. If :$var identifies groups, convert it to a factor " *
-          "(e.g. `categorical($var)` or `string.($var)`) to get one random " *
-          "effect per group." maxlog = 1
+        "$nu distinct values, so it enters as a linear (random-slope) term " *
+        "on those values — matching mgcv, which treats non-factors as " *
+        "numeric. If :$var identifies groups, convert it to a factor " *
+        "(e.g. `categorical($var)` or `string.($var)`) to get one random " *
+        "effect per group." maxlog = 1
     return nothing
 end
 
@@ -163,7 +163,8 @@ function _smooth_construct(::RandomEffect, spec::SmoothSpec, data, user_knots)
         predict_cache = REPredictCache(
             Symbol[spec.term_vars[i] for i in cat_idx],
             Vector{Any}[collect(Any, l) for l in levels_list],
-            Symbol[spec.term_vars[i] for i in num_idx]),
+            Symbol[spec.term_vars[i] for i in num_idx]
+        ),
     )
 end
 
@@ -177,7 +178,8 @@ function _predict_matrix(::RandomEffect, smooth::ConstructedSmooth, newdata)
     if !(cache isa REPredictCache)
         k = length(smooth.knots)
         cache = REPredictCache(
-            [smooth.spec.term_vars[1]], Vector{Any}[collect(Any, 1:k)], Symbol[])
+            [smooth.spec.term_vars[1]], Vector{Any}[collect(Any, 1:k)], Symbol[]
+        )
     end
 
     n_new = _table_nrows(newdata)
@@ -216,8 +218,8 @@ function _predict_matrix(::RandomEffect, smooth::ConstructedSmooth, newdata)
     end
     if !isempty(unseen)
         @warn "Random-effect smooth $(smooth.spec.label): level(s) not seen " *
-              "during fitting; predicting at the population level (zero) for " *
-              "these rows." unseen_levels = sort!(collect(unseen); by = string)
+            "during fitting; predicting at the population level (zero) for " *
+            "these rows." unseen_levels = sort!(collect(unseen); by = string)
     end
 
     if smooth.constraint !== nothing

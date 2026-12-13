@@ -26,32 +26,32 @@ using StatsAPI: coef, fitted, predict
         X, S = GAM._cc_basis(x, knots)
 
         # (a) penalty symmetric PSD
-        @test S ≈ S' atol = 1e-10
+        @test S ≈ S' atol = 1.0e-10
         ev = eigvals(Symmetric(S))
-        @test all(ev .>= -1e-8 * maximum(abs, ev))
+        @test all(ev .>= -1.0e-8 * maximum(abs, ev))
 
         # Penalized LS fit of the periodic function
-        β = (X' * X + 1e-8 .* S) \ (X' * y)
+        β = (X' * X + 1.0e-8 .* S) \ (X' * y)
         feval(pts) = GAM._cc_basis(collect(pts), knots)[1] * β
 
         # Fit quality on a grid (smooth periodic target, 9 cyclic basis fns)
-        grid = range(lo, hi - 1e-9; length = 400) |> collect
+        grid = range(lo, hi - 1.0e-9; length = 400) |> collect
         rmse = sqrt(mean((feval(grid) .- ftrue(grid)) .^ 2))
         @test rmse < 0.1
 
         # (b) value and first-derivative continuity across the wrap point,
         # compared against the same finite-difference checks at an interior knot
-        δ = 1e-5
+        δ = 1.0e-5
         f_vals = feval([lo, lo + δ, lo + 2δ, hi - 2δ, hi - δ])
         f_lo, f_lop, f_lopp, f_himm, f_him = f_vals
 
         # value continuity: f(hi - δ) - f(lo + δ) ≈ 2δ f'(wrap) → O(1e-5)
-        @test abs(f_him - f_lop) < 1e-3
+        @test abs(f_him - f_lop) < 1.0e-3
 
         # one-sided derivatives at the wrap point (note f(hi) ≡ f(lo))
         d_right = (f_lop - f_lo) / δ
         d_left = (f_lo - f_him) / δ
-        @test abs(d_left - d_right) < 1e-2
+        @test abs(d_left - d_right) < 1.0e-2
 
         # same check at an interior knot for comparison — wrap should not be worse
         kj = knots[5]
@@ -61,13 +61,13 @@ using StatsAPI: coef, fitted, predict
         @test abs(d_left - d_right) < 100 * max(abs(d_int_right - d_int_left), δ)
 
         # (c) basis evaluation consistent with periodicity
-        X_lo = GAM._cc_basis([lo + 1e-9], knots)[1]
-        X_hi = GAM._cc_basis([hi - 1e-9], knots)[1]
-        @test maximum(abs, X_lo .- X_hi) < 1e-6
+        X_lo = GAM._cc_basis([lo + 1.0e-9], knots)[1]
+        X_hi = GAM._cc_basis([hi - 1.0e-9], knots)[1]
+        @test maximum(abs, X_lo .- X_hi) < 1.0e-6
         # x beyond the period wraps around
         X_wrap = GAM._cc_basis([hi + 0.37], knots)[1]
         X_base = GAM._cc_basis([lo + 0.37], knots)[1]
-        @test X_wrap ≈ X_base atol = 1e-10
+        @test X_wrap ≈ X_base atol = 1.0e-10
     end
 
     # ========================================================================
@@ -90,16 +90,16 @@ using StatsAPI: coef, fitted, predict
 
             # numerical rank of the stored (constrained) penalty
             ev = eigvals(Symmetric(sm.S[1]))
-            nrank = count(ev .> maximum(ev) * 1e-9)
+            nrank = count(ev .> maximum(ev) * 1.0e-9)
             @test nrank == k - 2
 
             # pre-constraint penalty: (k-1)×(k-1) with 1-dim null space (constant)
             knots = GAM.place_knots(x, k)
             _, S_pre = GAM._cc_basis(x, knots)
             ev_pre = eigvals(Symmetric(S_pre))
-            @test count(ev_pre .> maximum(ev_pre) * 1e-9) == k - 2
+            @test count(ev_pre .> maximum(ev_pre) * 1.0e-9) == k - 2
             # constant is in the null space
-            @test norm(S_pre * ones(k - 1)) < maximum(ev_pre) * 1e-8
+            @test norm(S_pre * ones(k - 1)) < maximum(ev_pre) * 1.0e-8
         end
 
         # full cc fit still works and predict matches fitted
@@ -108,7 +108,7 @@ using StatsAPI: coef, fitted, predict
         df2 = DataFrame(x = x, y = y)
         m = gam(@formulak(y ~ s(x, bs = :cc, k = 12)), df2)
         @test m.converged
-        @test predict(m, df2) ≈ fitted(m) atol = 1e-8
+        @test predict(m, df2) ≈ fitted(m) atol = 1.0e-8
         @test sqrt(mean((fitted(m) .- sin.(x)) .^ 2)) < 0.2
     end
 
@@ -124,13 +124,13 @@ using StatsAPI: coef, fitted, predict
 
         m = gam(@formulak(y ~ s(x, bs = :gp, k = 15)), df)
         @test m.converged
-        @test predict(m, df) ≈ fitted(m) atol = 1e-8
+        @test predict(m, df) ≈ fitted(m) atol = 1.0e-8
 
         # prediction matrix on training data reproduces the fitted basis
         sm = m.smooths[1]
         @test sm.predict_cache isa GAM.GPPredictCache
         Xp = GAM.predict_matrix(sm, df)
-        @test Xp ≈ sm.X atol = 1e-10
+        @test Xp ≈ sm.X atol = 1.0e-10
     end
 
     # ========================================================================
@@ -154,12 +154,13 @@ using StatsAPI: coef, fitted, predict
 
         # before the fix, string levels matched nothing → all-zero RE rows
         pred = @test_logs min_level = Base.CoreLogging.Warn predict(m, df)
-        @test pred ≈ fitted(m) atol = 1e-8
+        @test pred ≈ fitted(m) atol = 1.0e-8
 
         # unseen level: zero row + warning
         sm_re = m.smooths[findfirst(s -> s.spec.basis isa RandomEffect, m.smooths)]
         Xp = @test_logs (:warn,) match_mode = :any GAM.predict_matrix(
-            sm_re, (g = ["zulu", "alpha"],))
+            sm_re, (g = ["zulu", "alpha"],)
+        )
         @test all(Xp[1, :] .== 0)
         @test sum(Xp[2, :]) == 1.0
 
@@ -199,7 +200,7 @@ using StatsAPI: coef, fitted, predict
         # full fit
         m = gam(@formulak(y ~ s(x) + s(group, bs = :re)), df)
         @test m.converged
-        @test predict(m, df) ≈ fitted(m) atol = 1e-8
+        @test predict(m, df) ≈ fitted(m) atol = 1.0e-8
 
         # fit quality: RMSE vs truth no worse than the noise level
         rmse = sqrt(mean((fitted(m) .- f_true) .^ 2))
@@ -282,24 +283,27 @@ end
             GAM.smooth_construct(spec, (x = xu,), kn)
         end
         @test size(red.X, 2) == size(full.X, 2)
-        @test maximum(abs.(full.X .- red.X[rows, :])) < 1e-11
-        @test maximum(abs.(full.S[1] .- red.S[1])) < 1e-9
+        @test maximum(abs.(full.X .- red.X[rows, :])) < 1.0e-11
+        @test maximum(abs.(full.S[1] .- red.S[1])) < 1.0e-9
     end
 
     # The weighting is load-bearing: without it the constraint is wrong.
     spec = s(:x; bs = :cr, k = 12)
     full = GAM.smooth_construct(spec, (x = xfull,))
     unweighted = GAM.smooth_construct(spec, (x = xu,), full.knots)
-    @test maximum(abs.(full.X .- unweighted.X[rows, :])) > 1e-3
+    @test maximum(abs.(full.X .- unweighted.X[rows, :])) > 1.0e-3
 
     # Outside a `with_row_weights` block the dense path is untouched.
     again = GAM.smooth_construct(spec, (x = xfull,))
-    @test all(reinterpret(UInt64, vec(full.X)) .===
-              reinterpret(UInt64, vec(again.X)))
+    @test all(
+        reinterpret(UInt64, vec(full.X)) .===
+            reinterpret(UInt64, vec(again.X))
+    )
 
     # A mismatched weight vector is rejected rather than silently misapplied.
     X = randn(StableRNG(3), 10, 4)
     S = [Matrix{Float64}(I, 4, 4)]
     @test_throws DimensionMismatch GAM.absorb_constraints!(
-        copy(X), deepcopy(S); row_weights = ones(9))
+        copy(X), deepcopy(S); row_weights = ones(9)
+    )
 end

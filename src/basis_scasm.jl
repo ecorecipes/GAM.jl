@@ -78,10 +78,13 @@ function _raw_adaptive_basis(spec::SmoothSpec, data, user_knots)
     actual_k = size(X, 2)
     D = _ad_diff_matrix(actual_k, m_order)
     n_rows = size(D, 1)
-    n_penalties < actual_k - 2 || throw(ArgumentError(
-        "penalty basis too large for smoothing basis: requested $n_penalties " *
-        "sub-penalties for a basis of dimension $actual_k (need < $(actual_k - 2)). " *
-        "Increase `k` or reduce `m`/`xt[:n_penalties]`."))
+    n_penalties < actual_k - 2 || throw(
+        ArgumentError(
+            "penalty basis too large for smoothing basis: requested $n_penalties " *
+                "sub-penalties for a basis of dimension $actual_k (need < $(actual_k - 2)). " *
+                "Increase `k` or reduce `m`/`xt[:n_penalties]`."
+        )
+    )
     n_pen = min(n_penalties, n_rows)
     pou_weights = _adaptive_weight_basis(n_rows, n_pen)
     penalties = Matrix{Float64}[]
@@ -97,7 +100,7 @@ function _raw_adaptive_basis(spec::SmoothSpec, data, user_knots)
 end
 
 function _bspline_derivative_row(knots::Vector{Float64}, order::Int, x::Float64)
-    h = 1e-7
+    h = 1.0e-7
     B_plus = vec(_bspline_basis([x + h], knots, order))
     B_minus = vec(_bspline_basis([x - h], knots, order))
     return (B_plus .- B_minus) ./ (2h)
@@ -182,7 +185,7 @@ function _build_scad_constraints(p::Int, constraints::Vector{String})
     return size(Ain, 1) == 0 ? nothing : Ain, size(Ain, 1) == 0 ? nothing : zeros(size(Ain, 1))
 end
 
-function _finalize_scasm_smooth(spec::SmoothSpec, X_raw, penalties, knots, null_dim, pen_rank, Ain_raw, bin_raw; scale_penalty=true)
+function _finalize_scasm_smooth(spec::SmoothSpec, X_raw, penalties, knots, null_dim, pen_rank, Ain_raw, bin_raw; scale_penalty = true)
     plus_only = "+" in _xt_constraints(spec)
 
     if plus_only
@@ -244,9 +247,11 @@ function _raw_shape_constrained_marginal(spec::SmoothSpec, data, user_knots, Ain
     Ain = Ain_raw === nothing ? nothing : Ain_raw * Z
     Aeq = nothing
     beq = nothing
-    return RawMarginalBasis(X, S, null_dim, knots, spec;
+    return RawMarginalBasis(
+        X, S, null_dim, knots, spec;
         Ain = Ain, bin = bin_raw, Aeq = Aeq, beq = beq,
-        constraint = C)
+        constraint = C
+    )
 end
 
 function _build_raw_marginal(::ShapeConstrainedBSpline, spec::SmoothSpec, data, user_knots)

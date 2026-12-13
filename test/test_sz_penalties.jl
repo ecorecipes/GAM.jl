@@ -17,8 +17,12 @@
 
 @testset "sz penalty structure" begin
 
-    _sz_df = CSV.read(joinpath(@__DIR__, "..", "vignettes", "16_seasonality",
-                               "data_region.csv"), DataFrame)
+    _sz_df = CSV.read(
+        joinpath(
+            @__DIR__, "..", "vignettes", "16_seasonality",
+            "data_region.csv"
+        ), DataFrame
+    )
     _sz_levels = sort(unique(_sz_df.region))
     L = length(_sz_levels)
     @test L == 3   # guard the guard: the counts below are only meaningful at L=3
@@ -49,20 +53,20 @@
             r = ((c - 1) * k_eff + 1):(c * k_eff)
             ref[r, r] .= S_marg
         end
-        @test maximum(abs.(total .- ref)) < 1e-10
+        @test maximum(abs.(total .- ref)) < 1.0e-10
 
         # Off-diagonal blocks of the SUM must vanish even though individual
         # per-level penalties have non-zero off-diagonal blocks — that
         # difference is the whole point.
         offdiag = maximum(abs.(total[1:k_eff, (k_eff + 1):end]))
-        @test offdiag < 1e-10
-        @test maximum(abs.(S[1][1:k_eff, (k_eff + 1):end])) > 1e-6
+        @test offdiag < 1.0e-10
+        @test maximum(abs.(S[1][1:k_eff, (k_eff + 1):end])) > 1.0e-6
     end
 
     @testset "each penalty has the marginal's rank" begin
         # mgcv: `object$rank <- rep(object$rank, prod(nf))` (smooth.r:2285).
         # (q_i q_i') is rank 1, so rank((q_i q_i') (x) S) = rank(S).
-        ranks = [rank(s; rtol = 1e-10) for s in S]
+        ranks = [rank(s; rtol = 1.0e-10) for s in S]
         @test all(==(first(ranks)), ranks)
         # The smooth's own `rank` field stays the TOTAL penalized rank,
         # matching the convention used by other multi-penalty smooths.
@@ -78,12 +82,16 @@
         @test length(GAM.penalty_matrices(sm_id)) == 1
         @test size(sm_id.X, 2) == size(sm.X, 2)          # same basis either way
         # and it equals the summed form
-        @test maximum(abs.(GAM.penalty_matrices(sm_id)[1] .- sum(S))) < 1e-10
+        @test maximum(abs.(GAM.penalty_matrices(sm_id)[1] .- sum(S))) < 1.0e-10
     end
 
     @testset "the model gains one smoothing parameter per level" begin
-        m = gam(@formulak(y ~ s(week, k = 12, bs = :cc) +
-                              s(week, region, k = 12, bs = :sz)), _sz_df)
+        m = gam(
+            @formulak(
+                y ~ s(week, k = 12, bs = :cc) +
+                    s(week, region, k = 12, bs = :sz)
+            ), _sz_df
+        )
         @test length(m.sp) == 1 + L            # cc + one per level
         e = edf(m)
         @test length(e) == 2
@@ -91,9 +99,9 @@
         # sz edf 10.2412, deviance 158.4566. Before the fix the sz term
         # reported 14.63 — outside any reasonable tolerance here, so this
         # assertion genuinely fails on the old code.
-        @test isapprox(e[1], 8.4565; atol = 5e-3)
-        @test isapprox(e[2], 10.2412; atol = 5e-2)
-        @test isapprox(deviance(m), 158.4566; atol = 5e-3)
+        @test isapprox(e[1], 8.4565; atol = 5.0e-3)
+        @test isapprox(e[2], 10.2412; atol = 5.0e-2)
+        @test isapprox(deviance(m), 158.4566; atol = 5.0e-3)
         @test length(coef(m)) == 35
     end
 
@@ -110,27 +118,35 @@
         # measure here, not magnitude. (Measuring magnitude is a real trap:
         # the deviation stays large while becoming perfectly smooth.)
         gw = collect(range(0, 52; length = 53))
-        nd = DataFrame(week = repeat(gw, outer = L),
-                       region = repeat(_sz_levels, inner = length(gw)))
+        nd = DataFrame(
+            week = repeat(gw, outer = L),
+            region = repeat(_sz_levels, inner = length(gw))
+        )
         wiggle(v) = sqrt(mean(abs2, diff(diff(v))))   # RMS second difference
 
         function dev_wiggle(spvec)
-            mm = gam(@formulak(y ~ s(week, k = 12, bs = :cc) +
-                                   s(week, region, k = 12, bs = :sz,
-                                     sp = spvec)), _sz_df)
+            mm = gam(
+                @formulak(
+                    y ~ s(week, k = 12, bs = :cc) +
+                        s(
+                        week, region, k = 12, bs = :sz,
+                        sp = spvec
+                    )
+                ), _sz_df
+            )
             tm = predict(mm, nd; type = :terms)
             M = reshape(tm[Symbol("s(week,region,bs=sz)")], length(gw), L)
             return [wiggle(M[:, j]) for j in 1:L]
         end
 
         loose = dev_wiggle([1.0, 1.0, 1.0])
-        tight1 = dev_wiggle([1e8, 1.0, 1.0])
-        tight2 = dev_wiggle([1.0, 1e8, 1.0])
+        tight1 = dev_wiggle([1.0e8, 1.0, 1.0])
+        tight2 = dev_wiggle([1.0, 1.0e8, 1.0])
 
         # Each heavily penalized level is flattened by ~4 orders of magnitude
         # (measured 6.5e-5 and 7.7e-5 of its loose curvature)...
-        @test tight1[1] < 1e-3 * loose[1]
-        @test tight2[2] < 1e-3 * loose[2]
+        @test tight1[1] < 1.0e-3 * loose[1]
+        @test tight2[2] < 1.0e-3 * loose[2]
         # ...while the OTHER levels keep their structure. A single shared
         # penalty could not do this: it would flatten all three together.
         @test all(tight1[j] > 0.1 * loose[j] for j in 2:L)
@@ -146,21 +162,30 @@
         # One sp per level now, so a 1-vector is the wrong length and must say
         # so rather than being silently recycled or truncated.
         @test_throws Exception gam(
-            @formulak(y ~ s(week, k = 12, bs = :cc) +
-                          s(week, region, k = 12, bs = :sz, sp = [1.0, 1.0])),
-            _sz_df)
+            @formulak(
+                y ~ s(week, k = 12, bs = :cc) +
+                    s(week, region, k = 12, bs = :sz, sp = [1.0, 1.0])
+            ),
+            _sz_df
+        )
     end
 
     @testset "sum-to-zero constraint still holds" begin
         # The reparameterisation must not disturb the defining property.
-        m = gam(@formulak(y ~ s(week, k = 12, bs = :cc) +
-                              s(week, region, k = 12, bs = :sz)), _sz_df)
+        m = gam(
+            @formulak(
+                y ~ s(week, k = 12, bs = :cc) +
+                    s(week, region, k = 12, bs = :sz)
+            ), _sz_df
+        )
         gw = collect(range(0, 52; length = 53))
-        nd = DataFrame(week = repeat(gw, outer = L),
-                       region = repeat(_sz_levels, inner = length(gw)))
+        nd = DataFrame(
+            week = repeat(gw, outer = L),
+            region = repeat(_sz_levels, inner = length(gw))
+        )
         tm = predict(m, nd; type = :terms)
         M = reshape(tm[Symbol("s(week,region,bs=sz)")], length(gw), L)
-        @test maximum(abs.(sum(M, dims = 2))) < 1e-10
+        @test maximum(abs.(sum(M, dims = 2))) < 1.0e-10
     end
 
     @testset "multiply penalized base basis is rejected" begin

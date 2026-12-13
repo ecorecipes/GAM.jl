@@ -97,19 +97,25 @@ function _adaptive_n_penalties(spec::SmoothSpec, default::Int)
     xt_val = get(spec.xt, :n_penalties, nothing)
     if spec.m !== nothing
         m_val = Int(spec.m)
-        m_val >= 1 || throw(ArgumentError(
-            "For an adaptive smooth, `m` is the number of sub-penalties and must be ≥ 1, got $m_val"))
+        m_val >= 1 || throw(
+            ArgumentError(
+                "For an adaptive smooth, `m` is the number of sub-penalties and must be ≥ 1, got $m_val"
+            )
+        )
         if xt_val === nothing
             @warn "For `bs=:ad`, `m` follows mgcv and sets the NUMBER of adaptive " *
-                  "sub-penalties (mgcv's `p.order`, default 5) — it is not a spline " *
-                  "order. The smoothing basis is always a cubic P-spline with a " *
-                  "second-order difference penalty. Use `xt=Dict(:n_penalties => n)` " *
-                  "to be explicit." maxlog = 1
+                "sub-penalties (mgcv's `p.order`, default 5) — it is not a spline " *
+                "order. The smoothing basis is always a cubic P-spline with a " *
+                "second-order difference penalty. Use `xt=Dict(:n_penalties => n)` " *
+                "to be explicit." maxlog = 1
             return m_val
         elseif Int(xt_val) != m_val
-            throw(ArgumentError(
-                "Conflicting adaptive penalty basis size: m=$m_val and " *
-                "xt[:n_penalties]=$(Int(xt_val)). Supply only one."))
+            throw(
+                ArgumentError(
+                    "Conflicting adaptive penalty basis size: m=$m_val and " *
+                        "xt[:n_penalties]=$(Int(xt_val)). Supply only one."
+                )
+            )
         end
     end
     return xt_val === nothing ? default : Int(xt_val)
@@ -145,10 +151,13 @@ function _smooth_construct(basis::AdaptiveSmooth, spec::SmoothSpec, data, user_k
     n_rows = size(D, 1)
 
     # mgcv errors rather than silently shrinking the request (R/smooth.r:2463).
-    n_penalties < actual_k - 2 || throw(ArgumentError(
-        "penalty basis too large for smoothing basis: requested $n_penalties " *
-        "sub-penalties for a basis of dimension $actual_k (need < $(actual_k - 2)). " *
-        "Increase `k` or reduce `m`/`xt[:n_penalties]`."))
+    n_penalties < actual_k - 2 || throw(
+        ArgumentError(
+            "penalty basis too large for smoothing basis: requested $n_penalties " *
+                "sub-penalties for a basis of dimension $actual_k (need < $(actual_k - 2)). " *
+                "Increase `k` or reduce `m`/`xt[:n_penalties]`."
+        )
+    )
     n_pen = min(n_penalties, n_rows)
 
     # Build local penalties by weighting the rows of D (mgcv's V basis)

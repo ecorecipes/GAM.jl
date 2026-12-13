@@ -69,8 +69,10 @@ Total negative log-likelihood over all observations.
 η_list[k] is the n-vector of linear predictor values for parameter k.
 Default: sums nll_obs over observations.
 """
-function nll_total(family::MultiParameterFamily, y::AbstractVector,
-                   η_list::Vector{<:AbstractVector})
+function nll_total(
+        family::MultiParameterFamily, y::AbstractVector,
+        η_list::Vector{<:AbstractVector}
+    )
     K = nparams(family)
     n = length(y)
     total = 0.0
@@ -95,8 +97,10 @@ stored in order (1,1), (1,2), (2,2), (1,3), (2,3), (3,3), ...
 Default implementation uses ForwardDiff via DifferentiationInterface.
 Families can override this for hand-tuned performance.
 """
-function nll_derivs!(family::MultiParameterFamily, out::Matrix{Float64},
-                     y::AbstractVector, η_list::Vector{<:AbstractVector})
+function nll_derivs!(
+        family::MultiParameterFamily, out::Matrix{Float64},
+        y::AbstractVector, η_list::Vector{<:AbstractVector}
+    )
     K = nparams(family)
     n = length(y)
     nc = deriv_ncols(K)
@@ -177,7 +181,7 @@ function assemble_gradient(derivs::Matrix{Float64}, X_list::Vector{Matrix{Float6
     offset = 0
     for k in 1:K
         pk = size(X_list[k], 2)
-        gk = @view g[(offset+1):(offset+pk)]
+        gk = @view g[(offset + 1):(offset + pk)]
         dk = @view derivs[:, grad_col(k)]
         mul!(gk, X_list[k]', dk)
         offset += pk
@@ -193,8 +197,10 @@ block design matrices.
 
     H[block_i, block_j] = X_i' * diag(derivs[:, hess_col(i,j)]) * X_j
 """
-function assemble_hessian!(H::Matrix{Float64}, derivs::Matrix{Float64},
-                           X_list::Vector{Matrix{Float64}})
+function assemble_hessian!(
+        H::Matrix{Float64}, derivs::Matrix{Float64},
+        X_list::Vector{Matrix{Float64}}
+    )
     K = length(X_list)
     fill!(H, 0.0)
     offsets = cumsum([0; [size(X, 2) for X in X_list]])
@@ -213,11 +219,11 @@ function assemble_hessian!(H::Matrix{Float64}, derivs::Matrix{Float64},
             col = hess_col(K, i, j)
             d = @view derivs[:, col]
 
-            Hij = @view H[(si+1):(si+pi_), (sj+1):(sj+pj)]
+            Hij = @view H[(si + 1):(si + pi_), (sj + 1):(sj + pj)]
             _weighted_crossprod!(Hij, X_list[i], d, X_list[j], tmp)
 
             if i != j
-                Hji = @view H[(sj+1):(sj+pj), (si+1):(si+pi_)]
+                Hji = @view H[(sj + 1):(sj + pj), (si + 1):(si + pi_)]
                 Hji .= Hij'
             end
         end
@@ -226,9 +232,11 @@ function assemble_hessian!(H::Matrix{Float64}, derivs::Matrix{Float64},
 end
 
 """Compute X_i' * diag(d) * X_j efficiently (with pre-allocated buffer)."""
-function _weighted_crossprod!(out::AbstractMatrix, Xi::Matrix{Float64},
-                              d::AbstractVector, Xj::Matrix{Float64},
-                              tmp::Matrix{Float64})
+function _weighted_crossprod!(
+        out::AbstractMatrix, Xi::Matrix{Float64},
+        d::AbstractVector, Xj::Matrix{Float64},
+        tmp::Matrix{Float64}
+    )
     n = size(Xi, 1)
     pi_ = size(Xi, 2)
     @inbounds for col in 1:pi_
@@ -241,8 +249,10 @@ function _weighted_crossprod!(out::AbstractMatrix, Xi::Matrix{Float64},
 end
 
 """Compute X_i' * diag(d) * X_j (allocating fallback for backward compat)."""
-function _weighted_crossprod!(out::AbstractMatrix, Xi::Matrix{Float64},
-                              d::AbstractVector, Xj::Matrix{Float64})
+function _weighted_crossprod!(
+        out::AbstractMatrix, Xi::Matrix{Float64},
+        d::AbstractVector, Xj::Matrix{Float64}
+    )
     tmp = similar(Xi)
     return _weighted_crossprod!(out, Xi, d, Xj, tmp)
 end
@@ -259,7 +269,7 @@ Result of fitting a multi-parameter GAM (e.g., evgam for GEV/GPD).
 Contains fitted coefficients, smoothing parameters, variance-covariance
 matrices, and sub-model information for each distribution parameter.
 """
-struct MultiParameterModel{F<:MultiParameterFamily}
+struct MultiParameterModel{F <: MultiParameterFamily}
     family::F
     coefficients::Vector{Float64}    # concatenated β = [β_1; β_2; ...; β_K]
     fitted_eta::Vector{Vector{Float64}}  # linear predictors per parameter
@@ -269,8 +279,8 @@ struct MultiParameterModel{F<:MultiParameterFamily}
     edf::Vector{Float64}             # effective degrees of freedom per coefficient
     Vp::Matrix{Float64}              # posterior covariance (Bayesian)
     Ve::Matrix{Float64}              # frequentist covariance (analogous to
-                                     # GamModel.Ve; currently equal to Vp —
-                                     # not mgcv's smoothing-parameter-corrected Vc)
+    # GamModel.Ve; currently equal to Vp —
+    # not mgcv's smoothing-parameter-corrected Vc)
     nll::Float64                     # negative log-likelihood at optimum
     reml::Float64                    # REML score at optimum
     laml::Float64                    # Laplace approx marginal likelihood
@@ -310,9 +320,11 @@ total_p(m::MultiParameterModel) = length(m.coefficients)
 Build the block-diagonal penalty matrix S = Σ_j λ_j S_j across all
 parameters and their smooth terms.
 """
-function build_block_penalty(smooths_list::Vector{Vector{ConstructedSmooth}},
-                             sp::Vector{Float64},
-                             param_offsets::Vector{Int})
+function build_block_penalty(
+        smooths_list::Vector{Vector{ConstructedSmooth}},
+        sp::Vector{Float64},
+        param_offsets::Vector{Int}
+    )
     p = param_offsets[end]
     S = zeros(p, p)
     sp_idx = 0
@@ -336,7 +348,7 @@ end
 
 """Count total smoothing parameters across all parameter sub-models."""
 function count_sp(smooths_list::Vector{Vector{ConstructedSmooth}})
-    return sum(sum(length(sm.S) for sm in smooths; init=0) for smooths in smooths_list; init=0)
+    return sum(sum(length(sm.S) for sm in smooths; init = 0) for smooths in smooths_list; init = 0)
 end
 
 """
@@ -345,8 +357,10 @@ end
 Return the individual penalty matrices Sl_j (full size, zero-padded),
 one per smoothing parameter.
 """
-function build_penalty_matrices(smooths_list::Vector{Vector{ConstructedSmooth}},
-                                param_offsets::Vector{Int})
+function build_penalty_matrices(
+        smooths_list::Vector{Vector{ConstructedSmooth}},
+        param_offsets::Vector{Int}
+    )
     p = param_offsets[end]
     Sl = Matrix{Float64}[]
     for (k, smooths) in enumerate(smooths_list)

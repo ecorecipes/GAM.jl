@@ -72,13 +72,17 @@ using GAM: BamDesign, DenseDesign, bam_design, ncols, nrows, intercept_col,
         D = bam_design(X)
         XtWX = zeros(p, p)
         accumulate_XtWX!(XtWX, D, w)
-        A_chol = cholesky(Symmetric(XtWX + 1e-6 * I))
+        A_chol = cholesky(Symmetric(XtWX + 1.0e-6 * I))
 
         for chd in (true, false)
-            e_d, h_d, R_d = design_finalize(D, w, XtWX, A_chol;
-                compute_hat_diag = chd)
-            e_r, h_r, R_r = pirls_finalize(X, w, XtWX, A_chol;
-                compute_hat_diag = chd)
+            e_d, h_d, R_d = design_finalize(
+                D, w, XtWX, A_chol;
+                compute_hat_diag = chd
+            )
+            e_r, h_r, R_r = pirls_finalize(
+                X, w, XtWX, A_chol;
+                compute_hat_diag = chd
+            )
             @test e_d == e_r
             @test h_d == h_r
             @test R_d == R_r
@@ -100,7 +104,7 @@ using GAM: BamDesign, DenseDesign, bam_design, ncols, nrows, intercept_col,
         @inferred mul_eta!(eta, D, b)
         @inferred accumulate_XtWX_XtWz!(XtWX, XtWz, D, w, z)
         @inferred accumulate_XtWX!(XtWX, D, w)
-        A_chol = cholesky(Symmetric(XtWX + 1e-6 * I))
+        A_chol = cholesky(Symmetric(XtWX + 1.0e-6 * I))
         @inferred design_finalize(D, w, XtWX, A_chol)
     end
 
@@ -113,7 +117,8 @@ using GAM: BamDesign, DenseDesign, bam_design, ncols, nrows, intercept_col,
 
         # Build the same design matrix bam would, then drive both entry points.
         y_g, Xg, _, smooths_g, npar_g = GAM.setup_gam(
-            GAM.@formula(yg ~ s(x1)), df; family = Normal())
+            GAM.@formula(yg ~ s(x1)), df; family = Normal()
+        )
         S0 = zeros(size(Xg, 2), size(Xg, 2))
 
         r_mat = pirls_bam(Xg, y_g, S0, Normal(), IdentityLink())
@@ -125,23 +130,32 @@ using GAM: BamDesign, DenseDesign, bam_design, ncols, nrows, intercept_col,
 
         pen_a = setup_penalties(smooths_g, npar_g)
         pen_b = setup_penalties(smooths_g, npar_g)
-        sp_mat, res_mat = outer_iteration_bam(Xg, y_g, smooths_g, pen_a,
-            Normal(), IdentityLink())
-        sp_des, res_des = outer_iteration_bam(bam_design(Xg), y_g, smooths_g,
-            pen_b, Normal(), IdentityLink())
+        sp_mat, res_mat = outer_iteration_bam(
+            Xg, y_g, smooths_g, pen_a,
+            Normal(), IdentityLink()
+        )
+        sp_des, res_des = outer_iteration_bam(
+            bam_design(Xg), y_g, smooths_g,
+            pen_b, Normal(), IdentityLink()
+        )
         @test sp_mat == sp_des
         @test res_mat.coefficients == res_des.coefficients
         @test res_mat.edf_vec == res_des.edf_vec
 
         # Non-Gaussian exercises the P-IRLS loop rather than the fast path.
         y_p, Xp, _, smooths_p, npar_p = GAM.setup_gam(
-            GAM.@formula(yp ~ s(x1)), df; family = Poisson())
+            GAM.@formula(yp ~ s(x1)), df; family = Poisson()
+        )
         pen_c = setup_penalties(smooths_p, npar_p)
         pen_d = setup_penalties(smooths_p, npar_p)
-        spp_mat, resp_mat = outer_iteration_bam(Xp, y_p, smooths_p, pen_c,
-            Poisson(), LogLink())
-        spp_des, resp_des = outer_iteration_bam(bam_design(Xp), y_p, smooths_p,
-            pen_d, Poisson(), LogLink())
+        spp_mat, resp_mat = outer_iteration_bam(
+            Xp, y_p, smooths_p, pen_c,
+            Poisson(), LogLink()
+        )
+        spp_des, resp_des = outer_iteration_bam(
+            bam_design(Xp), y_p, smooths_p,
+            pen_d, Poisson(), LogLink()
+        )
         @test spp_mat == spp_des
         @test resp_mat.coefficients == resp_des.coefficients
         @test resp_mat.deviance == resp_des.deviance

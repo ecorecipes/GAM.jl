@@ -16,7 +16,8 @@
 
         # Need at least 2 variables
         @test_throws ArgumentError smooth_construct(
-            s(:x, bs = :fs), (x = randn(10), g = repeat(["a", "b"], 5)))
+            s(:x, bs = :fs), (x = randn(10), g = repeat(["a", "b"], 5))
+        )
     end
 
     # ─── Basis construction ───────────────────────────────────────────────
@@ -183,7 +184,7 @@
 
         # Group B has largest amplitude → largest range in predictions
         @test (maximum(pred_B) - minimum(pred_B)) >
-              (maximum(pred_C) - minimum(pred_C))
+            (maximum(pred_C) - minimum(pred_C))
     end
 
     @testset "Prediction at new data" begin
@@ -273,7 +274,7 @@
             maXX = opnorm(sm.X, Inf)^2
             @test length(sm.S) >= 2                       # range + >=1 null penalty
             for S in sm.S
-                @test opnorm(S, 1) ≈ maXX rtol = 1e-12
+                @test opnorm(S, 1) ≈ maXX rtol = 1.0e-12
             end
         end
 
@@ -286,7 +287,7 @@
             d = diag(S)
             @test count(>(0), d) == nlev                  # one direction per level
             @test all(≈(maximum(d)), filter(>(0), d))     # equally weighted
-            @test norm(S - Diagonal(d)) ≈ 0 atol = 1e-12  # still diagonal
+            @test norm(S - Diagonal(d)) ≈ 0 atol = 1.0e-12  # still diagonal
         end
     end
 
@@ -310,7 +311,8 @@
         # basis drops the last knot), verified against mgcv 1.9-4.
         for (k, cols_per_level) in ((6, 5), (8, 7))
             sm_cc = smooth_construct(
-                s(:x, :g, bs = :fs, k = k, xt = Dict{Symbol, Any}(:bs => :cc)), data_fs)
+                s(:x, :g, bs = :fs, k = k, xt = Dict{Symbol, Any}(:bs => :cc)), data_fs
+            )
             @test length(sm_cc.S) == 2
             @test size(sm_cc.X, 2) == 4 * cols_per_level
         end
@@ -318,14 +320,16 @@
         # Non-cyclic marginals keep a 2-dimensional null space → 3 penalties.
         for bs in (:tp, :cr, :ps)
             sm_b = smooth_construct(
-                s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => bs)), data_fs)
+                s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => bs)), data_fs
+            )
             @test length(sm_b.S) == 3
         end
 
         # Default is tp, matching mgcv, and must equal an explicit :tp request.
         sm_default = smooth_construct(s(:x, :g, bs = :fs, k = 6), data_fs)
         sm_tp = smooth_construct(
-            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :tp)), data_fs)
+            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :tp)), data_fs
+        )
         @test size(sm_default.X) == size(sm_tp.X)
         @test sm_default.X ≈ sm_tp.X
         @test length(sm_default.S) == length(sm_tp.S)
@@ -334,17 +338,22 @@
         # fitted and predicted bases silently disagree.
         Xp = predict_matrix(
             smooth_construct(
-                s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :cc)), data_fs),
-            data_fs)
+                s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :cc)), data_fs
+            ),
+            data_fs
+        )
         sm_cc6 = smooth_construct(
-            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :cc)), data_fs)
-        @test Xp ≈ sm_cc6.X atol = 1e-10
+            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :cc)), data_fs
+        )
+        @test Xp ≈ sm_cc6.X atol = 1.0e-10
 
         # A marginal whose raw builder would absorb constraints must be
         # rejected, not silently downgraded to a centred (wrong) basis.
         @test_throws ArgumentError smooth_construct(
-            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :re)), data_fs)
+            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => :re)), data_fs
+        )
         @test_throws ArgumentError smooth_construct(
-            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => "cc")), data_fs)
+            s(:x, :g, bs = :fs, k = 6, xt = Dict{Symbol, Any}(:bs => "cc")), data_fs
+        )
     end
 end

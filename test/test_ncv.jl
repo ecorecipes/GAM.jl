@@ -24,8 +24,10 @@
         df = DataFrame(x = x, y = y)
 
         # Fixed sp: the comparison is of the criterion, not of an optimizer.
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x; k = 8, bs = :cr, sp = 0.05)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x; k = 8, bs = :cr, sp = 0.05)]
+        )
         m = gam(gf, df; method = :NCV)
 
         X = model_matrix(m)
@@ -52,12 +54,14 @@
         end
 
         # Exact, not approximate: measured 7.8e-16 on this fit.
-        @test maximum(abs.(eta_cv .- eta_bf)) < 1e-11
+        @test maximum(abs.(eta_cv .- eta_bf)) < 1.0e-11
 
         # And the assembled score equals the brute-force CV deviance.
-        score, _ = GAM.ncv_score(X, y, beta, eta, Normal(), IdentityLink(), S,
-            ones(n), zeros(n), nei)
-        @test score ≈ sum((y .- eta_bf) .^ 2) rtol = 1e-10
+        score, _ = GAM.ncv_score(
+            X, y, beta, eta, Normal(), IdentityLink(), S,
+            ones(n), zeros(n), nei
+        )
+        @test score ≈ sum((y .- eta_bf) .^ 2) rtol = 1.0e-10
     end
 
     # ------------------------------------------------------------------
@@ -72,16 +76,18 @@
         # mgcv: gam(y ~ s(x,k=10,bs="cr"), method="NCV", sp=<sp>)$gcv.ubre
         mgcv_ncv = [
             (0.001, 6.310240995),
-            (0.01, 6.309612130),
+            (0.01, 6.30961213),
             (0.1, 6.303473331),
             (1.0, 6.253864557),
         ]
         for (spv, ref) in mgcv_ncv
-            gf = GAM.GamFormula(:y, Symbol[], true,
-                [GAM.s(:x; k = 10, bs = :cr, sp = spv)])
+            gf = GAM.GamFormula(
+                :y, Symbol[], true,
+                [GAM.s(:x; k = 10, bs = :cr, sp = spv)]
+            )
             m = gam(gf, df; method = :NCV)
             # Agreement is to every digit mgcv prints; 1e-8 is slack.
-            @test sp_criterion(m) ≈ ref rtol = 1e-8
+            @test sp_criterion(m) ≈ ref rtol = 1.0e-8
         end
 
         # Free fit: mgcv selects sp = 18.860492 with NCV = 6.072108505.
@@ -90,8 +96,8 @@
         # src/ncv.jl) — a flat optimum, not a different criterion.
         gf2 = GAM.GamFormula(:y, Symbol[], true, [GAM.s(:x; k = 10, bs = :cr)])
         mf = gam(gf2, df; method = :NCV)
-        @test sp_criterion(mf) ≈ 6.072108505 rtol = 1e-6
-        @test exp(mf.sp[1]) ≈ 18.860492 rtol = 5e-3
+        @test sp_criterion(mf) ≈ 6.072108505 rtol = 1.0e-6
+        @test exp(mf.sp[1]) ≈ 18.860492 rtol = 5.0e-3
     end
 
     # ------------------------------------------------------------------
@@ -112,7 +118,7 @@
             e = zeros(n)
             e[1] = randn(rng)
             for i in 2:n
-                e[i] = rho * e[i-1] + sqrt(1 - rho^2) * randn(rng)
+                e[i] = rho * e[i - 1] + sqrt(1 - rho^2) * randn(rng)
             end
             y = ftrue .+ 0.5 .* e
             df = DataFrame(x = x, y = y)
@@ -122,8 +128,10 @@
 
             m_gcv = fitm(method = :GCV)
             m_loo = fitm(method = :NCV)
-            m_wide = fitm(method = :NCV,
-                nei = GAM.interval_neighbourhoods(n, 15))
+            m_wide = fitm(
+                method = :NCV,
+                nei = GAM.interval_neighbourhoods(n, 15)
+            )
 
             e_gcv = sum(edf(m_gcv))
             e_loo = sum(edf(m_loo))
@@ -166,8 +174,8 @@
         iv = GAM.interval_neighbourhoods(5, 1)
         # Fold 1 drops {1,2}; fold 3 drops {2,3,4}; fold 5 drops {4,5}.
         @test iv.k[1:iv.m[1]] == [1, 2]
-        @test iv.k[(iv.m[2]+1):iv.m[3]] == [2, 3, 4]
-        @test iv.k[(iv.m[4]+1):iv.m[5]] == [4, 5]
+        @test iv.k[(iv.m[2] + 1):iv.m[3]] == [2, 3, 4]
+        @test iv.k[(iv.m[4] + 1):iv.m[5]] == [4, 5]
         @test iv.ind == 1:5
 
         @test_throws ArgumentError GAM.loo_neighbourhoods(0)
@@ -202,20 +210,28 @@
         @test sp_criterion(m) == m.criterion
 
         # An explicit LOO structure must give the same answer as the default.
-        m_loo = gam(@formulak(y ~ s(x, k = 8, bs = :cr)), df;
-            method = :NCV, nei = GAM.loo_neighbourhoods(n))
-        @test sp_criterion(m_loo) ≈ sp_criterion(m) rtol = 1e-8
+        m_loo = gam(
+            @formulak(y ~ s(x, k = 8, bs = :cr)), df;
+            method = :NCV, nei = GAM.loo_neighbourhoods(n)
+        )
+        @test sp_criterion(m_loo) ≈ sp_criterion(m) rtol = 1.0e-8
 
         @test_throws ArgumentError gam(@formulak(y ~ s(x)), df; method = :NOPE)
         # `nei` without :NCV is a user error, not silently ignored.
-        @test_throws ArgumentError gam(@formulak(y ~ s(x)), df;
-            method = :REML, nei = GAM.loo_neighbourhoods(n))
+        @test_throws ArgumentError gam(
+            @formulak(y ~ s(x)), df;
+            method = :REML, nei = GAM.loo_neighbourhoods(n)
+        )
         # A malformed `nei` is caught before the criterion runs.
-        @test_throws ArgumentError gam(@formulak(y ~ s(x)), df;
-            method = :NCV, nei = GAM.loo_neighbourhoods(n + 10))
+        @test_throws ArgumentError gam(
+            @formulak(y ~ s(x)), df;
+            method = :NCV, nei = GAM.loo_neighbourhoods(n + 10)
+        )
         # Extended families are not supported (they take :REML/:ML).
-        @test_throws ArgumentError gam(@formulak(y ~ s(x)), df;
-            family = NegBinFamily(), link = LogLink(), method = :NCV)
+        @test_throws ArgumentError gam(
+            @formulak(y ~ s(x)), df;
+            family = NegBinFamily(), link = LogLink(), method = :NCV
+        )
     end
 
     # ------------------------------------------------------------------
@@ -231,14 +247,18 @@
         y = Float64.([rand(rng, Poisson(m)) for m in mu])
         df = DataFrame(x = x, y = y)
 
-        m = gam(@formulak(y ~ s(x, k = 10, bs = :cr)), df;
-            family = Poisson(), link = LogLink(), method = :NCV)
+        m = gam(
+            @formulak(y ~ s(x, k = 10, bs = :cr)), df;
+            family = Poisson(), link = LogLink(), method = :NCV
+        )
         @test m.converged
         @test isfinite(sp_criterion(m))
         @test sp_criterion(m) > 0
         # Recovers the mean function about as well as REML does.
-        mr = gam(@formulak(y ~ s(x, k = 10, bs = :cr)), df;
-            family = Poisson(), link = LogLink(), method = :REML)
+        mr = gam(
+            @formulak(y ~ s(x, k = 10, bs = :cr)), df;
+            family = Poisson(), link = LogLink(), method = :REML
+        )
         rmse(mm) = sqrt(mean((predict(mm, df; type = :response) .- mu) .^ 2))
         @test rmse(m) < 2 * rmse(mr)
     end

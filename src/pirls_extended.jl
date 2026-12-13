@@ -19,14 +19,16 @@ observations, so a deviance plateau does not imply a minimum — most
 acutely for the ELF (quantile) family, whose curvature vanishes outside a
 narrow sigmoid band while its gradient stays constant.
 """
-function _dd_stationary_polish!(beta::Vector{Float64}, eta::Vector{Float64},
-    mu::Vector{Float64}, X::Matrix{Float64}, y::Vector{Float64},
-    offset::Vector{Float64}, weights::Vector{Float64},
-    S_total::Matrix{Float64}, family::ExtendedFamily, link::GLM.Link,
-    control::GamControl; maxit::Int = 100, tol_scale::Real = 1.0)
+function _dd_stationary_polish!(
+        beta::Vector{Float64}, eta::Vector{Float64},
+        mu::Vector{Float64}, X::Matrix{Float64}, y::Vector{Float64},
+        offset::Vector{Float64}, weights::Vector{Float64},
+        S_total::Matrix{Float64}, family::ExtendedFamily, link::GLM.Link,
+        control::GamControl; maxit::Int = 100, tol_scale::Real = 1.0
+    )
 
     n, p = size(X)
-    tol_g = max(sqrt(control.epsilon), 1e-6) * tol_scale
+    tol_g = max(sqrt(control.epsilon), 1.0e-6) * tol_scale
 
     Sb = S_total * beta
     f_val = _deviance(family, y, mu, weights) + dot(beta, Sb)
@@ -54,7 +56,7 @@ function _dd_stationary_polish!(beta::Vector{Float64}, eta::Vector{Float64},
         # Newton system: PSD-floored curvature + penalty, ridge-protected
         H = X' * Diagonal(wnewt) * X .+ 2.0 .* S_total
         F = nothing
-        base = max(1e-8 * maximum(abs, diag(H)), 1e-10)
+        base = max(1.0e-8 * maximum(abs, diag(H)), 1.0e-10)
         for attempt in 0:8
             Ht = copy(H)
             @inbounds for j in 1:p
@@ -85,8 +87,8 @@ function _dd_stationary_polish!(beta::Vector{Float64}, eta::Vector{Float64},
                 mu_t[i] = _clamp_mu(family, GLM.linkinv(link, eta_t[i]))
             end
             f_t = _deviance(family, y, mu_t, weights) +
-                  dot(beta_t, S_total * beta_t)
-            if isfinite(f_t) && f_t < f_val - 1e-12 * (abs(f_val) + 1.0)
+                dot(beta_t, S_total * beta_t)
+            if isfinite(f_t) && f_t < f_val - 1.0e-12 * (abs(f_val) + 1.0)
                 copyto!(beta, beta_t)
                 copyto!(eta, eta_t)
                 copyto!(mu, mu_t)
@@ -112,20 +114,22 @@ Run penalized IRLS for an extended family. Similar to `pirls()` but
 dispatches variance/deviance/link through ExtendedFamily methods and
 periodically estimates extra parameters (theta, phi, etc.).
 """
-function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::ExtendedFamily,
-    link::GLM.Link;
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    start::Union{Vector{Float64}, Nothing} = nothing,
-    control::GamControl = gam_control(),
-    Ain = nothing,
-    bin = nothing,
-    Aeq = nothing,
-    beq = nothing,
-    polish_maxit::Int = 100,
-    polish_tol_scale::Real = 1.0)
+function pirls_extended(
+        X::Matrix{Float64}, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::ExtendedFamily,
+        link::GLM.Link;
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        start::Union{Vector{Float64}, Nothing} = nothing,
+        control::GamControl = gam_control(),
+        Ain = nothing,
+        bin = nothing,
+        Aeq = nothing,
+        beq = nothing,
+        polish_maxit::Int = 100,
+        polish_tol_scale::Real = 1.0
+    )
 
     n, p = size(X)
 
@@ -179,7 +183,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
         if has_Dd
             # Use the extended-family deviance derivatives to form the
             # working response/weights from a second-order expansion in η.
-            dd = _family_Dd(family, y, mu, weights; level=0)
+            dd = _family_Dd(family, y, mu, weights; level = 0)
             Dmu = dd[:Dmu]    # gradient of deviance w.r.t. mu
             Dmu2 = dd[:Dmu2]  # observed curvature of deviance w.r.t. mu
 
@@ -200,7 +204,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
                 # (clamped) ratio — a negative-curvature observation pushes the
                 # working response but carries ~zero weight.
                 denom = abs(Deta2_i) > eps() ? Deta2_i : copysign(eps(), Deta2_i == 0.0 ? 1.0 : Deta2_i)
-                w[i] = clamp(0.5 * Deta2_i, eps(), 1e10)
+                w[i] = clamp(0.5 * Deta2_i, eps(), 1.0e10)
                 z[i] = eta[i] - offset[i] - clamp(Deta_i / denom, -40.0, 40.0)
             end
         else
@@ -209,7 +213,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
             var_mu .= _variance(family, mu)
 
             @inbounds for i in 1:n
-                w[i] = clamp(weights[i] * dmu_deta[i]^2 / max(var_mu[i], eps()), eps(), 1e10)
+                w[i] = clamp(weights[i] * dmu_deta[i]^2 / max(var_mu[i], eps()), eps(), 1.0e10)
                 z[i] = eta[i] - offset[i] + (y[i] - mu[i]) / dmu_deta[i]
             end
         end
@@ -219,10 +223,12 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
             A_chol = cholesky(Symmetric(A))
             ldiv!(beta_new, A_chol, rhs)
         else
-            beta_new .= _solve_constrained_qp(A, rhs, Ain, bin, Aeq, beq;
+            beta_new .= _solve_constrained_qp(
+                A, rhs, Ain, bin, Aeq, beq;
                 warm_start = iter == 1 ? start : beta,
-                eps_abs = max(control.epsilon, 1e-8),
-                eps_rel = max(control.epsilon, 1e-8))
+                eps_abs = max(control.epsilon, 1.0e-8),
+                eps_rel = max(control.epsilon, 1.0e-8)
+            )
         end
 
         # Update: eta_new = X * beta_new + offset
@@ -236,13 +242,13 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
         # Step halving if deviance increased
         step_factor = 1.0
         accepted_step = isfinite(dev_new) &&
-                        dev_new <= dev_old + control.epsilon * abs(dev_old) &&
-                        _is_feasible(beta_new, Ain, bin, Aeq, beq)
+            dev_new <= dev_old + control.epsilon * abs(dev_old) &&
+            _is_feasible(beta_new, Ain, bin, Aeq, beq)
         if !((Ain !== nothing && size(Ain, 1) > 0) || (Aeq !== nothing && size(Aeq, 1) > 0)) || feasible_old
             for _ in 1:25
                 accepted_step && break
                 step_factor *= 0.5
-                if step_factor < 1e-8
+                if step_factor < 1.0e-8
                     break
                 end
                 @inbounds for j in 1:p
@@ -258,7 +264,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
                 end
                 dev_new = _deviance(family, y, mu_new, weights)
                 accepted_step = isfinite(dev_new) &&
-                                dev_new <= dev_old + control.epsilon * abs(dev_old)
+                    dev_new <= dev_old + control.epsilon * abs(dev_old)
             end
 
             if accepted_step && step_factor < 1.0
@@ -288,7 +294,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
         # Scale uses n − p (not n − edf: the EDF is only available after the
         # final factorization), which is conservative since p ≥ edf.
         if iter >= 3 && iter % 3 == 0 && _has_extra_param(family)
-            scale = _estimates_scale(family) ? max(dev_new / (n - p), 1e-10) : 1.0
+            scale = _estimates_scale(family) ? max(dev_new / (n - p), 1.0e-10) : 1.0
             estimate_theta!(family, y, mu, weights, scale)
             dev_new = _deviance(family, y, mu, weights)
         end
@@ -306,11 +312,15 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
             # their pull). Require stationarity of the penalized deviance
             # before declaring convergence, polishing with unclamped
             # Newton steps if needed.
-            if has_Dd && !((Ain !== nothing && size(Ain, 1) > 0) ||
-                           (Aeq !== nothing && size(Aeq, 1) > 0))
-                converged = _dd_stationary_polish!(beta, eta, mu, X, y,
+            if has_Dd && !(
+                    (Ain !== nothing && size(Ain, 1) > 0) ||
+                        (Aeq !== nothing && size(Aeq, 1) > 0)
+                )
+                converged = _dd_stationary_polish!(
+                    beta, eta, mu, X, y,
                     offset, weights, S_total, family, link, control;
-                    maxit = polish_maxit, tol_scale = polish_tol_scale)
+                    maxit = polish_maxit, tol_scale = polish_tol_scale
+                )
                 dev_old = _deviance(family, y, mu, weights)
             else
                 converged = true
@@ -321,19 +331,19 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
 
     # Final extra parameter estimation
     if _has_extra_param(family)
-        scale = _estimates_scale(family) ? max(dev_old / max(n - p, 1.0), 1e-10) : 1.0
+        scale = _estimates_scale(family) ? max(dev_old / max(n - p, 1.0), 1.0e-10) : 1.0
         estimate_theta!(family, y, mu, weights, scale)
         dev_old = _deviance(family, y, mu, weights)
     end
 
     # Final quantities — reuse buffers
     if has_Dd
-        dd_final = _family_Dd(family, y, mu, weights; level=0)
+        dd_final = _family_Dd(family, y, mu, weights; level = 0)
         dmu_deta .= GLM.mueta.(Ref(link), eta)
         curv_mu = (_use_expected_information(family) && haskey(dd_final, :EDmu2)) ?
-                  dd_final[:EDmu2] : dd_final[:Dmu2]
+            dd_final[:EDmu2] : dd_final[:Dmu2]
         @inbounds for i in 1:n
-            w[i] = clamp(0.5 * curv_mu[i] * dmu_deta[i]^2, eps(), 1e10)
+            w[i] = clamp(0.5 * curv_mu[i] * dmu_deta[i]^2, eps(), 1.0e10)
         end
         pearson = 0.0
         var_mu .= _variance(family, mu)
@@ -344,7 +354,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
         dmu_deta .= GLM.mueta.(Ref(link), eta)
         var_mu .= _variance(family, mu)
         @inbounds for i in 1:n
-            w[i] = clamp(weights[i] * dmu_deta[i]^2 / max(var_mu[i], eps()), eps(), 1e10)
+            w[i] = clamp(weights[i] * dmu_deta[i]^2 / max(var_mu[i], eps()), eps(), 1.0e10)
         end
         pearson = 0.0
         @inbounds for i in 1:n
@@ -358,7 +368,7 @@ function pirls_extended(X::Matrix{Float64}, y::Vector{Float64},
     catch
         A_reg = copy(A)
         @inbounds for i in 1:p
-            A_reg[i, i] += 1e-8
+            A_reg[i, i] += 1.0e-8
         end
         cholesky(Symmetric(A_reg))
     end

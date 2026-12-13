@@ -61,10 +61,10 @@
         @test sm.null_dim == 3
         @test sm.rank == 27
         # rho = largest pairwise distance among the (centred) knots.
-        @test sm.predict_cache.rho ≈ 1.3052328085927 atol = 1e-11
+        @test sm.predict_cache.rho ≈ 1.3052328085927 atol = 1.0e-11
         # shift is per covariate.
         @test length(sm.predict_cache.shift) == 2
-        @test sm.predict_cache.shift ≈ [mean(_x2), mean(_z2)] atol = 1e-12
+        @test sm.predict_cache.shift ≈ [mean(_x2), mean(_z2)] atol = 1.0e-12
         # knots are stored as an nk × d matrix of unique covariate rows.
         @test size(sm.predict_cache.knots, 2) == 2
         @test size(sm.predict_cache.knots, 1) == _n2   # all rows unique here
@@ -75,7 +75,7 @@
         @test size(sm.X, 2) == 24
         @test sm.null_dim == 4          # d + 1
         @test sm.rank == 21             # k - null_dim
-        @test sm.predict_cache.rho ≈ 1.5479349307158 atol = 1e-11
+        @test sm.predict_cache.rho ≈ 1.5479349307158 atol = 1.0e-11
         @test size(sm.predict_cache.knots, 2) == 3
 
         # The stationary variant (negative m) drops to an intercept-only null
@@ -91,15 +91,17 @@
     # ------------------------------------------------------------------
     @testset "edf matches mgcv at mgcv's sp" begin
         m2 = gam(@formulak(y ~ s(x, z, bs = :gp, k = 30, sp = 0.0013987283641902)), df2)
-        @test sum(edf(m2)) ≈ 21.5126562628 atol = 1e-6
+        @test sum(edf(m2)) ≈ 21.5126562628 atol = 1.0e-6
 
-        for (mm, sp_r, edf_r) in ((2, 0.089770186795593, 18.0389950184),
-                                  (5, 0.00052472617017048, 10.3329370824),
-                                  (-3, 0.014925390987616, 15.8620904756))
+        for (mm, sp_r, edf_r) in (
+                (2, 0.089770186795593, 18.0389950184),
+                (5, 0.00052472617017048, 10.3329370824),
+                (-3, 0.014925390987616, 15.8620904756),
+            )
             spec = s(:x, :z, :w; bs = :gp, k = 25, m = mm, sp = sp_r)
             gf = GAM.GamFormula(:y, Symbol[], true, [spec])
             m3 = gam(gf, df3)
-            @test sum(edf(m3)) ≈ edf_r atol = 1e-6
+            @test sum(edf(m3)) ≈ edf_r atol = 1.0e-6
         end
     end
 
@@ -123,7 +125,7 @@
         m = gam(@formulak(y ~ s(x, z, bs = :gp, k = 30)), df2)
         # Predicting at the training rows must reproduce the fit exactly: the
         # cached shift/knots/UZ are re-used rather than re-derived.
-        @test maximum(abs.(predict(m, df2) .- fitted(m))) < 1e-10
+        @test maximum(abs.(predict(m, df2) .- fitted(m))) < 1.0e-10
 
         nd = DataFrame(x = [0.1, 0.5, 0.9], z = [0.2, 0.5, 0.8])
         p = predict(m, nd)
@@ -151,8 +153,8 @@
         sp_fix = 0.0013987283641902
         m_xz = gam(@formulak(y ~ s(x, z, bs = :gp, k = 30, sp = sp_fix)), df2)
         m_zx = gam(@formulak(y ~ s(z, x, bs = :gp, k = 30, sp = sp_fix)), df2)
-        @test maximum(abs.(fitted(m_xz) .- fitted(m_zx))) < 1e-10
-        @test abs(sum(edf(m_xz)) - sum(edf(m_zx))) < 1e-10
+        @test maximum(abs.(fitted(m_xz) .- fitted(m_zx))) < 1.0e-10
+        @test abs(sum(edf(m_xz)) - sum(edf(m_zx))) < 1.0e-10
 
         # (b) mgcv centres the covariates but does NOT scale them, so the
         #     kernel is isotropic in whatever units the covariates carry.
@@ -161,7 +163,7 @@
         #     standardised by the user before fitting.
         df_scaled = DataFrame(x = df2.x, z = df2.z .* 100, y = df2.y)
         m_scaled = gam(@formulak(y ~ s(x, z, bs = :gp, k = 30, sp = sp_fix)), df_scaled)
-        @test maximum(abs.(fitted(m_xz) .- fitted(m_scaled))) > 1e-6
+        @test maximum(abs.(fitted(m_xz) .- fitted(m_scaled))) > 1.0e-6
     end
 
     # ------------------------------------------------------------------
@@ -179,7 +181,7 @@
         @test length(sm.predict_cache.shift) == 1
         # 1-D distances are computed as abs(x - k), not sqrt((x - k)^2), so
         # the pinned parity values stay bit-stable.
-        @test sm.predict_cache.rho ≈ (maximum(x) - minimum(x)) atol = 1e-15
+        @test sm.predict_cache.rho ≈ (maximum(x) - minimum(x)) atol = 1.0e-15
     end
 
     # ------------------------------------------------------------------

@@ -64,8 +64,10 @@ end
 Evaluate all q natural cubic spline basis functions at points x.
 Precomputes D = B⁻¹Q (all second derivatives) as a single matrix solve.
 """
-function _cr_basis_eval(x::AbstractVector{<:Real}, knots::Vector{Float64},
-    B_chol, Q::Matrix{Float64}, h::Vector{Float64})
+function _cr_basis_eval(
+        x::AbstractVector{<:Real}, knots::Vector{Float64},
+        B_chol, Q::Matrix{Float64}, h::Vector{Float64}
+    )
     n = length(x)
     q = length(knots)
     X = zeros(n, q)
@@ -98,10 +100,10 @@ function _cr_basis_eval(x::AbstractVector{<:Real}, knots::Vector{Float64},
                 # interval's cubic; DD is zero at the end knots)
                 if at_lo
                     db = ((l == 2 ? 1.0 : 0.0) - (l == 1 ? 1.0 : 0.0)) / hj -
-                         hj * DD[2, l] / 6.0
+                        hj * DD[2, l] / 6.0
                 else
                     db = ((l == q ? 1.0 : 0.0) - (l == q - 1 ? 1.0 : 0.0)) / hj +
-                         hj * DD[q - 1, l] / 6.0
+                        hj * DD[q - 1, l] / 6.0
                 end
                 X[i, l] = vb + (xi - xb) * db
             end
@@ -142,8 +144,10 @@ function _smooth_construct(::CyclicCubic, spec::SmoothSpec, data, user_knots)
     return _construct_cr(spec, data, user_knots; shrink = false, cyclic = true)
 end
 
-function _construct_cr(spec::SmoothSpec, data, user_knots;
-    shrink::Bool = false, cyclic::Bool = false, absorb_cons::Bool = true)
+function _construct_cr(
+        spec::SmoothSpec, data, user_knots;
+        shrink::Bool = false, cyclic::Bool = false, absorb_cons::Bool = true
+    )
     length(spec.term_vars) == 1 ||
         throw(ArgumentError("Cubic splines only support 1d smooths"))
     var = spec.term_vars[1]
@@ -155,10 +159,13 @@ function _construct_cr(spec::SmoothSpec, data, user_knots;
     # to support k knots" rather than silently shrinking the basis.
     if user_knots === nothing
         n_unique = length(unique(x))
-        n_unique >= spec.k || throw(ArgumentError(
-            "s($var) has fewer unique covariate combinations ($n_unique) " *
-            "than the basis dimension k=$(spec.k); reduce k (mgcv raises the " *
-            "same error)"))
+        n_unique >= spec.k || throw(
+            ArgumentError(
+                "s($var) has fewer unique covariate combinations ($n_unique) " *
+                    "than the basis dimension k=$(spec.k); reduce k (mgcv raises the " *
+                    "same error)"
+            )
+        )
     end
 
     k = min(spec.k, n)
@@ -339,8 +346,10 @@ function _cc_basis(x::AbstractVector{<:Real}, knots::Vector{Float64})
     return X, Matrix(Symmetric(S))
 end
 
-function _predict_matrix(::Union{CubicSpline, CubicShrink, CyclicCubic},
-    smooth::ConstructedSmooth, newdata)
+function _predict_matrix(
+        ::Union{CubicSpline, CubicShrink, CyclicCubic},
+        smooth::ConstructedSmooth, newdata
+    )
     var = smooth.spec.term_vars[1]
     x_new = Float64.(Tables.getcolumn(newdata, var))
     knots = smooth.knots

@@ -24,12 +24,14 @@ Uses analytical derivatives for standard families, ForwardDiff for general ones.
 
 Returns (PirlsResult, log_likelihood, neg_hessian_of_loglik).
 """
-function general_fit(X::Matrix{Float64}, y::Vector{Float64},
-    S_total::Matrix{Float64},
-    family::UnivariateDistribution, link::GLM.Link;
-    weights::Vector{Float64} = ones(length(y)),
-    start::Union{Nothing, Vector{Float64}} = nothing,
-    control::GamControl = gam_control())
+function general_fit(
+        X::Matrix{Float64}, y::Vector{Float64},
+        S_total::Matrix{Float64},
+        family::UnivariateDistribution, link::GLM.Link;
+        weights::Vector{Float64} = ones(length(y)),
+        start::Union{Nothing, Vector{Float64}} = nothing,
+        control::GamControl = gam_control()
+    )
 
     n, p = size(X)
 
@@ -65,7 +67,7 @@ function general_fit(X::Matrix{Float64}, y::Vector{Float64},
         grad = X' * dl_deta - S_total * beta
 
         # Negative Hessian of log-likelihood: -∂²ℓ/∂β² = X' diag(-d²ℓ/dη²) X
-        neg_d2l = max.(-d2l_deta2, 1e-10)  # ensure positive for stability
+        neg_d2l = max.(-d2l_deta2, 1.0e-10)  # ensure positive for stability
         neg_hess .= X' * Diagonal(neg_d2l) * X
 
         # Penalized Hessian: Hp = neg_hess + S_total
@@ -96,8 +98,10 @@ function general_fit(X::Matrix{Float64}, y::Vector{Float64},
         try
             L = cholesky(Symmetric(Hp_scaled))
         catch
-            Hp_scaled = Symmetric(Hp_scaled +
-                Diagonal(fill(1e-6 * maximum(abs.(Hp_scaled)), p)))
+            Hp_scaled = Symmetric(
+                Hp_scaled +
+                    Diagonal(fill(1.0e-6 * maximum(abs.(Hp_scaled)), p))
+            )
             try
                 L = cholesky(Hp_scaled)
             catch
@@ -154,12 +158,14 @@ function general_fit(X::Matrix{Float64}, y::Vector{Float64},
 
     # Final deviance and Pearson statistic
     dev = _deviance(family, y, mu, weights)
-    pearson = sum(weights[i] * ((y[i] - mu[i])^2 / _variance_scalar(family, mu[i]))
-                  for i in 1:n)
+    pearson = sum(
+        weights[i] * ((y[i] - mu[i])^2 / _variance_scalar(family, mu[i]))
+            for i in 1:n
+    )
 
     # EDF and hat matrix from the final Hessian
     _, d2l_deta2_final = _loglik_eta_derivs(family, link, y, mu, eta, weights)
-    w_final = max.(-d2l_deta2_final, 1e-10)
+    w_final = max.(-d2l_deta2_final, 1.0e-10)
 
     XtWX = X' * Diagonal(w_final) * X
     A = XtWX + S_total
@@ -169,7 +175,7 @@ function general_fit(X::Matrix{Float64}, y::Vector{Float64},
     # hat_diag: h_ii = x_i' A⁻¹ (X'WX) A⁻¹ x_i ≈ diag(X F A⁻¹ X')
     # Simpler: h_ii = w_i * x_i' A⁻¹ x_i  (for hat matrix of penalized WLS)
     Ainv_Xt = A_chol \ X'
-    hat_diag = vec(sum(X .* Ainv_Xt', dims=2) .* w_final)
+    hat_diag = vec(sum(X .* Ainv_Xt', dims = 2) .* w_final)
 
     R_mat = try
         Matrix(A_chol.U)
@@ -179,7 +185,8 @@ function general_fit(X::Matrix{Float64}, y::Vector{Float64},
 
     result = PirlsResult(
         beta, mu, eta, w_final, dev, pearson,
-        converged, n_iter, R_mat, hat_diag, edf_vec)
+        converged, n_iter, R_mat, hat_diag, edf_vec
+    )
 
     return result, ll, neg_hess
 end
@@ -197,10 +204,10 @@ For families with unknown scale (Normal, Gamma), uses unit scale — the scale
 parameter is profiled out in the REML/LAML objective.
 """
 _make_distribution(::Normal, mu::Real) = Normal(mu, 1.0)
-_make_distribution(::Poisson, mu::Real) = Poisson(max(mu, 1e-10))
-_make_distribution(::Union{Binomial,Bernoulli}, mu::Real) = Bernoulli(clamp(mu, 1e-10, 1 - 1e-10))
-_make_distribution(::Gamma, mu::Real) = Gamma(1.0, max(mu, 1e-10))   # shape=1, scale=μ
-_make_distribution(::InverseGaussian, mu::Real) = InverseGaussian(max(mu, 1e-10), 1.0)
+_make_distribution(::Poisson, mu::Real) = Poisson(max(mu, 1.0e-10))
+_make_distribution(::Union{Binomial, Bernoulli}, mu::Real) = Bernoulli(clamp(mu, 1.0e-10, 1 - 1.0e-10))
+_make_distribution(::Gamma, mu::Real) = Gamma(1.0, max(mu, 1.0e-10))   # shape=1, scale=μ
+_make_distribution(::InverseGaussian, mu::Real) = InverseGaussian(max(mu, 1.0e-10), 1.0)
 
 """
     _total_loglik(family, y, mu, weights) -> Float64
@@ -210,8 +217,10 @@ Total log-likelihood: Σ wᵢ · logpdf(D(μᵢ), yᵢ)
 Uses Distributions.jl for all families. The distribution is constructed via
 `_make_distribution`, which maps a GLM family + mean to a proper distribution.
 """
-function _total_loglik(family::UnivariateDistribution, y::Vector{Float64},
-    mu::Vector{Float64}, weights::Vector{Float64})
+function _total_loglik(
+        family::UnivariateDistribution, y::Vector{Float64},
+        mu::Vector{Float64}, weights::Vector{Float64}
+    )
     ll = 0.0
     @inbounds for i in eachindex(y)
         d = _make_distribution(family, mu[i])
@@ -232,9 +241,11 @@ Primary implementation: ForwardDiff through `logpdf(D(linkinv(η)), y)`.
 Analytical fast-paths are provided for canonical link + standard family
 combinations where the derivatives have simple closed forms.
 """
-function _loglik_eta_derivs(family::UnivariateDistribution, link::GLM.Link,
-    y::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64}, weights::Vector{Float64})
+function _loglik_eta_derivs(
+        family::UnivariateDistribution, link::GLM.Link,
+        y::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64}, weights::Vector{Float64}
+    )
     n = length(y)
     dl = similar(y)
     d2l = similar(y)
@@ -244,7 +255,7 @@ function _loglik_eta_derivs(family::UnivariateDistribution, link::GLM.Link,
         wi = weights[i]
 
         # ℓᵢ(η) = logpdf(D(linkinv(η)), yᵢ)
-        function ll_of_eta(η::T) where T <: Real
+        function ll_of_eta(η::T) where {T <: Real}
             mu_val = GLM.linkinv(link, η)
             d = _make_distribution(family, mu_val)
             return logpdf(d, yi)
@@ -252,7 +263,8 @@ function _loglik_eta_derivs(family::UnivariateDistribution, link::GLM.Link,
 
         dl[i] = wi * ForwardDiff.derivative(ll_of_eta, eta[i])
         d2l[i] = wi * ForwardDiff.derivative(
-            η -> ForwardDiff.derivative(ll_of_eta, η), eta[i])
+            η -> ForwardDiff.derivative(ll_of_eta, η), eta[i]
+        )
     end
     return dl, d2l
 end
@@ -260,9 +272,11 @@ end
 # ─── Analytical fast-paths for canonical links ───────────────────────
 # These give identical results to the ForwardDiff path but avoid AD overhead.
 
-function _loglik_eta_derivs(family::Normal, link::IdentityLink,
-    y::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64}, weights::Vector{Float64})
+function _loglik_eta_derivs(
+        family::Normal, link::IdentityLink,
+        y::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64}, weights::Vector{Float64}
+    )
     n = length(y)
     dl = similar(y)
     d2l = similar(y)
@@ -273,43 +287,49 @@ function _loglik_eta_derivs(family::Normal, link::IdentityLink,
     return dl, d2l
 end
 
-function _loglik_eta_derivs(family::Poisson, link::LogLink,
-    y::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64}, weights::Vector{Float64})
+function _loglik_eta_derivs(
+        family::Poisson, link::LogLink,
+        y::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64}, weights::Vector{Float64}
+    )
     n = length(y)
     dl = similar(y)
     d2l = similar(y)
     @inbounds for i in 1:n
-        mu_i = max(mu[i], 1e-10)
+        mu_i = max(mu[i], 1.0e-10)
         dl[i] = weights[i] * (y[i] - mu_i)
         d2l[i] = -weights[i] * mu_i
     end
     return dl, d2l
 end
 
-function _loglik_eta_derivs(family::BinomialLike, link::LogitLink,
-    y::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64}, weights::Vector{Float64})
+function _loglik_eta_derivs(
+        family::BinomialLike, link::LogitLink,
+        y::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64}, weights::Vector{Float64}
+    )
     n = length(y)
     dl = similar(y)
     d2l = similar(y)
     @inbounds for i in 1:n
-        mu_i = clamp(mu[i], 1e-10, 1.0 - 1e-10)
+        mu_i = clamp(mu[i], 1.0e-10, 1.0 - 1.0e-10)
         dl[i] = weights[i] * (y[i] - mu_i)
         d2l[i] = -weights[i] * mu_i * (1.0 - mu_i)
     end
     return dl, d2l
 end
 
-function _loglik_eta_derivs(family::Gamma, link::InverseLink,
-    y::Vector{Float64}, mu::Vector{Float64},
-    eta::Vector{Float64}, weights::Vector{Float64})
+function _loglik_eta_derivs(
+        family::Gamma, link::InverseLink,
+        y::Vector{Float64}, mu::Vector{Float64},
+        eta::Vector{Float64}, weights::Vector{Float64}
+    )
     n = length(y)
     dl = similar(y)
     d2l = similar(y)
     @inbounds for i in 1:n
-        mu_i = max(mu[i], 1e-10)
-        y_i = max(y[i], 1e-10)
+        mu_i = max(mu[i], 1.0e-10)
+        y_i = max(y[i], 1.0e-10)
         # η = 1/μ → ℓ = -yη + log(η), ∂ℓ/∂η = μ-y, ∂²ℓ/∂η² = -μ²
         dl[i] = weights[i] * (mu_i - y_i)
         d2l[i] = -weights[i] * mu_i^2
@@ -327,19 +347,24 @@ end
 Outer smoothing parameter optimization using the general (Newton) inner
 iteration from Wood/Pya/Säfken (2016). Drop-in replacement for outer_iteration.
 """
-function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
-    smooths::Vector{<:ConstructedSmooth},
-    penalty::PenaltySetup,
-    family::UnivariateDistribution, link::GLM.Link;
-    method::Symbol = :REML,
-    weights::Vector{Float64} = ones(length(y)),
-    offset::Vector{Float64} = zeros(length(y)),
-    control::GamControl = gam_control())
+function outer_iteration_general(
+        X::Matrix{Float64}, y::Vector{Float64},
+        smooths::Vector{<:ConstructedSmooth},
+        penalty::PenaltySetup,
+        family::UnivariateDistribution, link::GLM.Link;
+        method::Symbol = :REML,
+        weights::Vector{Float64} = ones(length(y)),
+        offset::Vector{Float64} = zeros(length(y)),
+        control::GamControl = gam_control()
+    )
 
     if any(!=(0.0), offset)
-        throw(ArgumentError(
-            "offset is not supported with optimizer = :general; " *
-            "use the default optimizer = :pirls"))
+        throw(
+            ArgumentError(
+                "offset is not supported with optimizer = :general; " *
+                    "use the default optimizer = :pirls"
+            )
+        )
     end
 
     n, p = size(X)
@@ -347,8 +372,10 @@ function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
 
     if n_sp == 0 || all(penalty.fixed)
         S_total = total_penalty(penalty, penalty.sp, p)
-        result, _, _ = general_fit(X, y, S_total, family, link;
-            weights=weights, control=control)
+        result, _, _ = general_fit(
+            X, y, S_total, family, link;
+            weights = weights, control = control
+        )
         return penalty.sp, result, true, 0
     end
 
@@ -362,8 +389,10 @@ function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
         S_total = total_penalty(penalty, log_sp, p)
 
         start = prev_result === nothing ? nothing : prev_result.coefficients
-        result, ll, neg_hess = general_fit(X, y, S_total, family, link;
-            weights=weights, start=start, control=control)
+        result, ll, neg_hess = general_fit(
+            X, y, S_total, family, link;
+            weights = weights, start = start, control = control
+        )
 
         if !result.converged && control.trace
             @warn "Newton inner did not converge at outer iteration $outer_iter"
@@ -384,9 +413,11 @@ function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
         # unaffected — `_efs_criterion_scale` returns the historical estimator
         # for them.
         edf_total = sum(result.edf_vec)
-        scale_est = _efs_criterion_scale(family, y, weights, result.deviance,
+        scale_est = _efs_criterion_scale(
+            family, y, weights, result.deviance,
             beta, S_total, result.pearson, edf_total, n, p, penalty, method,
-            control.gamma)
+            control.gamma
+        )
 
         # EFS update — delegated to _efs_sp_update, which handles the
         # per-penalty log-det derivatives for multi-penalty blocks and
@@ -396,14 +427,18 @@ function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
         A_chol = _protected_cholesky!(A)
         Ainv = inv(A_chol)
 
-        log_sp_new = _efs_sp_update(log_sp, beta, Ainv, penalty,
-            scale_est, 1.0)
+        log_sp_new = _efs_sp_update(
+            log_sp, beta, Ainv, penalty,
+            scale_est, 1.0
+        )
         max_change = maximum(abs.(log_sp_new .- log_sp))
 
         if control.trace
-            println("General outer $outer_iter: " *
+            println(
+                "General outer $outer_iter: " *
                     "sp=[$(join([@sprintf("%.4f", exp(s)) for s in log_sp_new], ", "))]" *
-                    ", max_change=$(@sprintf("%.6f", max_change))")
+                    ", max_change=$(@sprintf("%.6f", max_change))"
+            )
         end
 
         log_sp .= log_sp_new
@@ -413,8 +448,10 @@ function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
         # ridge otherwise keeps the sp walking after the fit has settled.
         score_cur = result.deviance
         if max_change < control.epsilon * 10 ||
-           (outer_iter > 1 && abs(score_cur - score_prev) <
-                              control.epsilon * (abs(score_prev) + 0.1))
+                (
+                outer_iter > 1 && abs(score_cur - score_prev) <
+                    control.epsilon * (abs(score_prev) + 0.1)
+            )
             outer_converged = true
             break
         end
@@ -424,10 +461,12 @@ function outer_iteration_general(X::Matrix{Float64}, y::Vector{Float64},
     # Final solve
     penalty.sp .= log_sp
     S_total = total_penalty(penalty, log_sp, p)
-    final_result, _, _ = general_fit(X, y, S_total, family, link;
-        weights=weights,
-        start=prev_result === nothing ? nothing : prev_result.coefficients,
-        control=control)
+    final_result, _, _ = general_fit(
+        X, y, S_total, family, link;
+        weights = weights,
+        start = prev_result === nothing ? nothing : prev_result.coefficients,
+        control = control
+    )
 
     return log_sp, final_result, outer_converged, outer_iters
 end

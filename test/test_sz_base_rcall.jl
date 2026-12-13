@@ -23,8 +23,12 @@
     # sp (edf 10.135189, deviance 371.506004 in both), which is what pins the
     # difference to sz's contrast rather than to the P-spline basis.
 
-    df_sz = CSV.read(joinpath(@__DIR__, "..", "vignettes", "16_seasonality",
-        "data_region.csv"), DataFrame)
+    df_sz = CSV.read(
+        joinpath(
+            @__DIR__, "..", "vignettes", "16_seasonality",
+            "data_region.csv"
+        ), DataFrame
+    )
 
     @rput df_sz
     R"""
@@ -51,10 +55,14 @@
         r_edf = Float64(@rget r_edf)
         r_dev = Float64(@rget r_dev)
 
-        spec = GAM.s(:week, :region; k = 12, bs = :sz,
-            xt = Dict{Symbol, Any}(:bs => b))
-        m_jl = gam(GAM.GamFormula(:y, Symbol[], true, [spec]), df_sz;
-            method = :REML)
+        spec = GAM.s(
+            :week, :region; k = 12, bs = :sz,
+            xt = Dict{Symbol, Any}(:bs => b)
+        )
+        m_jl = gam(
+            GAM.GamFormula(:y, Symbol[], true, [spec]), df_sz;
+            method = :REML
+        )
         sm = m_jl.smooths[1]
 
         # Structure must match exactly — these are integers, not estimates.
@@ -63,8 +71,8 @@
 
         # edf and deviance agree to the level of two optimizers stopping at
         # slightly different points on a flat criterion.
-        @test isapprox(sum(edf(m_jl)), r_edf; atol = 5e-3)
-        @test isapprox(deviance(m_jl), r_dev; rtol = 1e-5)
+        @test isapprox(sum(edf(m_jl)), r_edf; atol = 5.0e-3)
+        @test isapprox(deviance(m_jl), r_dev; rtol = 1.0e-5)
     end
 
     # The default must equal an explicit "tp" in BOTH packages — that is the
@@ -75,11 +83,13 @@
                  data = df_sz, method = "REML")
     d_def <- deviance(m_def); d_tp <- deviance(m_tp)
     """
-    @test isapprox(Float64(@rget d_def), Float64(@rget d_tp); rtol = 1e-12)
+    @test isapprox(Float64(@rget d_def), Float64(@rget d_tp); rtol = 1.0e-12)
 
     spec_def = GAM.s(:week, :region; k = 12, bs = :sz)
-    spec_tp = GAM.s(:week, :region; k = 12, bs = :sz,
-        xt = Dict{Symbol, Any}(:bs => :tp))
+    spec_tp = GAM.s(
+        :week, :region; k = 12, bs = :sz,
+        xt = Dict{Symbol, Any}(:bs => :tp)
+    )
     m_def = gam(GAM.GamFormula(:y, Symbol[], true, [spec_def]), df_sz; method = :REML)
     m_tp = gam(GAM.GamFormula(:y, Symbol[], true, [spec_tp]), df_sz; method = :REML)
     @test deviance(m_def) == deviance(m_tp)

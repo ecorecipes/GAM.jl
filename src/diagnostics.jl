@@ -17,8 +17,10 @@ the permutation probability of seeing a k-index this low by chance
 (`n_rep` random reorderings; low p = evidence that k is too small).
 Returns `(NaN, NaN)` when the covariate is unavailable.
 """
-function _k_index_and_p(m::GamModel, sm::ConstructedSmooth,
-    dev_resid::Vector{Float64}, rng; n_rep::Int = 200)
+function _k_index_and_p(
+        m::GamModel, sm::ConstructedSmooth,
+        dev_resid::Vector{Float64}, rng; n_rep::Int = 200
+    )
     isempty(sm.spec.term_vars) && return (NaN, NaN)
     x = try
         _get_covariate_from_model(m, sm, sm.spec.term_vars[1])
@@ -64,8 +66,10 @@ behaviour).
 gam_check(m)     # convergence, k-index and p-value per smooth
 ```
 """
-function gam_check(m::GamModel; n_rep::Int = 200,
-                   seed::Union{Integer, Nothing} = 11)
+function gam_check(
+        m::GamModel; n_rep::Int = 200,
+        seed::Union{Integer, Nothing} = 11
+    )
     println("GAM checking results")
     println("====================")
     println()
@@ -86,9 +90,9 @@ function gam_check(m::GamModel; n_rep::Int = 200,
     # Per-smooth diagnostics
     println("Basis dimension (k) checking results:")
     println("Low k-index (< 1) with low p-value indicates k may be too low.")
-    println("─" ^ 70)
+    println("─"^70)
     @printf("%-20s %8s %8s %8s %8s\n", "Smooth", "k'", "edf", "k-index", "p-value")
-    println("─" ^ 70)
+    println("─"^70)
 
     kc = k_check(m; n_rep = n_rep, seed = seed)
     for r in kc
@@ -96,7 +100,7 @@ function gam_check(m::GamModel; n_rep::Int = 200,
         pstr = isnan(r.p_value) ? "    —" : @sprintf("%8.3f", r.p_value)
         @printf("%-20s %8d %8.2f %8s %8s\n", r.label, r.k, r.edf, kstr, pstr)
     end
-    println("─" ^ 70)
+    println("─"^70)
     println()
 
     if any(r.edf / r.k > 0.9 for r in kc)
@@ -150,15 +154,21 @@ end
 function k_check(m::GamModel; n_rep::Int = 200, seed::Union{Integer, Nothing} = 11)
     rng = seed === nothing ? _diag_default_rng() : _DiagMT(seed)
     dev_resid = residuals(m; type = :deviance)
-    results = NamedTuple{(:label, :k, :edf, :k_index, :p_value),
-        Tuple{String, Int, Float64, Float64, Float64}}[]
+    results = NamedTuple{
+        (:label, :k, :edf, :k_index, :p_value),
+        Tuple{String, Int, Float64, Float64, Float64},
+    }[]
 
     for (i, sm) in enumerate(m.smooths)
         k_eff = size(sm.X, 2)
         edf_i = m.edf[i]
         ki, pv = _k_index_and_p(m, sm, dev_resid, rng; n_rep = n_rep)
-        push!(results, (label = sm.spec.label, k = k_eff, edf = edf_i,
-            k_index = ki, p_value = pv))
+        push!(
+            results, (
+                label = sm.spec.label, k = k_eff, edf = edf_i,
+                k_index = ki, p_value = pv,
+            )
+        )
     end
 
     return results
@@ -194,8 +204,8 @@ function concurvity(m::GamModel; full::Bool = true)
     n_smooth = m.n_smooth
     if n_smooth < 1
         return full ?
-               (worst = Float64[], observed = Float64[], estimate = Float64[]) :
-               zeros(0, 0)
+            (worst = Float64[], observed = Float64[], estimate = Float64[]) :
+            zeros(0, 0)
     end
 
     # Work in QR space like mgcv — more stable and correct for "worst" measure.
@@ -258,9 +268,11 @@ function concurvity(m::GamModel; full::Bool = true)
             conc_est[i] = denom_est > eps() ? sum(abs2, R_cross) / denom_est : 0.0
         end
         keep = (offset + 1):mt
-        return (worst = conc_worst[keep],
+        return (
+            worst = conc_worst[keep],
             observed = conc_obs[keep],
-            estimate = conc_est[keep])
+            estimate = conc_est[keep],
+        )
     else
         # Pairwise worst-case concurvity
         conc_mat = zeros(n_smooth, n_smooth)
@@ -309,14 +321,28 @@ table or a multi-model deviance comparison table.
 - `model_table`: named tuple of vectors for multi-model comparison
 """
 struct AnovaGamResult
-    smooth_table::Union{Nothing, NamedTuple{(:label, :edf, :ref_df, :test_rank, :statistic, :p_value),
-        Tuple{Vector{String}, Vector{Float64}, Vector{Float64}, Vector{Float64},
-              Vector{Float64}, Vector{Float64}}}}
-    parametric_table::Union{Nothing, NamedTuple{(:term, :df, :statistic, :p_value),
-        Tuple{Vector{String}, Vector{Float64}, Vector{Float64}, Vector{Float64}}}}
+    smooth_table::Union{
+        Nothing, NamedTuple{
+            (:label, :edf, :ref_df, :test_rank, :statistic, :p_value),
+            Tuple{
+                Vector{String}, Vector{Float64}, Vector{Float64}, Vector{Float64},
+                Vector{Float64}, Vector{Float64},
+            },
+        },
+    }
+    parametric_table::Union{
+        Nothing, NamedTuple{
+            (:term, :df, :statistic, :p_value),
+            Tuple{Vector{String}, Vector{Float64}, Vector{Float64}, Vector{Float64}},
+        },
+    }
     test_type::Symbol
-    model_table::Union{Nothing, NamedTuple{(:resid_df, :resid_dev, :df, :deviance, :statistic, :p_value),
-        Tuple{Vector{Float64}, Vector{Float64}, Vector{Float64}, Vector{Float64}, Vector{Float64}, Vector{Float64}}}}
+    model_table::Union{
+        Nothing, NamedTuple{
+            (:resid_df, :resid_dev, :df, :deviance, :statistic, :p_value),
+            Tuple{Vector{Float64}, Vector{Float64}, Vector{Float64}, Vector{Float64}, Vector{Float64}, Vector{Float64}},
+        },
+    }
 end
 
 # ============================================================================
@@ -341,7 +367,7 @@ anova_gam(m0, m1)             # nested-model comparison
 """
 function anova_gam(m::GamModel)
     use_f = _needs_scale_estimate(m.family) ||
-            (m.family isa ExtendedFamily && _estimates_scale(m.family))
+        (m.family isa ExtendedFamily && _estimates_scale(m.family))
     test_type = use_f ? :F : :Chisq
     resid_df = dof_residual(m)
 
@@ -381,8 +407,10 @@ function anova_gam(m::GamModel)
         push!(p_vals, p_val)
     end
 
-    smooth_table = (label=labels, edf=edfs, ref_df=ref_dfs,
-                    test_rank=test_ranks, statistic=stats, p_value=p_vals)
+    smooth_table = (
+        label = labels, edf = edfs, ref_df = ref_dfs,
+        test_rank = test_ranks, statistic = stats, p_value = p_vals,
+    )
 
     return AnovaGamResult(smooth_table, nothing, test_type, nothing)
 end
@@ -462,7 +490,7 @@ anova_gam(m)                  # Wald tests for each smooth
 anova_gam(m0, m1)             # nested-model comparison
 ```
 """
-function anova_gam(m1::GamModel, m2::GamModel, models::GamModel...; test::Symbol=:auto)
+function anova_gam(m1::GamModel, m2::GamModel, models::GamModel...; test::Symbol = :auto)
     all_models = [m1, m2, models...]
 
     # Sort by total EDF (ascending = simplest first)
@@ -475,7 +503,7 @@ function anova_gam(m1::GamModel, m2::GamModel, models::GamModel...; test::Symbol
     ref_model = all_models[end]
     if test == :auto
         use_f = _needs_scale_estimate(ref_model.family) ||
-                (ref_model.family isa ExtendedFamily && _estimates_scale(ref_model.family))
+            (ref_model.family isa ExtendedFamily && _estimates_scale(ref_model.family))
         test_type = use_f ? :F : :Chisq
     else
         test_type = test
@@ -495,8 +523,8 @@ function anova_gam(m1::GamModel, m2::GamModel, models::GamModel...; test::Symbol
     p_vals = fill(NaN, n_models)
 
     for i in 2:n_models
-        Δdf = all_models[i].edf_total - all_models[i-1].edf_total
-        Δdev = deviance(all_models[i-1]) - deviance(all_models[i])
+        Δdf = all_models[i].edf_total - all_models[i - 1].edf_total
+        Δdev = deviance(all_models[i - 1]) - deviance(all_models[i])
         df_diff[i] = Δdf
         dev_diff[i] = Δdev
 
@@ -512,9 +540,11 @@ function anova_gam(m1::GamModel, m2::GamModel, models::GamModel...; test::Symbol
         end
     end
 
-    model_table = (resid_df=resid_dfs, resid_dev=resid_devs,
-                   df=df_diff, deviance=dev_diff,
-                   statistic=stat_vals, p_value=p_vals)
+    model_table = (
+        resid_df = resid_dfs, resid_dev = resid_devs,
+        df = df_diff, deviance = dev_diff,
+        statistic = stat_vals, p_value = p_vals,
+    )
 
     return AnovaGamResult(nothing, nothing, test_type, model_table)
 end
@@ -523,7 +553,7 @@ function Base.show(io::IO, r::AnovaGamResult)
     if r.smooth_table !== nothing
         _show_smooth_table(io, r)
     end
-    if r.model_table !== nothing
+    return if r.model_table !== nothing
         _show_model_table(io, r)
     end
 end
@@ -533,19 +563,23 @@ function _show_smooth_table(io::IO, r::AnovaGamResult)
     stat_name = r.test_type == :F ? "F" : "Chi.sq"
 
     println(io, "Approximate significance of smooth terms:")
-    println(io, "─" ^ 70)
-    @printf(io, "%-20s %8s %8s %10s %12s\n",
-            "", "edf", "Ref.df", stat_name, "p-value")
-    println(io, "─" ^ 70)
+    println(io, "─"^70)
+    @printf(
+        io, "%-20s %8s %8s %10s %12s\n",
+        "", "edf", "Ref.df", stat_name, "p-value"
+    )
+    println(io, "─"^70)
 
     for i in eachindex(st.label)
-        p_str = st.p_value[i] < 2e-16 ? "< 2e-16" :
-                st.p_value[i] < 0.001 ? @sprintf("%.2e", st.p_value[i]) :
-                @sprintf("%.4f", st.p_value[i])
-        @printf(io, "%-20s %8.3f %8.3f %10.3f %12s\n",
-                st.label[i], st.edf[i], st.ref_df[i], st.statistic[i], p_str)
+        p_str = st.p_value[i] < 2.0e-16 ? "< 2e-16" :
+            st.p_value[i] < 0.001 ? @sprintf("%.2e", st.p_value[i]) :
+            @sprintf("%.4f", st.p_value[i])
+        @printf(
+            io, "%-20s %8.3f %8.3f %10.3f %12s\n",
+            st.label[i], st.edf[i], st.ref_df[i], st.statistic[i], p_str
+        )
     end
-    println(io, "─" ^ 70)
+    return println(io, "─"^70)
 end
 
 function _show_model_table(io::IO, r::AnovaGamResult)
@@ -556,27 +590,33 @@ function _show_model_table(io::IO, r::AnovaGamResult)
     println(io, "Analysis of Deviance Table")
     println(io)
     println(io, "Model comparison (sequential):")
-    println(io, "─" ^ 80)
-    @printf(io, "%-8s %10s %12s %8s %12s %10s %12s\n",
-            "Model", "Resid.Df", "Resid.Dev", "Df", "Deviance", stat_name, "p-value")
-    println(io, "─" ^ 80)
+    println(io, "─"^80)
+    @printf(
+        io, "%-8s %10s %12s %8s %12s %10s %12s\n",
+        "Model", "Resid.Df", "Resid.Dev", "Df", "Deviance", stat_name, "p-value"
+    )
+    println(io, "─"^80)
 
     for i in 1:n
         if i == 1
-            @printf(io, "%-8s %10.2f %12.3f\n",
-                    "$(i)", mt.resid_df[i], mt.resid_dev[i])
+            @printf(
+                io, "%-8s %10.2f %12.3f\n",
+                "$(i)", mt.resid_df[i], mt.resid_dev[i]
+            )
         else
             p_str = isnan(mt.p_value[i]) ? "" :
-                    mt.p_value[i] < 2e-16 ? "< 2e-16" :
-                    mt.p_value[i] < 0.001 ? @sprintf("%.2e", mt.p_value[i]) :
-                    @sprintf("%.4f", mt.p_value[i])
+                mt.p_value[i] < 2.0e-16 ? "< 2e-16" :
+                mt.p_value[i] < 0.001 ? @sprintf("%.2e", mt.p_value[i]) :
+                @sprintf("%.4f", mt.p_value[i])
             stat_str = isnan(mt.statistic[i]) ? "" : @sprintf("%.3f", mt.statistic[i])
-            @printf(io, "%-8s %10.2f %12.3f %8.2f %12.3f %10s %12s\n",
-                    "$(i)", mt.resid_df[i], mt.resid_dev[i],
-                    mt.df[i], mt.deviance[i], stat_str, p_str)
+            @printf(
+                io, "%-8s %10.2f %12.3f %8.2f %12.3f %10s %12s\n",
+                "$(i)", mt.resid_df[i], mt.resid_dev[i],
+                mt.df[i], mt.deviance[i], stat_str, p_str
+            )
         end
     end
-    println(io, "─" ^ 80)
+    return println(io, "─"^80)
 end
 
 # ============================================================================
@@ -620,7 +660,7 @@ function StatsAPI.cooksdistance(m::GamModel)
     φ = max(m.scale, eps())
     d = similar(r_p)
     @inbounds for i in eachindex(d)
-        hi = clamp(h[i], 0.0, 1.0 - 1e-10)
+        hi = clamp(h[i], 0.0, 1.0 - 1.0e-10)
         d[i] = r_p[i]^2 * hi / (p_eff * φ * (1.0 - hi)^2)
     end
     return d

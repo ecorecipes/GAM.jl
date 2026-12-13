@@ -38,13 +38,17 @@
         x1 = _dcbin(rand(_dc_rng, _dc_n), 30),
         x2 = _dcbin(rand(_dc_rng, _dc_n), 30),
         sl = _dcbin(rand(_dc_rng, _dc_n), 15),
-        g  = string.(repeat(1:10, inner = div(_dc_n, 10))),
-        f  = string.(repeat(1:4, inner = div(_dc_n, 4))),
+        g = string.(repeat(1:10, inner = div(_dc_n, 10))),
+        f = string.(repeat(1:4, inner = div(_dc_n, 4))),
     )
     _dc_df.y = sin.(2π .* _dc_df.x1) .+ 0.5 .* _dc_df.x2 .+
-               0.3 .* randn(_dc_rng, _dc_n)
-    _dc_df.cnt = Float64.([rand(_dc_rng, Poisson(exp(0.4 * sin(2π * xi))))
-                           for xi in _dc_df.x1])
+        0.3 .* randn(_dc_rng, _dc_n)
+    _dc_df.cnt = Float64.(
+        [
+            rand(_dc_rng, Poisson(exp(0.4 * sin(2π * xi))))
+                for xi in _dc_df.x1
+        ]
+    )
 
     _dcf(specs) = GAM.GamFormula(:y, Symbol[], true, GAM.SmoothSpec[specs...])
 
@@ -64,8 +68,9 @@
     # random effect — in the DENSE fit too — since there is no covariate
     # ordering to compute a neighbour correlation over.
     _dcsame(a, b) = length(a) == length(b) && all(
-        (isnan(x) && isnan(y)) || isapprox(x, y; rtol = 1e-10)
-        for (x, y) in zip(a, b))
+        (isnan(x) && isnan(y)) || isapprox(x, y; rtol = 1.0e-10)
+            for (x, y) in zip(a, b)
+    )
 
     # `gratia` lists which of the gratia-style consumers this configuration
     # supports AT ALL. The excluded ones fail identically on the dense fit —
@@ -91,25 +96,45 @@
     # discretisation itself is sound: the model matrices agree to 2.2e-16 and
     # ~40 other assertions in this case compare them at 1e-12.
     _dc_cfgs = [
-        ("1-D",       _dcf([GAM.s(:x1; k = 8, bs = :cr)]),
-                      1e-12, [:se, :pr, :dv], 1e-10),
-        ("1-D x2",    _dcf([GAM.s(:x1; k = 8, bs = :cr),
-                            GAM.s(:x2; k = 8, bs = :cr)]),
-                      1e-12, [:se, :pr, :dv], 1e-10),
-        ("te",        _dcf([GAM.te(:x1, :x2; k = 4, bs = [:cr, :cr])]),
-                      1e-7,  [:se, :pr, :dv], 1e-10),
-        ("re factor", _dcf([GAM.s(:x1; k = 8, bs = :cr), GAM.s(:g; bs = :re)]),
-                      1e-12, Symbol[],        nothing),
-        ("re slope",  _dcf([GAM.s(:x1; k = 8, bs = :cr),
-                            GAM.s(:sl, :g; bs = :re)]),
-                      1e-12, [:pr, :dv],      1e-10),
+        (
+            "1-D", _dcf([GAM.s(:x1; k = 8, bs = :cr)]),
+            1.0e-12, [:se, :pr, :dv], 1.0e-10,
+        ),
+        (
+            "1-D x2", _dcf(
+                [
+                    GAM.s(:x1; k = 8, bs = :cr),
+                    GAM.s(:x2; k = 8, bs = :cr),
+                ]
+            ),
+            1.0e-12, [:se, :pr, :dv], 1.0e-10,
+        ),
+        (
+            "te", _dcf([GAM.te(:x1, :x2; k = 4, bs = [:cr, :cr])]),
+            1.0e-7, [:se, :pr, :dv], 1.0e-10,
+        ),
+        (
+            "re factor", _dcf([GAM.s(:x1; k = 8, bs = :cr), GAM.s(:g; bs = :re)]),
+            1.0e-12, Symbol[], nothing,
+        ),
+        (
+            "re slope", _dcf(
+                [
+                    GAM.s(:x1; k = 8, bs = :cr),
+                    GAM.s(:sl, :g; bs = :re),
+                ]
+            ),
+            1.0e-12, [:pr, :dv], 1.0e-10,
+        ),
         # `:se`/`:dv` joined this list when `_make_smooth_grid` learned to
         # put the `by` column on the grid (it built only `term_vars`, so
         # `predict_matrix` threw `FieldError` for every `by=` smooth). The
         # grid is now repeated once per factor level, so these compare 3x the
         # rows of a plain smooth — dense and discrete share that layout.
-        ("factor-by", _dcf([GAM.s(:x1; k = 6, bs = :cr, by = :f)]),
-                      1e-12, [:se, :pr, :dv], 1e-10),
+        (
+            "factor-by", _dcf([GAM.s(:x1; k = 6, bs = :cr, by = :f)]),
+            1.0e-12, [:se, :pr, :dv], 1.0e-10,
+        ),
     ]
 
     # ── 1. deterministic consumers agree with the dense fit ─────────────
@@ -135,32 +160,42 @@
             @test isapprox(dof(mq), dof(md); rtol = tol)
             @test isapprox(dof_residual(mq), dof_residual(md); rtol = tol)
             @test isapprox(conditional_aic(mq), conditional_aic(md); rtol = tol)
-            @test isapprox(GAM.deviance_explained(mq),
-                GAM.deviance_explained(md); rtol = tol)
+            @test isapprox(
+                GAM.deviance_explained(mq),
+                GAM.deviance_explained(md); rtol = tol
+            )
 
             # Every residual type.
             for rt in (:deviance, :pearson, :working, :response)
-                @test _dcrel(residuals(mq; type = rt),
-                    residuals(md; type = rt)) < tol
+                @test _dcrel(
+                    residuals(mq; type = rt),
+                    residuals(md; type = rt)
+                ) < tol
             end
 
             # Prediction: in-sample, on newdata, both scales, with SEs.
             @test _dcrel(predict(mq; type = :link), predict(md; type = :link)) < tol
-            @test _dcrel(predict(mq, _dc_df; type = :link),
-                predict(md, _dc_df; type = :link)) < tol
-            @test _dcrel(predict(mq, _dc_df; type = :response),
-                predict(md, _dc_df; type = :response)) < tol
+            @test _dcrel(
+                predict(mq, _dc_df; type = :link),
+                predict(md, _dc_df; type = :link)
+            ) < tol
+            @test _dcrel(
+                predict(mq, _dc_df; type = :response),
+                predict(md, _dc_df; type = :response)
+            ) < tol
             let (fq, sq) = predict(mq, _dc_df; type = :link, se = true),
-                (fd, sd) = predict(md, _dc_df; type = :link, se = true)
+                    (fd, sd) = predict(md, _dc_df; type = :link, se = true)
                 @test _dcrel(fq, fd) < tol
                 @test _dcrel(sq, sd) < tol
             end
             # `type = :terms` returns a NamedTuple keyed by term label.
             let tq = predict(mq, _dc_df; type = :terms),
-                td = predict(md, _dc_df; type = :terms)
+                    td = predict(md, _dc_df; type = :terms)
                 @test propertynames(tq) == propertynames(td)
-                @test all(_dcrel(getproperty(tq, k), getproperty(td, k)) < tol
-                          for k in propertynames(td))
+                @test all(
+                    _dcrel(getproperty(tq, k), getproperty(td, k)) < tol
+                        for k in propertynames(td)
+                )
             end
 
             # Model matrices. `m.X` is empty under `discrete` (retain_X
@@ -189,8 +224,8 @@
                     # the part that IS well defined and IS a representation
                     # check — both fits must still see the random effect as
                     # fully confounded with the intercept.
-                    @test cq.worst[2] ≈ 1.0 atol = 1e-10
-                    @test cd.worst[2] ≈ 1.0 atol = 1e-10
+                    @test cq.worst[2] ≈ 1.0 atol = 1.0e-10
+                    @test cd.worst[2] ≈ 1.0 atol = 1.0e-10
                 else
                     @test maximum(abs, cq.worst .- cd.worst) < ctol
                     @test maximum(abs, cq.observed .- cd.observed) < ctol
@@ -198,8 +233,10 @@
                 end
             end
             if ctol !== nothing
-                @test maximum(abs, concurvity(mq; full = false) .-
-                    concurvity(md; full = false)) < ctol
+                @test maximum(
+                    abs, concurvity(mq; full = false) .-
+                        concurvity(md; full = false)
+                ) < ctol
             end
 
             # k_check seeds by default, so it is reproducible across fits.
@@ -220,14 +257,14 @@
             let aq = anova_gam(mq).smooth_table, ad = anova_gam(md).smooth_table
                 @test aq.label == ad.label
                 @test _dcrel(aq.edf, ad.edf) < tol
-                @test maximum(abs, aq.p_value .- ad.p_value) < 1e-8
+                @test maximum(abs, aq.p_value .- ad.p_value) < 1.0e-8
                 @test _dcrel(aq.statistic, ad.statistic) < 0.2
             end
 
             # gratia-style surface, where this configuration supports it.
             if :se in gratia
                 let sq = smooth_estimates(mq; n = 20),
-                    sd = smooth_estimates(md; n = 20)
+                        sd = smooth_estimates(md; n = 20)
                     @test _dcrel(sq.estimate, sd.estimate) < tol
                     @test _dcrel(sq.se, sd.se) < tol
                 end
@@ -241,10 +278,10 @@
             end
             if :dv in gratia
                 let dq = GAM.derivatives(mq; n = 20),
-                    dd = GAM.derivatives(md; n = 20)
+                        dd = GAM.derivatives(md; n = 20)
                     # Finite-difference based, so a few orders above the
                     # coefficient floor: 8.3e-11 where coef agrees at 1e-15.
-                    @test _dcrel(dq.derivative, dd.derivative) < max(tol, 1e-9)
+                    @test _dcrel(dq.derivative, dd.derivative) < max(tol, 1.0e-9)
                 end
             end
 
@@ -252,12 +289,22 @@
             # way dense does. Asserting this keeps an unsupported combination
             # a documented decision rather than an accident, and makes the
             # test fail loudly if someone implements it.
-            for (sym, f) in ((:se, m -> smooth_estimates(m; n = 20)),
-                             (:pr, m -> GAM.partial_residuals(m)),
-                             (:dv, m -> GAM.derivatives(m; n = 20)))
+            for (sym, f) in (
+                    (:se, m -> smooth_estimates(m; n = 20)),
+                    (:pr, m -> GAM.partial_residuals(m)),
+                    (:dv, m -> GAM.derivatives(m; n = 20)),
+                )
                 sym in gratia && continue
-                dense_threw = try (f(md); false) catch; true end
-                disc_threw  = try (f(mq); false) catch; true end
+                dense_threw = try
+                    (f(md); false)
+                catch
+                    true
+                end
+                disc_threw = try
+                    (f(mq); false)
+                catch
+                    true
+                end
                 @test dense_threw            # pre-existing gap, not ours
                 @test disc_threw == dense_threw
             end
@@ -284,10 +331,10 @@
         mq = bam(gf, _dc_df; discrete = true)
 
         for (nm, f) in (
-            ("posterior_samples", (m, s) -> GAM.posterior_samples(m; n = 200, seed = s)),
-            ("fitted_samples",    (m, s) -> GAM.fitted_samples(m; n = 200, seed = s)),
-            ("predicted_samples", (m, s) -> GAM.predicted_samples(m; n = 200, seed = s)),
-        )
+                ("posterior_samples", (m, s) -> GAM.posterior_samples(m; n = 200, seed = s)),
+                ("fitted_samples", (m, s) -> GAM.fitted_samples(m; n = 200, seed = s)),
+                ("predicted_samples", (m, s) -> GAM.predicted_samples(m; n = 200, seed = s)),
+            )
             a = f(mq, 11)
             @test all(isfinite, a)
             @test f(mq, 11) == a                 # reproducible under a seed
@@ -300,17 +347,17 @@
             ma = vec(mean(a; dims = 1))
             mb = vec(mean(b; dims = 1))
             sb = vec(std(b; dims = 1)) ./ sqrt(size(b, 1))
-            @test all(abs.(ma .- mb) .<= 6 .* sb .+ 1e-8)
+            @test all(abs.(ma .- mb) .<= 6 .* sb .+ 1.0e-8)
         end
 
         let sq = GAM.smooth_samples(mq; n = 50, seed = 11)
             @test sq !== nothing
         end
         let aq = GAM.appraise(mq; n_sim = 5, seed = 11),
-            ad = GAM.appraise(md; n_sim = 5, seed = 11)
+                ad = GAM.appraise(md; n_sim = 5, seed = 11)
             @test all(isfinite, aq.residuals_deviance)
-            @test _dcrel(aq.residuals_deviance, ad.residuals_deviance) < 1e-12
-            @test _dcrel(aq.fitted, ad.fitted) < 1e-12
+            @test _dcrel(aq.residuals_deviance, ad.residuals_deviance) < 1.0e-12
+            @test _dcrel(aq.fitted, ad.fitted) < 1.0e-12
         end
     end
 
@@ -347,20 +394,26 @@
     # Exercises the IRLS path, where accumulation runs every outer iteration
     # rather than once, and `rootogram`, which is Poisson-only.
     @testset "Poisson consumers" begin
-        gf = GAM.GamFormula(:cnt, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x1; k = 8, bs = :cr)])
+        gf = GAM.GamFormula(
+            :cnt, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x1; k = 8, bs = :cr)]
+        )
         md = bam(gf, _dc_df; family = Poisson())
         mq = bam(gf, _dc_df; family = Poisson(), discrete = true)
-        tol = 1e-8   # IRLS convergence, not representation, sets this floor
+        tol = 1.0e-8   # IRLS convergence, not representation, sets this floor
 
         @test _dcrel(coef(mq), coef(md)) < tol
         @test _dcrel(fitted(mq), fitted(md)) < tol
         @test isapprox(deviance(mq), deviance(md); rtol = tol)
         @test isapprox(aic(mq), aic(md); rtol = tol)
-        @test _dcrel(residuals(mq; type = :deviance),
-            residuals(md; type = :deviance)) < tol
-        @test _dcrel(predict(mq, _dc_df; type = :response),
-            predict(md, _dc_df; type = :response)) < tol
+        @test _dcrel(
+            residuals(mq; type = :deviance),
+            residuals(md; type = :deviance)
+        ) < tol
+        @test _dcrel(
+            predict(mq, _dc_df; type = :response),
+            predict(md, _dc_df; type = :response)
+        ) < tol
         let rq = GAM.rootogram(mq), rd = GAM.rootogram(md)
             @test _dcrel(rq.expected, rd.expected) < tol
         end

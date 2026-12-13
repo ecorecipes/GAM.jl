@@ -18,21 +18,21 @@ const rng_spde = StableRNG(314)
         t = collect(range(0.0, 1.0; length = 20))
         C = GAM._fem_mass_matrix_1d(t)
         @test size(C) == (20, 20)
-        @test norm(C - C') < 1e-14  # symmetric
+        @test norm(C - C') < 1.0e-14  # symmetric
         evals = eigvals(Symmetric(C))
-        @test all(evals .> -1e-12)  # PSD
-        @test minimum(evals) > 1e-10  # actually SPD for interior mesh
+        @test all(evals .> -1.0e-12)  # PSD
+        @test minimum(evals) > 1.0e-10  # actually SPD for interior mesh
     end
 
     @testset "1D FEM stiffness matrix (G1) is PSD" begin
         t = collect(range(0.0, 1.0; length = 20))
         G1 = GAM._fem_stiffness_matrix_1d(t)
         @test size(G1) == (20, 20)
-        @test norm(G1 - G1') < 1e-14
+        @test norm(G1 - G1') < 1.0e-14
         evals = eigvals(Symmetric(G1))
-        @test all(evals .>= -1e-12)
+        @test all(evals .>= -1.0e-12)
         # G1 should have a 1D null space (constants)
-        @test count(e -> e < 1e-10, evals) == 1
+        @test count(e -> e < 1.0e-10, evals) == 1
     end
 
     @testset "1D interpolation matrix rows sum to 1" begin
@@ -41,7 +41,7 @@ const rng_spde = StableRNG(314)
         A = GAM._fem_interpolation_matrix_1d(x, t)
         @test size(A) == (50, 15)
         row_sums = vec(sum(A; dims = 2))
-        @test all(abs.(row_sums .- 1.0) .< 1e-12)
+        @test all(abs.(row_sums .- 1.0) .< 1.0e-12)
         # Each row has at most 2 nonzero entries
         for i in 1:50
             @test count(A[i, :] .> 0) <= 2
@@ -55,21 +55,21 @@ const rng_spde = StableRNG(314)
         # f(x) = 2x + 1 should be interpolated exactly
         f_nodes = 2.0 .* t .+ 1.0
         f_data = 2.0 .* x .+ 1.0
-        @test A * f_nodes ≈ f_data atol = 1e-12
+        @test A * f_nodes ≈ f_data atol = 1.0e-12
     end
 
     @testset "G2 = G1 * C⁻¹ * G1 relationship" begin
         t = collect(range(0.0, 1.0; length = 15))
         C = GAM._fem_mass_matrix_1d(t)
         G1 = GAM._fem_stiffness_matrix_1d(t)
-        C_reg = C + 1e-10 * I
+        C_reg = C + 1.0e-10 * I
         G2 = G1 * (C_reg \ G1)
         G2 = (G2 + G2') / 2
         # G2 should be PSD
         evals = eigvals(Symmetric(G2))
-        @test all(evals .>= -1e-8)
+        @test all(evals .>= -1.0e-8)
         # G2 should be symmetric
-        @test norm(G2 - G2') < 1e-10
+        @test norm(G2 - G2') < 1.0e-10
     end
 
     # ------------------------------------------------------------------
@@ -102,9 +102,9 @@ const rng_spde = StableRNG(314)
         ncols = size(sm.X, 2)
         for (i, S) in enumerate(sm.S)
             @test size(S) == (ncols, ncols)
-            @test norm(S - S') < 1e-10  # symmetric
+            @test norm(S - S') < 1.0e-10  # symmetric
             evals = eigvals(Symmetric(S))
-            @test all(evals .>= -1e-8)  # PSD
+            @test all(evals .>= -1.0e-8)  # PSD
         end
     end
 
@@ -193,7 +193,7 @@ const rng_spde = StableRNG(314)
         ncols = size(sm.X, 2)
         for S in sm.S
             @test size(S) == (ncols, ncols)
-            @test norm(S - S') < 1e-8
+            @test norm(S - S') < 1.0e-8
         end
     end
 
@@ -241,7 +241,7 @@ const rng_spde = StableRNG(314)
         t = collect(range(0.0, 1.0; length = k))
         C = GAM._fem_mass_matrix_1d(t)
         G1 = GAM._fem_stiffness_matrix_1d(t)
-        C_reg = C + 1e-10 * I
+        C_reg = C + 1.0e-10 * I
         G2 = G1 * (C_reg \ G1)
         G2 = (G2 + G2') / 2
 
@@ -250,8 +250,10 @@ const rng_spde = StableRNG(314)
         A = GAM._fem_interpolation_matrix_1d(x, t)
 
         data = DataFrame(x = x)
-        spec = s(:x, bs = :spde, k = k,
-                 xt = Dict{Symbol,Any}(:C => C, :G1 => G1, :G2 => G2, :A => A))
+        spec = s(
+            :x, bs = :spde, k = k,
+            xt = Dict{Symbol, Any}(:C => C, :G1 => G1, :G2 => G2, :A => A)
+        )
         sm = smooth_construct(spec, data)
 
         @test size(sm.X, 1) == n

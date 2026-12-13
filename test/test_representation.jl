@@ -33,8 +33,8 @@
         x1 = _bin(rand(_rep_rng, _rep_n), 40),
         x2 = _bin(rand(_rep_rng, _rep_n), 40),
         sl = _bin(rand(_rep_rng, _rep_n), 20),
-        g  = string.(repeat(1:20, inner = div(_rep_n, 20))),
-        f  = string.(repeat(1:4, inner = div(_rep_n, 4))),
+        g = string.(repeat(1:20, inner = div(_rep_n, 20))),
+        f = string.(repeat(1:4, inner = div(_rep_n, 4))),
     )
     _rep_df.y = sin.(2π .* _rep_df.x1) .+ 0.3 .* randn(_rep_rng, _rep_n)
 
@@ -80,7 +80,7 @@
         D2, = _design([GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)])
         @test length(D2.blocks) == 2
         @test Set(b.label for b in D2.blocks) ==
-              Set(["s(x1,bs=cr)", "s(x2,bs=cr)"])
+            Set(["s(x1,bs=cr)", "s(x2,bs=cr)"])
 
         # A `te` becomes one TensorBlock and NO 1-D blocks. This is the
         # assertion that caught failure mode 2.
@@ -138,12 +138,16 @@
                     recon[i, off + c] = bby.Xd[bby.k[i], c]
                 end
             end
-            @test maximum(abs.(recon .- Xby[:, bby.cols])) < 1e-12
+            @test maximum(abs.(recon .- Xby[:, bby.cols])) < 1.0e-12
         end
 
         # Mixed with a plain smooth: both engage.
-        Dbp, = _design([GAM.s(:x1; k = 8, bs = :cr, by = :f),
-                        GAM.s(:x2; k = 8, bs = :cr)])
+        Dbp, = _design(
+            [
+                GAM.s(:x1; k = 8, bs = :cr, by = :f),
+                GAM.s(:x2; k = 8, bs = :cr),
+            ]
+        )
         @test length(Dbp.byblocks) == 1
         @test length(Dbp.blocks) == 1
 
@@ -151,8 +155,12 @@
         # by-smooth does not, because sharing a variable makes `setup_gam`
         # apply side constraints and fall back wholesale — a real property of
         # the dense path, not a limitation of this representation.
-        Dbt, = _design([GAM.s(:x1; k = 8, bs = :cr, by = :f),
-                        GAM.te(:x2, :sl; k = 4, bs = [:cr, :cr])])
+        Dbt, = _design(
+            [
+                GAM.s(:x1; k = 8, bs = :cr, by = :f),
+                GAM.te(:x2, :sl; k = 4, bs = [:cr, :cr]),
+            ]
+        )
         @test length(Dbt.byblocks) == 1
         @test length(Dbt.tblocks) == 1
     end
@@ -177,8 +185,12 @@
         # A NUMERIC `by=` is still skipped — it is a per-row multiplier, not a
         # level replication, so the block-offset kernel does not cover it. The
         # plain sibling is still taken.
-        Db, = _design([GAM.s(:x1; k = 10, bs = :cr),
-                       GAM.s(:x2; k = 8, bs = :cr, by = :sl)])
+        Db, = _design(
+            [
+                GAM.s(:x1; k = 10, bs = :cr),
+                GAM.s(:x2; k = 8, bs = :cr, by = :sl),
+            ]
+        )
         @test Db isa GAM.DiscreteDesign
         @test length(Db.blocks) == 1
         @test isempty(Db.byblocks)
@@ -186,8 +198,12 @@
 
         # `ti` itself stays dense; its 1-D marginals are still discretised, so
         # this is a partial fallback and the block count distinguishes it.
-        Dti, = _design([GAM.s(:x1; k = 6, bs = :cr), GAM.s(:x2; k = 6, bs = :cr),
-                        GAM.ti(:x1, :x2; k = 4, bs = [:cr, :cr])])
+        Dti, = _design(
+            [
+                GAM.s(:x1; k = 6, bs = :cr), GAM.s(:x2; k = 6, bs = :cr),
+                GAM.ti(:x1, :x2; k = 4, bs = [:cr, :cr]),
+            ]
+        )
         @test Dti isa GAM.DiscreteDesign
         @test length(Dti.blocks) == 2      # the two marginals
         @test isempty(Dti.tblocks)         # the interaction is NOT discretised
@@ -204,18 +220,18 @@
     # ------------------------------------------------------------------
     @testset "compact blocks reconstruct the dense columns" begin
         for (label, specs) in (
-            ("1-D cr",       [GAM.s(:x1; k = 10, bs = :cr)]),
-            ("two 1-D",      [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)]),
-            ("re factor",    [GAM.s(:g; bs = :re)]),
-            ("re slope",     [GAM.s(:sl, :g; bs = :re)]),
-            ("1-D + re",     [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:g; bs = :re)]),
-        )
+                ("1-D cr", [GAM.s(:x1; k = 10, bs = :cr)]),
+                ("two 1-D", [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)]),
+                ("re factor", [GAM.s(:g; bs = :re)]),
+                ("re slope", [GAM.s(:sl, :g; bs = :re)]),
+                ("1-D + re", [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:g; bs = :re)]),
+            )
             D, X = _design(specs)
             @test D isa GAM.DiscreteDesign
             for blk in D.blocks
                 recon = _reconstruct(blk, size(X, 1))
                 @test size(recon, 2) == length(blk.cols)
-                @test maximum(abs.(recon .- X[:, blk.cols])) < 1e-12
+                @test maximum(abs.(recon .- X[:, blk.cols])) < 1.0e-12
             end
         end
     end
@@ -242,7 +258,7 @@
         function _finalize_alloc(D)
             B = zeros(p, p)
             GAM.accumulate_XtWX!(B, D, w)
-            ch = cholesky(Symmetric(B + 1e-6I))
+            ch = cholesky(Symmetric(B + 1.0e-6I))
             GAM.design_finalize(D, w, B, ch)              # warm: first call compiles
             GC.gc()
             return @allocated GAM.design_finalize(D, w, B, ch)
@@ -258,8 +274,10 @@
         @test (@allocated GAM.mul_eta!(eta, Dk, beta)) < 2^20   # < 1 MiB
 
         # -- end to end --
-        gfe = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 12, bs = :cr), GAM.s(:x2; k = 12, bs = :cr)])
+        gfe = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 12, bs = :cr), GAM.s(:x2; k = 12, bs = :cr)]
+        )
         bam(gfe, _rep_df); bam(gfe, _rep_df; discrete = true)      # warm both
         GC.gc(); ad = @allocated bam(gfe, _rep_df)
         GC.gc(); ak = @allocated bam(gfe, _rep_df; discrete = true)
@@ -276,8 +294,10 @@
     # only because `m.X` duplicates the retained per-smooth blocks exactly.
     # ------------------------------------------------------------------
     @testset "retain_X=false keeps model_matrix bitwise (bam)" begin
-        gfx = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)])
+        gfx = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)]
+        )
         mr = bam(gfx, _rep_df)
         md = bam(gfx, _rep_df; retain_X = false)
 
@@ -302,8 +322,10 @@
     # back to assembling it.
     # ------------------------------------------------------------------
     @testset "discrete=true does not assemble X" begin
-        gfx = GAM.GamFormula(:y, Symbol[], true,
-            [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)])
+        gfx = GAM.GamFormula(
+            :y, Symbol[], true,
+            [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:x2; k = 10, bs = :cr)]
+        )
         mq = bam(gfx, _rep_df; discrete = true)
         mk = bam(gfx, _rep_df; discrete = true, retain_X = true)
         mr = bam(gfx, _rep_df)                   # dense default: retained
@@ -333,17 +355,17 @@
     # ------------------------------------------------------------------
     @testset "compact representations agree with dense end to end" begin
         for (label, specs, tol) in (
-            ("re factor", [GAM.s(:g; bs = :re)], 1e-10),
-            ("re slope",  [GAM.s(:sl, :g; bs = :re)], 1e-10),
-            ("1-D + re",  [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:g; bs = :re)], 1e-8),
-            ("te",        [GAM.te(:x1, :x2; k = 5, bs = [:cr, :cr])], 1e-8),
-        )
+                ("re factor", [GAM.s(:g; bs = :re)], 1.0e-10),
+                ("re slope", [GAM.s(:sl, :g; bs = :re)], 1.0e-10),
+                ("1-D + re", [GAM.s(:x1; k = 10, bs = :cr), GAM.s(:g; bs = :re)], 1.0e-8),
+                ("te", [GAM.te(:x1, :x2; k = 5, bs = [:cr, :cr])], 1.0e-8),
+            )
             gf = GAM.GamFormula(:y, Symbol[], true, collect(specs))
             md = bam(gf, _rep_df)
             mk = bam(gf, _rep_df; discrete = true)
             scale = max(maximum(abs, coef(md)), 1.0)
             @test maximum(abs.(coef(md) .- coef(mk))) / scale < tol
-            @test maximum(abs.(fitted(md) .- fitted(mk))) < 1e-8
+            @test maximum(abs.(fitted(md) .- fitted(mk))) < 1.0e-8
         end
     end
 
@@ -386,8 +408,10 @@
     # silent fallback in either direction would still fit correctly.
     # ------------------------------------------------------------------
     @testset "factor by= smooth is stored reduced" begin
-        gf = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x1; k = 8, bs = :cr, by = :f)])
+        gf = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x1; k = 8, bs = :cr, by = :f)]
+        )
         mq = bam(gf, _rep_df; discrete = true)
         sm = only(mq.smooths)
         @test GAM.is_reduced(sm)
@@ -405,16 +429,18 @@
         # so any difference beyond floating-point noise is a bug.
         md = bam(gf, _rep_df)
         @test maximum(abs.(coef(mq) .- coef(md))) /
-              max(maximum(abs, coef(md)), 1.0) < 1e-10
-        @test maximum(abs.(fitted(mq) .- fitted(md))) < 1e-8
+            max(maximum(abs, coef(md)), 1.0) < 1.0e-10
+        @test maximum(abs.(fitted(mq) .- fitted(md))) < 1.0e-8
     end
 
     @testset "bam keyword misuse gets curated errors" begin
         # `discrete=:yes` used to die with a bare TypeError from the keyword's
         # type constraint, and a wrong-typed `retain_X` with a MethodError
         # from `_resolve_retain_X` — neither said what the keyword accepts.
-        gfk = GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x1; k = 8, bs = :cr)])
+        gfk = GAM.GamFormula(
+            :y, Symbol[], true,
+            GAM.SmoothSpec[GAM.s(:x1; k = 8, bs = :cr)]
+        )
         @test_throws ArgumentError bam(gfk, _rep_df; discrete = :yes)
         @test_throws ArgumentError bam(gfk, _rep_df; discrete = 1)
         @test_throws ArgumentError bam(gfk, _rep_df; discrete = 0)
@@ -429,13 +455,19 @@
         # `by=` and `bs=:re` warn on unseen levels; `fs` and `sz` used to
         # zero SILENTLY (mgcv errors here). All four now share the documented
         # warn-and-zero convention.
-        dfl = DataFrame(x = repeat(collect(range(0, 1; length = 50)), 4),
-            g = repeat(["a", "b", "c", "d"]; inner = 50))
+        dfl = DataFrame(
+            x = repeat(collect(range(0, 1; length = 50)), 4),
+            g = repeat(["a", "b", "c", "d"]; inner = 50)
+        )
         dfl.y = sin.(2π .* dfl.x) .+
             0.2 .* (dfl.g .== "b") .+ 0.1 .* randn(StableRNG(5), 200)
 
-        mfs = gam(GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x, :g; bs = :fs, k = 6)]), dfl)
+        mfs = gam(
+            GAM.GamFormula(
+                :y, Symbol[], true,
+                GAM.SmoothSpec[GAM.s(:x, :g; bs = :fs, k = 6)]
+            ), dfl
+        )
         nd = DataFrame(x = [0.5, 0.5], g = ["a", "ZZZ"])
         local pfs
         @test_logs (:warn, r"not seen during") begin
@@ -443,8 +475,12 @@
         end
         @test all(isfinite, pfs)
 
-        msz = gam(GAM.GamFormula(:y, Symbol[], true,
-            GAM.SmoothSpec[GAM.s(:x, :g; bs = :sz, k = 6)]), dfl)
+        msz = gam(
+            GAM.GamFormula(
+                :y, Symbol[], true,
+                GAM.SmoothSpec[GAM.s(:x, :g; bs = :sz, k = 6)]
+            ), dfl
+        )
         local psz
         @test_logs (:warn, r"not seen during") begin
             psz = predict(msz, nd)

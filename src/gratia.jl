@@ -44,8 +44,10 @@ end
 # Keep the 4-argument form working: `by_level` was appended, and every
 # existing construction site and consumer predates it.
 SmoothEstimates(smooth, covariates, estimate, se) =
-    SmoothEstimates(smooth, covariates, estimate, se,
-        Union{String, Nothing}[nothing for _ in eachindex(estimate)])
+    SmoothEstimates(
+    smooth, covariates, estimate, se,
+    Union{String, Nothing}[nothing for _ in eachindex(estimate)]
+)
 
 """
     PartialResiduals
@@ -189,13 +191,14 @@ se = smooth_estimates(m; n = 200)
 se.estimate, se.se          # fitted smooth and pointwise SEs on the grid
 ```
 """
-function smooth_estimates(m::GamModel;
-    select = nothing,
-    n::Int = 100,
-    data = nothing,
-    unconditional::Bool = false,
-    overall_uncertainty::Bool = true,
-)
+function smooth_estimates(
+        m::GamModel;
+        select = nothing,
+        n::Int = 100,
+        data = nothing,
+        unconditional::Bool = false,
+        overall_uncertainty::Bool = true,
+    )
     smooth_indices = _resolve_smooth_select(m, select)
 
     all_labels = String[]
@@ -252,18 +255,24 @@ function smooth_estimates(m::GamModel;
         # Record which factor-`by` curve each row belongs to, so callers can
         # separate the per-level curves without re-deriving the layout.
         if spec.by !== nothing &&
-           spec.by in Tables.columnnames(eval_data)
+                spec.by in Tables.columnnames(eval_data)
             bc = collect(Tables.getcolumn(eval_data, spec.by))
             if !(eltype(bc) <: Real)
-                append!(all_by_levels,
-                    Union{String, Nothing}[string(b) for b in bc])
+                append!(
+                    all_by_levels,
+                    Union{String, Nothing}[string(b) for b in bc]
+                )
             else
-                append!(all_by_levels,
-                    Union{String, Nothing}[nothing for _ in 1:n_pts])
+                append!(
+                    all_by_levels,
+                    Union{String, Nothing}[nothing for _ in 1:n_pts]
+                )
             end
         else
-            append!(all_by_levels,
-                Union{String, Nothing}[nothing for _ in 1:n_pts])
+            append!(
+                all_by_levels,
+                Union{String, Nothing}[nothing for _ in 1:n_pts]
+            )
         end
     end
 
@@ -281,8 +290,10 @@ function smooth_estimates(m::GamModel;
         row0 += n_pts
     end
 
-    return SmoothEstimates(all_labels, all_covariates, all_estimates, all_se,
-        all_by_levels)
+    return SmoothEstimates(
+        all_labels, all_covariates, all_estimates, all_se,
+        all_by_levels
+    )
 end
 
 
@@ -342,8 +353,15 @@ function partial_residuals(m::GamModel; select = nothing)
         partial_r = f_hat .+ resid
 
         var = spec.term_vars[1]
-        x_vals = Float64.(collect(Tables.getcolumn(Tables.columntable(
-            _extract_original_data(m, sm)), var)))
+        x_vals = Float64.(
+            collect(
+                Tables.getcolumn(
+                    Tables.columntable(
+                        _extract_original_data(m, sm)
+                    ), var
+                )
+            )
+        )
         append!(labels, fill(spec.label, n))
         append!(xnames, fill(string(var), n))
         append!(xs, x_vals)
@@ -424,18 +442,19 @@ d = derivatives(m; select = 1, order = 1, n = 200)
 d.derivative, d.lower, d.upper           # slope with 95% CI over d.x
 ```
 """
-function derivatives(m::GamModel;
-    select = nothing,
-    order::Int = 1,
-    type::Symbol = :central,
-    n::Int = 200,
-    eps::Union{Nothing, Real} = nothing,
-    level::Float64 = 0.95,
-    interval::Symbol = :confidence,
-    n_sim::Int = 10000,
-    seed = 11,
-    unconditional::Bool = false,
-)
+function derivatives(
+        m::GamModel;
+        select = nothing,
+        order::Int = 1,
+        type::Symbol = :central,
+        n::Int = 200,
+        eps::Union{Nothing, Real} = nothing,
+        level::Float64 = 0.95,
+        interval::Symbol = :confidence,
+        n_sim::Int = 10000,
+        seed = 11,
+        unconditional::Bool = false,
+    )
     type in (:forward, :backward, :central) ||
         throw(ArgumentError("type must be :forward, :backward, or :central"))
     order in (1, 2) || throw(ArgumentError("order must be 1 or 2"))
@@ -531,17 +550,20 @@ ps = posterior_samples(m; n = 1000, seed = 1)   # draws from N(β̂, Vp)
 size(ps)                                        # (1000, n_coef)
 ```
 """
-function posterior_samples(m::GamModel;
-    n::Int = 1000,
-    seed = nothing,
-    unconditional::Bool = false,
-)
+function posterior_samples(
+        m::GamModel;
+        n::Int = 1000,
+        seed = nothing,
+        unconditional::Bool = false,
+    )
     rng = seed === nothing ? default_rng() : MersenneTwister(seed)
     return _posterior_samples(rng, m; n = n, unconditional = unconditional)
 end
 
-function _posterior_samples(rng::AbstractRNG, m::GamModel;
-    n::Int, unconditional::Bool = false)
+function _posterior_samples(
+        rng::AbstractRNG, m::GamModel;
+        n::Int, unconditional::Bool = false
+    )
     Vcov = _covariance_for(m, unconditional)
     beta_hat = m.coefficients
     p = length(beta_hat)
@@ -577,20 +599,25 @@ fs = fitted_samples(m; n = 100, seed = 1)   # posterior draws of μ̂
 mean(fs; dims = 2)
 ```
 """
-function fitted_samples(m::GamModel;
-    n::Int = 100,
-    data = nothing,
-    seed = nothing,
-    scale::Symbol = :response,
-    unconditional::Bool = false,
-)
+function fitted_samples(
+        m::GamModel;
+        n::Int = 100,
+        data = nothing,
+        seed = nothing,
+        scale::Symbol = :response,
+        unconditional::Bool = false,
+    )
     rng = seed === nothing ? default_rng() : MersenneTwister(seed)
-    return _fitted_samples(rng, m; n = n, data = data, scale = scale,
-        unconditional = unconditional)
+    return _fitted_samples(
+        rng, m; n = n, data = data, scale = scale,
+        unconditional = unconditional
+    )
 end
 
-function _fitted_samples(rng::AbstractRNG, m::GamModel;
-    n::Int, data, scale::Symbol, unconditional::Bool = false)
+function _fitted_samples(
+        rng::AbstractRNG, m::GamModel;
+        n::Int, data, scale::Symbol, unconditional::Bool = false
+    )
     scale in (:response, :link, :linear_predictor) ||
         throw(ArgumentError("scale must be :response or :link"))
 
@@ -626,12 +653,13 @@ A Dict mapping smooth labels to `(x_grid, samples_matrix)` where
 ss = smooth_samples(m; select = 1, n = 50)  # posterior draws of one smooth
 ```
 """
-function smooth_samples(m::GamModel;
-    select = nothing,
-    n::Int = 100,
-    n_grid::Int = 100,
-    seed = nothing,
-)
+function smooth_samples(
+        m::GamModel;
+        select = nothing,
+        n::Int = 100,
+        n_grid::Int = 100,
+        seed = nothing,
+    )
     draws = posterior_samples(m; n = n, seed = seed)
     smooth_indices = _resolve_smooth_select(m, select)
 
@@ -671,11 +699,12 @@ An `n_obs × n_draws` matrix of predicted values.
 ys = predicted_samples(m; n = 100, seed = 1)  # new-response draws
 ```
 """
-function predicted_samples(m::GamModel;
-    n::Int = 100,
-    data = nothing,
-    seed = nothing,
-)
+function predicted_samples(
+        m::GamModel;
+        n::Int = 100,
+        data = nothing,
+        seed = nothing,
+    )
     rng = seed === nothing ? default_rng() : MersenneTwister(seed)
     mu_draws = _fitted_samples(rng, m; n = n, data = data, scale = :response)
     n_obs, n_draws = size(mu_draws)
@@ -725,12 +754,20 @@ ad = appraise(m; method = :normal)     # normal-theory reference
 plot(ad)                               # with Plots.jl loaded
 ```
 """
-function appraise(m::GamModel; type::Symbol = :deviance,
-    method::Symbol = :simulate, n_sim::Int = 50, seed = 11)
-    type in (:deviance, :pearson, :response) || throw(ArgumentError(
-        "type must be :deviance, :pearson, or :response, got :$type"))
-    method in (:simulate, :normal) || throw(ArgumentError(
-        "method must be :simulate or :normal, got :$method"))
+function appraise(
+        m::GamModel; type::Symbol = :deviance,
+        method::Symbol = :simulate, n_sim::Int = 50, seed = 11
+    )
+    type in (:deviance, :pearson, :response) || throw(
+        ArgumentError(
+            "type must be :deviance, :pearson, or :response, got :$type"
+        )
+    )
+    method in (:simulate, :normal) || throw(
+        ArgumentError(
+            "method must be :simulate or :normal, got :$method"
+        )
+    )
 
     dev_resid = residuals(m; type = :deviance)
     prs_resid = residuals(m; type = :pearson)
@@ -741,16 +778,19 @@ function appraise(m::GamModel; type::Symbol = :deviance,
     # QQ plot data — standardized residuals of the requested type. Divide by
     # sqrt(scale) so that well-specified models show points on y=x
     qq_resid = type == :deviance ? dev_resid :
-               type == :pearson ? prs_resid :
-               residuals(m; type = :response)
+        type == :pearson ? prs_resid :
+        residuals(m; type = :response)
     n = length(qq_resid)
     sc = max(m.scale, eps())
     sorted = sort(qq_resid ./ sqrt(sc))
 
     if method == :simulate
-        _appraise_can_simulate(m.family) || throw(ArgumentError(
-            "appraise(method=:simulate) does not support $(nameof(typeof(m.family))); " *
-            "use method=:normal"))
+        _appraise_can_simulate(m.family) || throw(
+            ArgumentError(
+                "appraise(method=:simulate) does not support $(nameof(typeof(m.family))); " *
+                    "use method=:normal"
+            )
+        )
         rng = seed === nothing ? default_rng() : MersenneTwister(seed)
         # Reference quantiles: mean of sorted simulated standardized
         # residuals under the fitted model (mgcv qq.gam / gratia convention)
@@ -777,8 +817,10 @@ end
 
 """Families for which `appraise(method=:simulate)` can draw responses."""
 _appraise_can_simulate(family) =
-    family isa Union{Normal, Poisson, Bernoulli, Binomial, Gamma,
-        NegBinFamily, QuasiPoissonFamily, QuasiBinomialFamily}
+    family isa Union{
+    Normal, Poisson, Bernoulli, Binomial, Gamma,
+    NegBinFamily, QuasiPoissonFamily, QuasiBinomialFamily,
+}
 
 """
     rootogram(m::GamModel; max_count=nothing)
@@ -796,10 +838,15 @@ rg.observed, rg.expected
 ```
 """
 function rootogram(m::GamModel; max_count = nothing)
-    (m.family isa Poisson || m.family isa QuasiPoissonFamily ||
-     m.family isa NegBinFamily) || throw(ArgumentError(
-        "rootogram supports count families (Poisson, quasi-Poisson, NegBin); " *
-        "got $(typeof(m.family))"))
+    (
+        m.family isa Poisson || m.family isa QuasiPoissonFamily ||
+            m.family isa NegBinFamily
+    ) || throw(
+        ArgumentError(
+            "rootogram supports count families (Poisson, quasi-Poisson, NegBin); " *
+                "got $(typeof(m.family))"
+        )
+    )
     y_int = round.(Int, m.y)
     mu = m.fitted_values
 
@@ -897,42 +944,49 @@ function Base.show(io::IO, se::SmoothEstimates)
         mask = se.smooth .== s
         println(io, "  $s: $(count(mask)) points")
     end
+    return
 end
 
 function Base.show(io::IO, de::DerivativeEstimates)
     unique_smooths = unique(de.smooth)
-    println(io, "DerivativeEstimates (order=$(de.order), type=$(de.type)): $(length(unique_smooths)) smooth(s)")
+    return println(io, "DerivativeEstimates (order=$(de.order), type=$(de.type)): $(length(unique_smooths)) smooth(s)")
 end
 
 function Base.show(io::IO, pr::PartialResiduals)
     n_smooth = length(unique(pr.smooth))
     println(io, "PartialResiduals: $(length(pr.residual)) rows across $n_smooth smooth(s)")
-    print(io, "  smooths: ", join(unique(pr.smooth), ", "))
+    return print(io, "  smooths: ", join(unique(pr.smooth), ", "))
 end
 
 function Base.show(io::IO, ad::AppraiseData)
     println(io, "AppraiseData: $(length(ad.observed)) observations")
-    @printf(io, "  Deviance residuals: min=%.3f, max=%.3f\n",
-        minimum(ad.residuals_deviance), maximum(ad.residuals_deviance))
+    return @printf(
+        io, "  Deviance residuals: min=%.3f, max=%.3f\n",
+        minimum(ad.residuals_deviance), maximum(ad.residuals_deviance)
+    )
 end
 
 function Base.show(io::IO, rd::RootogramData)
-    println(io, "RootogramData: counts $(rd.count[1]):$(rd.count[end])")
+    return println(io, "RootogramData: counts $(rd.count[1]):$(rd.count[end])")
 end
 
 function Base.show(io::IO, ov::OverviewTable)
     println(io, "GAM Overview: $(length(ov.label)) smooth term(s)")
-    println(io, "─" ^ 65)
-    @printf(io, "%-20s %-12s %5s %5s %8s %8s\n",
-        "Smooth", "Type", "Dim", "k", "EDF", "k-ratio")
-    println(io, "─" ^ 65)
+    println(io, "─"^65)
+    @printf(
+        io, "%-20s %-12s %5s %5s %8s %8s\n",
+        "Smooth", "Type", "Dim", "k", "EDF", "k-ratio"
+    )
+    println(io, "─"^65)
     for i in eachindex(ov.label)
         tname = _short_type_name(ov.smooth_type[i])
-        @printf(io, "%-20s %-12s %5d %5d %8.2f %8.3f\n",
+        @printf(
+            io, "%-20s %-12s %5d %5d %8.2f %8.3f\n",
             ov.label[i], tname, ov.dimension[i], ov.basis_size[i],
-            ov.edf[i], ov.edf_ratio[i])
+            ov.edf[i], ov.edf_ratio[i]
+        )
     end
-    println(io, "─" ^ 65)
+    return println(io, "─"^65)
 end
 
 # ============================================================================
@@ -971,15 +1025,19 @@ function _find_smooth_by_name(m::GamModel, name::AbstractString)
     idx !== nothing && return idx
     # Strip trailing ) for partial match: "s(x0)" → prefix "s(x0"
     if endswith(name, ")")
-        prefix = name[1:end-1]
-        idx = findfirst(s -> startswith(s.spec.label, prefix * ",") ||
-                              startswith(s.spec.label, prefix * ")"),
-            m.smooths)
+        prefix = name[1:(end - 1)]
+        idx = findfirst(
+            s -> startswith(s.spec.label, prefix * ",") ||
+                startswith(s.spec.label, prefix * ")"),
+            m.smooths
+        )
         idx !== nothing && return idx
     end
     # Try matching just the variable name: "x0" matches "s(x0,bs=tp)"
-    idx = findfirst(s -> length(s.spec.term_vars) == 1 && string(s.spec.term_vars[1]) == name,
-        m.smooths)
+    idx = findfirst(
+        s -> length(s.spec.term_vars) == 1 && string(s.spec.term_vars[1]) == name,
+        m.smooths
+    )
     return idx
 end
 
@@ -1037,10 +1095,13 @@ function _raw_by_column(m::GamModel, sm::ConstructedSmooth)
             return collect(Tables.getcolumn(ct, by_sym))
         end
     end
-    throw(ArgumentError(
-        "by= variable :$by_sym for smooth $(sm.spec.label) is not available " *
-        "in the model's stored data — supply the evaluation data explicitly " *
-        "via the `data=` keyword"))
+    throw(
+        ArgumentError(
+            "by= variable :$by_sym for smooth $(sm.spec.label) is not available " *
+                "in the model's stored data — supply the evaluation data explicitly " *
+                "via the `data=` keyword"
+        )
+    )
 end
 
 """Extract covariate values from the model's original data."""
@@ -1051,9 +1112,12 @@ function _get_covariate_from_model(m::GamModel, sm::ConstructedSmooth, varname::
             return Float64.(collect(Tables.getcolumn(ct, varname)))
         end
     end
-    throw(ArgumentError(
-        "Covariate :$varname for smooth $(sm.spec.label) is not available in " *
-        "the model's stored data — supply the evaluation data explicitly"))
+    throw(
+        ArgumentError(
+            "Covariate :$varname for smooth $(sm.spec.label) is not available in " *
+                "the model's stored data — supply the evaluation data explicitly"
+        )
+    )
 end
 
 """Extract original data for a smooth's covariates."""
@@ -1108,8 +1172,11 @@ end
 """Copy of `grid` with the column `var` shifted by `shift` (all rows at once)."""
 function _shifted_grid_all(grid, var, shift)
     keys_tuple = Tuple(keys(grid))
-    return NamedTuple{keys_tuple}(Tuple(
-        k == var ? grid[k] .+ shift : grid[k] for k in keys_tuple))
+    return NamedTuple{keys_tuple}(
+        Tuple(
+            k == var ? grid[k] .+ shift : grid[k] for k in keys_tuple
+        )
+    )
 end
 
 """
@@ -1151,14 +1218,14 @@ function _random_from_family(rng::AbstractRNG, family, mu, scale)
     if family isa Normal
         return mu + randn(rng) * sqrt(scale)
     elseif family isa Poisson || family isa QuasiPoissonFamily
-        lam = max(mu, 1e-10)
+        lam = max(mu, 1.0e-10)
         return Float64(rand(rng, DPoisson(lam)))
     elseif family isa Bernoulli || family isa Binomial || family isa QuasiBinomialFamily
-        p = clamp(mu, 1e-10, 1 - 1e-10)
+        p = clamp(mu, 1.0e-10, 1 - 1.0e-10)
         return Float64(rand(rng) < p)
     elseif family isa NegBinFamily
         theta = family.theta
-        p_nb = theta / (theta + max(mu, 1e-10))
+        p_nb = theta / (theta + max(mu, 1.0e-10))
         return Float64(rand(rng, DNegBin(theta, p_nb)))
     elseif family isa Gamma
         shape = 1.0 / scale
@@ -1166,14 +1233,14 @@ function _random_from_family(rng::AbstractRNG, family, mu, scale)
         return rand(rng, Distributions.Gamma(shape, sc))
     else
         # Default: Gaussian noise
-        return mu + randn(rng) * sqrt(max(scale, 1e-10))
+        return mu + randn(rng) * sqrt(max(scale, 1.0e-10))
     end
 end
 
 """Probability of count c under the fitted model."""
 function _count_prob(family, mu, scale, c::Int)
     if family isa Poisson || family isa QuasiPoissonFamily
-        lam = max(mu, 1e-10)
+        lam = max(mu, 1.0e-10)
         return pdf(DPoisson(lam), c)
     elseif family isa NegBinFamily
         theta = family.theta
@@ -1187,7 +1254,7 @@ end
 """Shorten type name for display."""
 function _short_type_name(full_name::String)
     m = match(r"(\w+)$", full_name)
-    m === nothing ? full_name : m.captures[1]
+    return m === nothing ? full_name : m.captures[1]
 end
 
 # ============================================================================
@@ -1214,5 +1281,7 @@ end
 Tables.istable(::Type{DerivativeEstimates}) = true
 Tables.columnaccess(::Type{DerivativeEstimates}) = true
 Tables.columns(d::DerivativeEstimates) =
-    (smooth = d.smooth, x = d.x, derivative = d.derivative,
-     se = d.se, lower = d.lower, upper = d.upper)
+    (
+    smooth = d.smooth, x = d.x, derivative = d.derivative,
+    se = d.se, lower = d.lower, upper = d.upper,
+)

@@ -149,8 +149,12 @@ const BASIS_TYPES = Dict{Symbol, AbstractBasisType}(
 )
 
 function resolve_basis_type(bs::Symbol)
-    haskey(BASIS_TYPES, bs) || throw(ArgumentError("Unknown basis type: $bs. " *
-        "Available types: $(join(sort(collect(keys(BASIS_TYPES))), ", "))"))
+    haskey(BASIS_TYPES, bs) || throw(
+        ArgumentError(
+            "Unknown basis type: $bs. " *
+                "Available types: $(join(sort(collect(keys(BASIS_TYPES))), ", "))"
+        )
+    )
     return BASIS_TYPES[bs]
 end
 
@@ -181,7 +185,7 @@ construction algorithm is dispatched.
 - `m`: penalty order (meaning depends on basis type)
 - `label`: human-readable label for the smooth
 """
-struct SmoothSpec{B<:AbstractBasisType}
+struct SmoothSpec{B <: AbstractBasisType}
     term_vars::Vector{Symbol}
     basis::B
     k::Int
@@ -191,12 +195,12 @@ struct SmoothSpec{B<:AbstractBasisType}
     fx::Bool
     m::Union{Int, Nothing}
     label::String
-    xt::Dict{Symbol,Any}  # extra type-specific data (e.g., :nb for MRF)
+    xt::Dict{Symbol, Any}  # extra type-specific data (e.g., :nb for MRF)
 end
 
 # Convenience constructor with default empty xt for backward compatibility
-function SmoothSpec(term_vars, basis::B, k, by, id, sp, fx, m, label) where {B<:AbstractBasisType}
-    return SmoothSpec{B}(term_vars, basis, k, by, id, sp, fx, m, label, Dict{Symbol,Any}())
+function SmoothSpec(term_vars, basis::B, k, by, id, sp, fx, m, label) where {B <: AbstractBasisType}
+    return SmoothSpec{B}(term_vars, basis, k, by, id, sp, fx, m, label, Dict{Symbol, Any}())
 end
 
 # ============================================================================
@@ -299,7 +303,7 @@ penalty matrix or matrices, and metadata needed for fitting and prediction.
 - `Ain`, `bin`, `Aeq`, `beq`: optional linear inequality/equality constraints
 - `predict_cache`: cached metadata needed to build prediction matrices
 """
-mutable struct ConstructedSmooth{B<:AbstractBasisType}
+mutable struct ConstructedSmooth{B <: AbstractBasisType}
     spec::SmoothSpec{B}
     X::Matrix{Float64}
     S::Vector{Matrix{Float64}}
@@ -344,23 +348,23 @@ mutable struct ConstructedSmooth{B<:AbstractBasisType}
 end
 
 function ConstructedSmooth(
-    spec::SmoothSpec{B},
-    X::Matrix{Float64},
-    S::Vector{Matrix{Float64}},
-    knots::Vector{Float64},
-    null_dim::Int,
-    rank::Int,
-    constraint::Union{Matrix{Float64}, Nothing},
-    qrc::Union{LinearAlgebra.QRCompactWY{Float64, Matrix{Float64}}, Nothing},
-    first_para::Int,
-    last_para::Int,
-    Sigma::Union{Matrix{Float64}, Nothing},
-    cmX::Union{Vector{Float64}, Nothing},
-    p_ident::Union{BitVector, Nothing},
-    del_index::Vector{Int},
-    ;
-    predict_cache::Union{AbstractSmoothPredictCache, Nothing} = nothing,
-) where {B<:AbstractBasisType}
+        spec::SmoothSpec{B},
+        X::Matrix{Float64},
+        S::Vector{Matrix{Float64}},
+        knots::Vector{Float64},
+        null_dim::Int,
+        rank::Int,
+        constraint::Union{Matrix{Float64}, Nothing},
+        qrc::Union{LinearAlgebra.QRCompactWY{Float64, Matrix{Float64}}, Nothing},
+        first_para::Int,
+        last_para::Int,
+        Sigma::Union{Matrix{Float64}, Nothing},
+        cmX::Union{Vector{Float64}, Nothing},
+        p_ident::Union{BitVector, Nothing},
+        del_index::Vector{Int},
+        ;
+        predict_cache::Union{AbstractSmoothPredictCache, Nothing} = nothing,
+    ) where {B <: AbstractBasisType}
     return ConstructedSmooth{B}(
         spec, X, S, knots, null_dim, rank, constraint, qrc,
         first_para, last_para, Sigma, cmX, p_ident, del_index,
@@ -369,26 +373,26 @@ function ConstructedSmooth(
 end
 
 function ConstructedSmooth(
-    spec::SmoothSpec{B},
-    X::Matrix{Float64},
-    S::Vector{Matrix{Float64}},
-    knots::Vector{Float64},
-    null_dim::Int,
-    rank::Int,
-    constraint::Union{Matrix{Float64}, Nothing},
-    qrc::Union{LinearAlgebra.QRCompactWY{Float64, Matrix{Float64}}, Nothing},
-    first_para::Int,
-    last_para::Int,
-    Sigma::Union{Matrix{Float64}, Nothing},
-    cmX::Union{Vector{Float64}, Nothing},
-    p_ident::Union{BitVector, Nothing},
-    del_index::Vector{Int},
-    Ain::Union{Matrix{Float64}, Nothing},
-    bin::Union{Vector{Float64}, Nothing},
-    Aeq::Union{Matrix{Float64}, Nothing},
-    beq::Union{Vector{Float64}, Nothing};
-    predict_cache::Union{AbstractSmoothPredictCache, Nothing} = nothing,
-) where {B<:AbstractBasisType}
+        spec::SmoothSpec{B},
+        X::Matrix{Float64},
+        S::Vector{Matrix{Float64}},
+        knots::Vector{Float64},
+        null_dim::Int,
+        rank::Int,
+        constraint::Union{Matrix{Float64}, Nothing},
+        qrc::Union{LinearAlgebra.QRCompactWY{Float64, Matrix{Float64}}, Nothing},
+        first_para::Int,
+        last_para::Int,
+        Sigma::Union{Matrix{Float64}, Nothing},
+        cmX::Union{Vector{Float64}, Nothing},
+        p_ident::Union{BitVector, Nothing},
+        del_index::Vector{Int},
+        Ain::Union{Matrix{Float64}, Nothing},
+        bin::Union{Vector{Float64}, Nothing},
+        Aeq::Union{Matrix{Float64}, Nothing},
+        beq::Union{Vector{Float64}, Nothing};
+        predict_cache::Union{AbstractSmoothPredictCache, Nothing} = nothing,
+    ) where {B <: AbstractBasisType}
     return ConstructedSmooth{B}(
         spec, X, S, knots, null_dim, rank, constraint, qrc,
         first_para, last_para, Sigma, cmX, p_ident, del_index,
@@ -470,20 +474,22 @@ reshape the EFS update itself. Under the EFS optimizer, `method=:ML` differs
 from `:REML` only in the acceptance test and the reported score.
 """
 function gam_control(;
-    epsilon::Real = 1e-7,
-    maxit::Int = 200,
-    outer_maxit::Int = 200,
-    trace::Bool = false,
-    gamma::Real = 1.0,
-    scale_est::Symbol = :fletcher,
-    sp_optimizer::Symbol = :efs,
-)
+        epsilon::Real = 1.0e-7,
+        maxit::Int = 200,
+        outer_maxit::Int = 200,
+        trace::Bool = false,
+        gamma::Real = 1.0,
+        scale_est::Symbol = :fletcher,
+        sp_optimizer::Symbol = :efs,
+    )
     sp_optimizer in (:efs, :newton) ||
         throw(ArgumentError("sp_optimizer must be :efs or :newton, got :$sp_optimizer"))
     scale_est in (:fletcher, :pearson, :deviance) ||
         throw(ArgumentError("scale_est must be :fletcher, :pearson, or :deviance, got :$scale_est"))
-    return GamControl(Float64(epsilon), maxit, outer_maxit, trace,
-        Float64(gamma), scale_est, sp_optimizer)
+    return GamControl(
+        Float64(epsilon), maxit, outer_maxit, trace,
+        Float64(gamma), scale_est, sp_optimizer
+    )
 end
 
 # ============================================================================
@@ -534,23 +540,37 @@ struct PenaltyBlock
     stop::Int
     offsets::Vector{Int}
 
-    function PenaltyBlock(S::Vector{Matrix{Float64}}, rank::Int, start::Int,
-        stop::Int, offsets::Vector{Int})
+    function PenaltyBlock(
+            S::Vector{Matrix{Float64}}, rank::Int, start::Int,
+            stop::Int, offsets::Vector{Int}
+        )
         width = stop - start + 1
-        length(offsets) == length(S) || throw(DimensionMismatch(
-            "PenaltyBlock has $(length(S)) penalties but $(length(offsets)) " *
-            "offsets; supply one offset per penalty"))
+        length(offsets) == length(S) || throw(
+            DimensionMismatch(
+                "PenaltyBlock has $(length(S)) penalties but $(length(offsets)) " *
+                    "offsets; supply one offset per penalty"
+            )
+        )
         for (i, Si) in enumerate(S)
-            size(Si, 1) == size(Si, 2) || throw(DimensionMismatch(
-                "penalty $i is $(size(Si,1))x$(size(Si,2)); penalties must be square"))
+            size(Si, 1) == size(Si, 2) || throw(
+                DimensionMismatch(
+                    "penalty $i is $(size(Si, 1))x$(size(Si, 2)); penalties must be square"
+                )
+            )
             off = offsets[i]
-            off >= 0 || throw(ArgumentError(
-                "penalty $i has negative offset $off"))
-            off + size(Si, 1) <= width || throw(DimensionMismatch(
-                "penalty $i is $(size(Si,1))x$(size(Si,1)) at offset $off, " *
-                "which does not fit in a block of width $width " *
-                "(parameters $start:$stop). A sub-penalty narrower than its " *
-                "block needs an offset saying where it sits."))
+            off >= 0 || throw(
+                ArgumentError(
+                    "penalty $i has negative offset $off"
+                )
+            )
+            off + size(Si, 1) <= width || throw(
+                DimensionMismatch(
+                    "penalty $i is $(size(Si, 1))x$(size(Si, 1)) at offset $off, " *
+                        "which does not fit in a block of width $width " *
+                        "(parameters $start:$stop). A sub-penalty narrower than its " *
+                        "block needs an offset saying where it sits."
+                )
+            )
         end
         return new(S, rank, start, stop, offsets)
     end
@@ -567,12 +587,15 @@ end
 function PenaltyBlock(S::Vector{Matrix{Float64}}, rank::Int, start::Int, stop::Int)
     width = stop - start + 1
     for (i, Si) in enumerate(S)
-        size(Si, 1) == width || throw(DimensionMismatch(
-            "penalty $i is $(size(Si,1))x$(size(Si,2)) but its block is " *
-            "$(width) wide (parameters $start:$stop). Sub-penalties must span " *
-            "the block unless you pass explicit offsets saying where each one " *
-            "sits — e.g. PenaltyBlock(S, rank, start, stop, [0, k, 2k, ...]) " *
-            "to store a factor-by penalty as L copies of a narrow S_k."))
+        size(Si, 1) == width || throw(
+            DimensionMismatch(
+                "penalty $i is $(size(Si, 1))x$(size(Si, 2)) but its block is " *
+                    "$(width) wide (parameters $start:$stop). Sub-penalties must span " *
+                    "the block unless you pass explicit offsets saying where each one " *
+                    "sits — e.g. PenaltyBlock(S, rank, start, stop, [0, k, 2k, ...]) " *
+                    "to store a factor-by penalty as L copies of a narrow S_k."
+            )
+        )
     end
     return PenaltyBlock(S, rank, start, stop, zeros(Int, length(S)))
 end
@@ -774,7 +797,7 @@ A fitted generalized additive model. Implements the StatsBase interface
 - `n_parametric`: number of parametric coefficients (including intercept)
 - `control`: fitting control parameters
 """
-mutable struct GamModel{D, L<:GLM.Link}
+mutable struct GamModel{D, L <: GLM.Link}
     formula::Any
     y::Vector{Float64}
     X::Matrix{Float64}
@@ -839,19 +862,23 @@ end
 # non-Gaussian GAMM paths. Empty defaults are deliberate: they are detectable
 # by `has_vc`, and every consumer degrades to the conditional quantity rather
 # than silently using a zero correction.
-function GamModel(formula, y, X, coefficients, fitted_values, linear_predictor,
-    weights, family::D, link::L, smooths, penalty, sp, edf, edf_total, scale,
-    deviance_val, null_deviance, reml, criterion, method, Vp, Ve,
-    hat_matrix_diag, R, converged, iterations, n_smooth, n_parametric,
-    control, data) where {D, L <: GLM.Link}
+function GamModel(
+        formula, y, X, coefficients, fitted_values, linear_predictor,
+        weights, family::D, link::L, smooths, penalty, sp, edf, edf_total, scale,
+        deviance_val, null_deviance, reml, criterion, method, Vp, Ve,
+        hat_matrix_diag, R, converged, iterations, n_smooth, n_parametric,
+        control, data
+    ) where {D, L <: GLM.Link}
 
-    return GamModel{D, L}(formula, y, X, coefficients, fitted_values,
+    return GamModel{D, L}(
+        formula, y, X, coefficients, fitted_values,
         linear_predictor, weights, family, link, smooths, penalty, sp, edf,
         edf_total, scale, deviance_val, null_deviance, reml, criterion, method,
         Vp, Ve, hat_matrix_diag, R, converged, iterations, n_smooth,
         n_parametric, control, data,
         Float64[], Float64[], Matrix{Float64}(undef, 0, 0), nothing,
-        Matrix{Float64}(undef, 0, 0))
+        Matrix{Float64}(undef, 0, 0)
+    )
 end
 
 """
@@ -882,10 +909,13 @@ function model_matrix(m::GamModel)
     end
     X = Matrix{Float64}(undef, n, p)
     if npar > 0
-        size(m.X_par, 2) == npar || throw(ArgumentError(
-            "model_matrix: the model matrix was dropped but its parametric " *
-            "block is missing ($(size(m.X_par, 2)) columns, expected $npar). " *
-            "This model was not produced by `drop_model_matrix!`."))
+        size(m.X_par, 2) == npar || throw(
+            ArgumentError(
+                "model_matrix: the model matrix was dropped but its parametric " *
+                    "block is missing ($(size(m.X_par, 2)) columns, expected $npar). " *
+                    "This model was not produced by `drop_model_matrix!`."
+            )
+        )
         copyto!(view(X, :, 1:npar), m.X_par)
     end
     for sm in m.smooths
@@ -968,7 +998,7 @@ function drop_model_matrix!(m::GamModel)
     size(m.X, 1) > 0 || return m
     npar = m.n_parametric
     m.X_par = npar > 0 ? m.X[:, 1:npar] :
-              Matrix{Float64}(undef, size(m.X, 1), 0)
+        Matrix{Float64}(undef, size(m.X, 1), 0)
     m.X = Matrix{Float64}(undef, 0, 0)
     return m
 end
@@ -1085,9 +1115,9 @@ function _covariance_for(m::GamModel, unconditional::Bool)
     unconditional || return m.Vp
     has_vc(m) && return m.Vc
     @warn "unconditional=true requested but this fit has no smoothing-" *
-          "parameter-corrected covariance (mgcv's Vc); using Vp. Vc is " *
-          "available for gam() fits selected by :REML or :ML with at least " *
-          "one free smoothing parameter." maxlog = 1
+        "parameter-corrected covariance (mgcv's Vc); using Vp. Vc is " *
+        "available for gam() fits selected by :REML or :ML with at least " *
+        "one free smoothing parameter." maxlog = 1
     return m.Vp
 end
 

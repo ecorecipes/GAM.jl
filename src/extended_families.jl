@@ -33,7 +33,7 @@ mutable struct NegBinFamily <: ExtendedFamily
     estimate_theta::Bool
 end
 
-NegBinFamily(; theta::Real=1.0, estimate_theta::Bool=true) =
+NegBinFamily(; theta::Real = 1.0, estimate_theta::Bool = true) =
     NegBinFamily(Float64(theta), estimate_theta)
 
 # ============================================================================
@@ -79,7 +79,7 @@ mutable struct TweedieFamily <: ExtendedFamily
     estimate_p::Bool
 end
 
-TweedieFamily(; p::Real=1.5, estimate_p::Bool=false) =
+TweedieFamily(; p::Real = 1.5, estimate_p::Bool = false) =
     TweedieFamily(Float64(p), estimate_p)
 
 # ============================================================================
@@ -98,7 +98,7 @@ mutable struct BetaFamily <: ExtendedFamily
     estimate_phi::Bool
 end
 
-BetaFamily(; phi::Real=1.0, estimate_phi::Bool=true) =
+BetaFamily(; phi::Real = 1.0, estimate_phi::Bool = true) =
     BetaFamily(Float64(phi), estimate_phi)
 
 # ============================================================================
@@ -148,10 +148,12 @@ mutable struct ScatFamily <: ExtendedFamily
     initialized::Bool
 end
 
-function ScatFamily(; nu::Union{Real, Nothing} = nothing,
-    sigma::Union{Real, Nothing} = nothing,
-    estimate_theta::Bool = true,
-    min_df::Real = 3.0)
+function ScatFamily(;
+        nu::Union{Real, Nothing} = nothing,
+        sigma::Union{Real, Nothing} = nothing,
+        estimate_theta::Bool = true,
+        min_df::Real = 3.0
+    )
 
     min_df = Float64(min_df)
     min_df >= 0.0 || throw(ArgumentError("ScatFamily: min_df must be ≥ 0, got $min_df"))
@@ -215,9 +217,9 @@ _has_Dd(::TweedieFamily) = true
 _has_Dd(::ScatFamily) = true
 
 """Dd derivatives (override for families that provide them)."""
-_family_Dd(f::ExtendedFamily, y, mu, wt; level=0) = error("Dd not implemented for $(typeof(f))")
-_family_Dd(f::TweedieFamily, y, mu, wt; level=0) = tweedie_Dd(f, y, mu, wt; level=level)
-_family_Dd(f::ScatFamily, y, mu, wt; level=0) = scat_Dd(f, y, mu, wt; level=level)
+_family_Dd(f::ExtendedFamily, y, mu, wt; level = 0) = error("Dd not implemented for $(typeof(f))")
+_family_Dd(f::TweedieFamily, y, mu, wt; level = 0) = tweedie_Dd(f, y, mu, wt; level = level)
+_family_Dd(f::ScatFamily, y, mu, wt; level = 0) = scat_Dd(f, y, mu, wt; level = level)
 
 """
     tweedie_Dd(f::TweedieFamily, y, mu, wt; level=0)
@@ -226,7 +228,7 @@ Level-0 Tweedie deviance derivatives with respect to `μ`. This supplies the
 gradient, observed curvature, and expected curvature needed for PIRLS working
 responses/weights.
 """
-function tweedie_Dd(f::TweedieFamily, y, mu, wt; level::Int=0)
+function tweedie_Dd(f::TweedieFamily, y, mu, wt; level::Int = 0)
     Dmu = Vector{Float64}(undef, length(y))
     Dmu2 = Vector{Float64}(undef, length(y))
     EDmu2 = Vector{Float64}(undef, length(y))
@@ -365,14 +367,14 @@ Tweedie unit deviance (without the leading factor 2):
 with the Poisson (p→1) and Gamma (p→2) limits handled explicitly.
 """
 function _tweedie_unit_deviance(p::Real, yi::Real, mui::Real)
-    if abs(p - 1.0) < 1e-10
+    if abs(p - 1.0) < 1.0e-10
         # Poisson limit
         if yi > 0
             return yi * log(yi / mui) - (yi - mui)
         else
             return mui
         end
-    elseif abs(p - 2.0) < 1e-10
+    elseif abs(p - 2.0) < 1.0e-10
         # Gamma limit
         if yi > 0
             return -log(yi / mui) + (yi - mui) / mui
@@ -431,7 +433,7 @@ function _beta_loglik_single(y, mu, φ)
     b = max(b, eps())
     y = clamp(y, eps(), 1.0 - eps())
     return (a - 1.0) * log(y) + (b - 1.0) * log(1.0 - y) +
-           logabsgamma(a + b)[1] - logabsgamma(a)[1] - logabsgamma(b)[1]
+        logabsgamma(a + b)[1] - logabsgamma(a)[1] - logabsgamma(b)[1]
 end
 
 # ============================================================================
@@ -578,8 +580,10 @@ function _null_deviance(f::ScatFamily, y, wt)
         fill!(mu_buf, Float64(m))
         _deviance(f, y, mu_buf, wt)
     end
-    mu_opt, dev_opt = _brent_minimize(objective, float(lo), float(hi);
-        tol = 1e-10 * max(hi - lo, 1.0), maxiter = 200)
+    mu_opt, dev_opt = _brent_minimize(
+        objective, float(lo), float(hi);
+        tol = 1.0e-10 * max(hi - lo, 1.0), maxiter = 200
+    )
     # Guard against Brent settling in a local basin worse than the mean.
     dev_mean = objective(mean(y))
     return min(dev_opt, dev_mean)
@@ -648,15 +652,19 @@ function estimate_theta!(family::NegBinFamily, y, mu, wt, scale)
             # First derivative of log-likelihood w.r.t. θ
             # ∂ℓ/∂θ = Σ wᵢ [log(θ) - log(yᵢ+θ) + digamma(yᵢ+θ) - digamma(θ) + 1 - θ/(yᵢ+θ) + θ*log(θ/(μᵢ+θ)) + (μᵢ-yᵢ)/(μᵢ+θ)]
             # Simplified gradient on θ scale:
-            g1 += wi * (digamma(yi + θ) - digamma(θ) + log(θ) - log(mui + θ) +
-                        (mui - yi) / (mui + θ))
+            g1 += wi * (
+                digamma(yi + θ) - digamma(θ) + log(θ) - log(mui + θ) +
+                    (mui - yi) / (mui + θ)
+            )
 
             # Second derivative for Hessian: dg1/dθ
             # d/dθ [digamma(y+θ) - digamma(θ) + log(θ) - log(μ+θ) + (μ-y)/(μ+θ)]
             # = trigamma(y+θ) - trigamma(θ) + 1/θ - 2/(μ+θ) + (θ+y)/(μ+θ)²
             # (matches MASS::theta.ml's information matrix)
-            g2 += wi * (trigamma(yi + θ) - trigamma(θ) + 1.0 / θ -
-                        2.0 / (mui + θ) + (θ + yi) / (mui + θ)^2)
+            g2 += wi * (
+                trigamma(yi + θ) - trigamma(θ) + 1.0 / θ -
+                    2.0 / (mui + θ) + (θ + yi) / (mui + θ)^2
+            )
         end
 
         # (No scale adjustment: the Newton step -g1/g2 is invariant to a
@@ -676,18 +684,18 @@ function estimate_theta!(family::NegBinFamily, y, mu, wt, scale)
         step = clamp(step, -2.0, 2.0)
 
         log_θ_new = log(θ) + step
-        log_θ_new = clamp(log_θ_new, log(1e-4), log(1e6))
+        log_θ_new = clamp(log_θ_new, log(1.0e-4), log(1.0e6))
         θ_new = exp(log_θ_new)
 
         # Convergence check
-        if abs(θ_new - θ) / (abs(θ) + 1e-8) < 1e-6
+        if abs(θ_new - θ) / (abs(θ) + 1.0e-8) < 1.0e-6
             θ = θ_new
             break
         end
         θ = θ_new
     end
 
-    family.theta = max(θ, 1e-4)
+    family.theta = max(θ, 1.0e-4)
     return nothing
 end
 
@@ -717,13 +725,17 @@ function estimate_theta!(family::BetaFamily, y, mu, wt, scale)
 
             # ∂ℓ/∂φ = Σ wᵢ [μᵢ(log yᵢ - digamma(a)) + (1-μᵢ)(log(1-yᵢ) - digamma(b)) + digamma(φ)]
             # Simplified:
-            g1 += wi * (mui * (log(yi) - digamma(a)) +
-                        (1.0 - mui) * (log(1.0 - yi) - digamma(b)) +
-                        digamma(φ) - log(1.0))  # ∂ lgamma(φ)/∂φ = digamma(φ)
+            g1 += wi * (
+                mui * (log(yi) - digamma(a)) +
+                    (1.0 - mui) * (log(1.0 - yi) - digamma(b)) +
+                    digamma(φ) - log(1.0)
+            )  # ∂ lgamma(φ)/∂φ = digamma(φ)
 
-            g2 += wi * (-mui^2 * trigamma(a) -
-                        (1.0 - mui)^2 * trigamma(b) +
-                        trigamma(φ))
+            g2 += wi * (
+                -mui^2 * trigamma(a) -
+                    (1.0 - mui)^2 * trigamma(b) +
+                    trigamma(φ)
+            )
         end
 
         # Newton step on log(φ)
@@ -740,17 +752,17 @@ function estimate_theta!(family::BetaFamily, y, mu, wt, scale)
         step = clamp(step, -2.0, 2.0)
 
         log_φ_new = log(φ) + step
-        log_φ_new = clamp(log_φ_new, log(1e-4), log(1e6))
+        log_φ_new = clamp(log_φ_new, log(1.0e-4), log(1.0e6))
         φ_new = exp(log_φ_new)
 
-        if abs(φ_new - φ) / (abs(φ) + 1e-8) < 1e-6
+        if abs(φ_new - φ) / (abs(φ) + 1.0e-8) < 1.0e-6
             φ = φ_new
             break
         end
         φ = φ_new
     end
 
-    family.phi = max(φ, 1e-4)
+    family.phi = max(φ, 1.0e-4)
     return nothing
 end
 
@@ -764,8 +776,8 @@ const _TWEEDIE_P_LOWER = 1.01
 const _TWEEDIE_P_UPPER = 1.99
 const _TWEEDIE_LOGDENSITY_TOL = eps(Float64)^2
 const _TWEEDIE_LOGDENSITY_MAX_TERMS = 1_000_000
-const _TWEEDIE_LOGPHI_LOWER = log(1e-8)
-const _TWEEDIE_LOGPHI_UPPER = log(1e8)
+const _TWEEDIE_LOGPHI_LOWER = log(1.0e-8)
+const _TWEEDIE_LOGPHI_UPPER = log(1.0e8)
 const _TWEEDIE_LOGPHI_WINDOW = 4.0
 
 function _tweedie_profile_scale(y, mu, wt, p::Float64, fallback_scale::Float64)
@@ -777,15 +789,17 @@ function _tweedie_profile_scale(y, mu, wt, p::Float64, fallback_scale::Float64)
         denom += wt[i]
     end
     if !(denom > 0.0) || !isfinite(numer)
-        return clamp(fallback_scale, 1e-8, 1e8)
+        return clamp(fallback_scale, 1.0e-8, 1.0e8)
     end
     φ = numer / denom
-    return clamp(isfinite(φ) ? φ : fallback_scale, 1e-8, 1e8)
+    return clamp(isfinite(φ) ? φ : fallback_scale, 1.0e-8, 1.0e8)
 end
 
-function _tweedie_logdensity_positive(y::Float64, mu::Float64, p::Float64, phi::Float64;
-        tol::Float64=_TWEEDIE_LOGDENSITY_TOL,
-        max_terms::Int=_TWEEDIE_LOGDENSITY_MAX_TERMS)
+function _tweedie_logdensity_positive(
+        y::Float64, mu::Float64, p::Float64, phi::Float64;
+        tol::Float64 = _TWEEDIE_LOGDENSITY_TOL,
+        max_terms::Int = _TWEEDIE_LOGDENSITY_MAX_TERMS
+    )
     twop = 2.0 - p
     onep = 1.0 - p
     alpha_pos = twop / (p - 1.0)
@@ -869,9 +883,11 @@ function _tweedie_logdensity_positive(y::Float64, mu::Float64, p::Float64, phi::
     return l_base - logy + wmax + log(sum_scaled)
 end
 
-function _tweedie_logdensity(y::Real, mu::Real, p::Float64, phi::Float64;
-        tol::Float64=_TWEEDIE_LOGDENSITY_TOL,
-        max_terms::Int=_TWEEDIE_LOGDENSITY_MAX_TERMS)
+function _tweedie_logdensity(
+        y::Real, mu::Real, p::Float64, phi::Float64;
+        tol::Float64 = _TWEEDIE_LOGDENSITY_TOL,
+        max_terms::Int = _TWEEDIE_LOGDENSITY_MAX_TERMS
+    )
     yi = Float64(y)
     mui = Float64(mu)
     if !(isfinite(yi) && isfinite(mui) && isfinite(p) && isfinite(phi))
@@ -883,7 +899,7 @@ function _tweedie_logdensity(y::Real, mu::Real, p::Float64, phi::Float64;
     if yi == 0.0
         return -mui^(2.0 - p) / (phi * (2.0 - p))
     end
-    return _tweedie_logdensity_positive(yi, mui, p, phi; tol=tol, max_terms=max_terms)
+    return _tweedie_logdensity_positive(yi, mui, p, phi; tol = tol, max_terms = max_terms)
 end
 
 function _tweedie_total_loglik(y, mu, wt, p::Float64, phi::Float64)
@@ -914,7 +930,7 @@ function _tweedie_profile_loglik(y, mu, wt, p::Float64, fallback_scale::Float64)
             ll = _tweedie_total_loglik(y, mu, wt, p, exp(Float64(logphi)))
             return isfinite(ll) ? -ll : Inf
         end
-        logphi_opt, obj_opt = _brent_minimize(objective, lower, upper; tol=1e-3, maxiter=25)
+        logphi_opt, obj_opt = _brent_minimize(objective, lower, upper; tol = 1.0e-3, maxiter = 25)
         ll_opt = -obj_opt
         if isfinite(ll_opt) && ll_opt > best_ll
             best_ll = ll_opt
@@ -931,15 +947,15 @@ function estimate_theta!(family::TweedieFamily, y, mu, wt, scale)
     if !(μmin > 0.0) || !isfinite(μmin) || !isfinite(μmax)
         return
     end
-    if log(μmax) - log(μmin) < 1e-6
+    if log(μmax) - log(μmin) < 1.0e-6
         return
     end
 
     p_old = clamp(family.p, _TWEEDIE_P_LOWER, _TWEEDIE_P_UPPER)
-    fallback_scale = clamp(isfinite(scale) ? scale : 1.0, 1e-8, 1e8)
+    fallback_scale = clamp(isfinite(scale) ? scale : 1.0, 1.0e-8, 1.0e8)
     cache = Dict{Float64, Tuple{Float64, Float64}}()
     function profiled_loglik(p::Float64)
-        get!(cache, p) do
+        return get!(cache, p) do
             _tweedie_profile_loglik(y, mu, wt, p, fallback_scale)
         end
     end
@@ -949,15 +965,17 @@ function estimate_theta!(family::TweedieFamily, y, mu, wt, scale)
     end
 
     ll_old, _ = profiled_loglik(p_old)
-    p_opt, obj_opt = _brent_minimize(objective, _TWEEDIE_P_LOWER, _TWEEDIE_P_UPPER;
-        tol = 1e-3, maxiter = 30)
+    p_opt, obj_opt = _brent_minimize(
+        objective, _TWEEDIE_P_LOWER, _TWEEDIE_P_UPPER;
+        tol = 1.0e-3, maxiter = 30
+    )
     ll_opt = -obj_opt
     if !isfinite(ll_opt)
         return
     end
 
     p_target = clamp(Float64(p_opt), _TWEEDIE_P_LOWER, _TWEEDIE_P_UPPER)
-    if isfinite(ll_old) && ll_opt < ll_old - 1e-6 * max(abs(ll_old), 1.0)
+    if isfinite(ll_old) && ll_opt < ll_old - 1.0e-6 * max(abs(ll_old), 1.0)
         p_target = p_old
     end
 
@@ -1012,8 +1030,11 @@ for this family.
     and differ — in GAM.jl's favour — otherwise.
 """
 function scat_Dd(f::ScatFamily, y, mu, wt; level::Int = 0)
-    level <= 1 || throw(ArgumentError(
-        "scat_Dd: only levels 0 and 1 are implemented (got level = $level)"))
+    level <= 1 || throw(
+        ArgumentError(
+            "scat_Dd: only levels 0 and 1 are implemented (got level = $level)"
+        )
+    )
 
     ν = f.nu
     σ = max(f.sigma, eps())
@@ -1075,8 +1096,10 @@ function scat_Dd(f::ScatFamily, y, mu, wt; level::Int = 0)
         Dth[i, 2] = -2.0 * wi * fym
         Dmuth[i, 1] = 2.0 * wi * (fi - ymsig2a - fymf1) * ν2ν
         Dmuth[i, 2] = 4.0 * wi * fi * (1.0 - f1ym)
-        Dmu2th[i, 1] = 2.0 * wi * (-ν1nusig2a + 1.0 / sig2a + 5.0 * ff1 -
-                                   2.0 * f1ym / sig2a - 4.0 * fymf1 * f1) * ν2ν
+        Dmu2th[i, 1] = 2.0 * wi * (
+            -ν1nusig2a + 1.0 / sig2a + 5.0 * ff1 -
+                2.0 * f1ym / sig2a - 4.0 * fymf1 * f1
+        ) * ν2ν
         Dmu2th[i, 2] = 4.0 * wi * (-ν1nusig2a + 5.0 * ff1 - 4.0 * ff1 * f1ym)
         EDmu2th[i, 1] = wi * edmu2th1_unit
         EDmu2th[i, 2] = -2.0 * EDmu2[i]
@@ -1113,10 +1136,10 @@ _family_loglik(f::ScatFamily, y, mu, wt) = _scat_loglik(f.nu, f.sigma, y, mu, wt
 # Bounds on the internal parameters θ = (log(ν - min_df), log σ). The upper ν
 # bound corresponds to ν ≈ 1e6, which is numerically indistinguishable from the
 # Gaussian limit; mgcv likewise reports ν as Inf beyond exp(999).
-const _SCAT_LOGNU_LOWER = log(1e-6)
-const _SCAT_LOGNU_UPPER = log(1e6)
-const _SCAT_LOGSIG_LOWER = log(1e-10)
-const _SCAT_LOGSIG_UPPER = log(1e10)
+const _SCAT_LOGNU_LOWER = log(1.0e-6)
+const _SCAT_LOGNU_UPPER = log(1.0e6)
+const _SCAT_LOGSIG_LOWER = log(1.0e-10)
+const _SCAT_LOGSIG_UPPER = log(1.0e10)
 
 """
     estimate_theta!(family::ScatFamily, y, mu, wt, scale)
@@ -1143,8 +1166,10 @@ function estimate_theta!(family::ScatFamily, y, mu, wt, scale)
     min_df = family.min_df
     nll(θ) = -_scat_loglik(exp(θ[1]) + min_df, exp(θ[2]), y, mu, wt)
 
-    θ = [clamp(log(max(family.nu - min_df, 1e-8)), _SCAT_LOGNU_LOWER, _SCAT_LOGNU_UPPER),
-         clamp(log(max(family.sigma, 1e-12)), _SCAT_LOGSIG_LOWER, _SCAT_LOGSIG_UPPER)]
+    θ = [
+        clamp(log(max(family.nu - min_df, 1.0e-8)), _SCAT_LOGNU_LOWER, _SCAT_LOGNU_UPPER),
+        clamp(log(max(family.sigma, 1.0e-12)), _SCAT_LOGSIG_LOWER, _SCAT_LOGSIG_UPPER),
+    ]
     fval = nll(θ)
     isfinite(fval) || return nothing
 
@@ -1152,14 +1177,14 @@ function estimate_theta!(family::ScatFamily, y, mu, wt, scale)
     for _ in 1:50
         g = ForwardDiff.gradient(nll, θ)
         all(isfinite, g) || break
-        maximum(abs, g) < 1e-10 && break
+        maximum(abs, g) < 1.0e-10 && break
 
         H = ForwardDiff.hessian(nll, θ)
         # Ridge the Hessian until it is positive definite, so the step is a
         # descent direction even where the profile likelihood is flat in ν
         # (which it is whenever the data are effectively Gaussian).
         δ = nothing
-        base = max(1e-8 * maximum(abs, H), 1e-10)
+        base = max(1.0e-8 * maximum(abs, H), 1.0e-10)
         for attempt in 0:10
             Ht = attempt == 0 ? H : H + (base * 10.0^(attempt - 1)) * I
             F = try
@@ -1191,7 +1216,7 @@ function estimate_theta!(family::ScatFamily, y, mu, wt, scale)
         moved = max(abs(θ_trial[1] - θ[1]), abs(θ_trial[2] - θ[2]))
         copyto!(θ, θ_trial)
         fval = nll(θ)
-        moved < 1e-10 && break
+        moved < 1.0e-10 && break
     end
 
     family.nu = exp(θ[1]) + min_df

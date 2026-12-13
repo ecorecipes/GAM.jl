@@ -81,7 +81,7 @@ using GLM: LogLink
         d_est_r = rcopy(R"deriv_r$.derivative")
         d_se_r = rcopy(R"deriv_r$.se")
 
-        de_jl = derivatives(m_jl; n = 50, type = :central, eps = 1e-7)
+        de_jl = derivatives(m_jl; n = 50, type = :central, eps = 1.0e-7)
 
         # Derivative estimates should correlate well
         c = cor(de_jl.derivative, d_est_r)
@@ -193,12 +193,16 @@ using GLM: LogLink
         x_grid_r2 = rcopy(R"se_r2$x2")
 
         # Julia evaluation on same grids
-        se_jl1 = smooth_estimates(m_jl;
+        se_jl1 = smooth_estimates(
+            m_jl;
             select = "s(x1,bs=cr)",
-            data = (x1 = x_grid_r1,))
-        se_jl2 = smooth_estimates(m_jl;
+            data = (x1 = x_grid_r1,)
+        )
+        se_jl2 = smooth_estimates(
+            m_jl;
             select = "s(x2,bs=cr)",
-            data = (x2 = x_grid_r2,))
+            data = (x2 = x_grid_r2,)
+        )
 
         c1 = cor(se_jl1.estimate, est_r1)
         c2 = cor(se_jl2.estimate, est_r2)
@@ -225,8 +229,10 @@ using GLM: LogLink
         x_r = rcopy(R"dat$x")
         y_r = Float64.(rcopy(R"dat$y"))
         df = DataFrame(x = x_r, y = y_r)
-        m_jl = gam(@formulak(y ~ s(x, k = 15, bs = :cr)), df;
-            family = Poisson(), link = LogLink())
+        m_jl = gam(
+            @formulak(y ~ s(x, k = 15, bs = :cr)), df;
+            family = Poisson(), link = LogLink()
+        )
 
         est_r = rcopy(R"se_r$.estimate")
         x_grid_r = rcopy(R"se_r$x")
@@ -251,22 +257,26 @@ using GLM: LogLink
         m_q = gam(GAM.@formulak(y ~ s(x, k = 10, bs = :cr)), df_q)
         app_q = appraise(m_q; n_sim = 100, seed = 11)
         @rput y_q x_q
-        RCall.reval("""
-        library(gratia)
-        dat_q <- data.frame(x = x_q, y = y_q)
-        m_qr <- mgcv::gam(y ~ s(x, k = 10, bs = "cr"), data = dat_q, method = "REML")
-        qqd <- qq_plot(m_qr, method = "simulate", n_simulate = 100, seed = 11)[["data"]]
-        res_qr <- qqd[["residuals"]]; th_qr <- qqd[["theoretical"]]
-        lo_qr <- qqd[["lower"]]; up_qr <- qqd[["upper"]]
-        """)
+        RCall.reval(
+            """
+            library(gratia)
+            dat_q <- data.frame(x = x_q, y = y_q)
+            m_qr <- mgcv::gam(y ~ s(x, k = 10, bs = "cr"), data = dat_q, method = "REML")
+            qqd <- qq_plot(m_qr, method = "simulate", n_simulate = 100, seed = 11)[["data"]]
+            res_qr <- qqd[["residuals"]]; th_qr <- qqd[["theoretical"]]
+            lo_qr <- qqd[["lower"]]; up_qr <- qqd[["upper"]]
+            """
+        )
         res_r = sort(rcopy(Vector{Float64}, R"res_qr"))
         th_r = rcopy(Vector{Float64}, R"th_qr")
         lo_r = rcopy(Vector{Float64}, R"lo_qr")
         up_r = rcopy(Vector{Float64}, R"up_qr")
         sfac = sqrt(m_q.scale)
-        @test maximum(abs.(app_q.qq_sample .* sfac .- res_r)) < 1e-4
+        @test maximum(abs.(app_q.qq_sample .* sfac .- res_r)) < 1.0e-4
         @test maximum(abs.(app_q.qq_theoretical .* sfac .- (lo_r .+ up_r) ./ 2)) < 0.3
-        @test mean((app_q.qq_sample .* sfac .>= lo_r) .&
-                   (app_q.qq_sample .* sfac .<= up_r)) > 0.95
+        @test mean(
+            (app_q.qq_sample .* sfac .>= lo_r) .&
+                (app_q.qq_sample .* sfac .<= up_r)
+        ) > 0.95
     end
 end

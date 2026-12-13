@@ -305,7 +305,7 @@ export
 
 # Type aliases matching GLM.jl convention
 const FP = AbstractFloat
-const FPVector{T<:FP} = AbstractArray{T, 1}
+const FPVector{T <: FP} = AbstractArray{T, 1}
 
 include("types.jl")
 include("smoothspec.jl")

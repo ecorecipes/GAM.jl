@@ -43,17 +43,17 @@ R"suppressMessages(library(mgcv))"
             """
             # The internal parameterisation itself must line up:
             # ν = exp(θ₁) + min.df, σ = exp(θ₂).
-            @test rcopy(R"th") ≈ [log(ν - min_df), log(σ)] rtol = 1e-12
+            @test rcopy(R"th") ≈ [log(ν - min_df), log(σ)] rtol = 1.0e-12
 
             ddR = rcopy(R"dd")
             # Agreement is to the last ulp — the formulae are the same, only the
             # order of floating-point operations differs from R's.
             for k in (:Dmu, :Dmu2, :Dmu3, :Dth, :Dmuth, :Dmu2th, :EDmu2, :EDmu2th, :EDmu3)
-                @test jl[k] ≈ ddR[k] rtol = 1e-12
+                @test jl[k] ≈ ddR[k] rtol = 1.0e-12
             end
 
-            @test _deviance(f, y, mu, wt) ≈ rcopy(R"dev") rtol = 1e-12
-            @test _scat_loglik(ν, σ, y, mu, wt) ≈ -rcopy(R"aic") / 2 rtol = 1e-12
+            @test _deviance(f, y, mu, wt) ≈ rcopy(R"dev") rtol = 1.0e-12
+            @test _scat_loglik(ν, σ, y, mu, wt) ≈ -rcopy(R"aic") / 2 rtol = 1.0e-12
             # mgcv returns a single value here: V(μ) does not depend on μ.
             @test all(_variance(f, mu) .≈ rcopy(R"vv"))
         end
@@ -76,14 +76,14 @@ R"suppressMessages(library(mgcv))"
         dd  <- fam$Dd($y, $mu, fam$getTheta(FALSE), $wt, level = 1)
         """
         ddR = rcopy(R"dd")
-        @test jl[:EDmu2] ≈ wt .* ddR[:EDmu2] rtol = 1e-12
-        @test jl[:EDmu2th][:, 1] ≈ wt .* ddR[:EDmu2th][:, 1] rtol = 1e-12
+        @test jl[:EDmu2] ≈ wt .* ddR[:EDmu2] rtol = 1.0e-12
+        @test jl[:EDmu2th][:, 1] ≈ wt .* ddR[:EDmu2th][:, 1] rtol = 1.0e-12
         # ... and the unweighted values genuinely disagree, so the test above is
         # pinning down a real divergence rather than a tautology.
-        @test !isapprox(jl[:EDmu2], ddR[:EDmu2]; rtol = 1e-3)
+        @test !isapprox(jl[:EDmu2], ddR[:EDmu2]; rtol = 1.0e-3)
         # Everything else is unaffected by the discrepancy.
-        @test jl[:Dmu] ≈ ddR[:Dmu] rtol = 1e-12
-        @test jl[:Dth] ≈ ddR[:Dth] rtol = 1e-12
+        @test jl[:Dmu] ≈ ddR[:Dmu] rtol = 1.0e-12
+        @test jl[:Dth] ≈ ddR[:Dth] rtol = 1.0e-12
     end
 
     # ========================================================================
@@ -129,9 +129,9 @@ R"suppressMessages(library(mgcv))"
             # residual disagreement is ~1% of the fitted range.
             @test cor(fitted(m), r[:fit]) > 0.999
             @test maximum(abs.(fitted(m) .- r[:fit])) <
-                  0.03 * (maximum(r[:fit]) - minimum(r[:fit]))
+                0.03 * (maximum(r[:fit]) - minimum(r[:fit]))
             @test m.edf_total ≈ r[:edf] atol = 0.3
-            @test m.family.sigma ≈ r[:sig] rtol = 0.10
+            @test m.family.sigma ≈ r[:sig] rtol = 0.1
 
             if kind === :gauss
                 # Both must run ν off to the Gaussian limit.
@@ -182,8 +182,10 @@ R"suppressMessages(library(mgcv))"
         # case — this isolates the fitting path from the θ-estimation path.
         df, _ = _data(:t3)
         ν, σ = 5.0, 0.32
-        m = gam(@formula(y ~ s(x, k = 10)), df;
-            family = ScatFamily(; nu = ν, sigma = σ, estimate_theta = false))
+        m = gam(
+            @formula(y ~ s(x, k = 10)), df;
+            family = ScatFamily(; nu = ν, sigma = σ, estimate_theta = false)
+        )
         @rput df
         R"""
         mr <- gam(y ~ s(x, k = 10), data = df, family = scat(theta = c($ν, $σ)),
@@ -195,7 +197,7 @@ R"suppressMessages(library(mgcv))"
         @test m.family.nu == ν
         @test m.family.sigma == σ
         @test maximum(abs.(fitted(m) .- r[:fit])) <
-              0.02 * (maximum(r[:fit]) - minimum(r[:fit]))
+            0.02 * (maximum(r[:fit]) - minimum(r[:fit]))
         @test m.edf_total ≈ r[:edf] atol = 0.3
         @test GAM.deviance(m) ≈ r[:dev] rtol = 0.02
     end

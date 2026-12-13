@@ -131,26 +131,47 @@ found. Called by the fitting path so a malformed `nei` fails with a usable
 message rather than a `BoundsError` deep in the criterion.
 """
 function validate_neighbourhoods(nei::NeighbourhoodStructure, n::Int)
-    length(nei.m) == length(nei.mi) || throw(ArgumentError(
-        "NeighbourhoodStructure: `m` and `mi` must have one entry per fold, " *
-        "got $(length(nei.m)) and $(length(nei.mi))"))
-    isempty(nei.m) && throw(ArgumentError(
-        "NeighbourhoodStructure has no folds"))
-    issorted(nei.m) || throw(ArgumentError(
-        "NeighbourhoodStructure: `m` must be non-decreasing cumulative ends"))
-    issorted(nei.mi) || throw(ArgumentError(
-        "NeighbourhoodStructure: `mi` must be non-decreasing cumulative ends"))
-    nei.m[end] == length(nei.k) || throw(ArgumentError(
-        "NeighbourhoodStructure: `m[end]` ($(nei.m[end])) must equal " *
-        "length(k) ($(length(nei.k)))"))
-    nei.mi[end] == length(nei.ind) || throw(ArgumentError(
-        "NeighbourhoodStructure: `mi[end]` ($(nei.mi[end])) must equal " *
-        "length(ind) ($(length(nei.ind)))"))
+    length(nei.m) == length(nei.mi) || throw(
+        ArgumentError(
+            "NeighbourhoodStructure: `m` and `mi` must have one entry per fold, " *
+                "got $(length(nei.m)) and $(length(nei.mi))"
+        )
+    )
+    isempty(nei.m) && throw(
+        ArgumentError(
+            "NeighbourhoodStructure has no folds"
+        )
+    )
+    issorted(nei.m) || throw(
+        ArgumentError(
+            "NeighbourhoodStructure: `m` must be non-decreasing cumulative ends"
+        )
+    )
+    issorted(nei.mi) || throw(
+        ArgumentError(
+            "NeighbourhoodStructure: `mi` must be non-decreasing cumulative ends"
+        )
+    )
+    nei.m[end] == length(nei.k) || throw(
+        ArgumentError(
+            "NeighbourhoodStructure: `m[end]` ($(nei.m[end])) must equal " *
+                "length(k) ($(length(nei.k)))"
+        )
+    )
+    nei.mi[end] == length(nei.ind) || throw(
+        ArgumentError(
+            "NeighbourhoodStructure: `mi[end]` ($(nei.mi[end])) must equal " *
+                "length(ind) ($(length(nei.ind)))"
+        )
+    )
     for (name, v) in (("k", nei.k), ("ind", nei.ind))
         for j in v
-            (1 <= j <= n) || throw(ArgumentError(
-                "NeighbourhoodStructure: `$name` contains index $j, outside " *
-                "1:$n"))
+            (1 <= j <= n) || throw(
+                ArgumentError(
+                    "NeighbourhoodStructure: `$name` contains index $j, outside " *
+                        "1:$n"
+                )
+            )
         end
     end
     return nothing
@@ -169,9 +190,11 @@ approximation of `ncv.c:431-439` rather than by refitting.
 penalized Hessian `X'diag(w2)X + S`. Returns the number of folds whose
 downdated Hessian was not positive definite as the second element.
 """
-function ncv_eta(X::AbstractMatrix{Float64}, beta::Vector{Float64},
-    w1::Vector{Float64}, w2::Vector{Float64},
-    H::Matrix{Float64}, nei::NeighbourhoodStructure)
+function ncv_eta(
+        X::AbstractMatrix{Float64}, beta::Vector{Float64},
+        w1::Vector{Float64}, w2::Vector{Float64},
+        H::Matrix{Float64}, nei::NeighbourhoodStructure
+    )
 
     p = size(X, 2)
     nfold = length(nei.m)
@@ -343,12 +366,14 @@ ordinary leave-one-out cross validation.
 `npd_fails` counts folds whose downdated Hessian was not positive definite and
 so took the dense fallback path.
 """
-function ncv_score(X::AbstractMatrix{Float64}, y::Vector{Float64},
-    beta::Vector{Float64}, eta::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link,
-    S_total::Matrix{Float64},
-    weights::Vector{Float64}, offset::Vector{Float64},
-    nei::NeighbourhoodStructure; gamma::Float64 = 1.0)
+function ncv_score(
+        X::AbstractMatrix{Float64}, y::Vector{Float64},
+        beta::Vector{Float64}, eta::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link,
+        S_total::Matrix{Float64},
+        weights::Vector{Float64}, offset::Vector{Float64},
+        nei::NeighbourhoodStructure; gamma::Float64 = 1.0
+    )
 
     n, p = size(X)
 
@@ -363,10 +388,10 @@ function ncv_score(X::AbstractMatrix{Float64}, y::Vector{Float64},
         dm = GLM.mueta(link, eta[i])
         if !isfinite(dm) || abs(dm) < eps()
             dm = isfinite(dm) ? (dm < 0 ? -eps() : eps()) :
-                 (dm < 0 ? -1 / eps() : 1 / eps())
+                (dm < 0 ? -1 / eps() : 1 / eps())
         end
         vm = _variance_scalar(family, mu[i])
-        wi = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1e10)
+        wi = clamp(weights[i] * dm * dm / max(vm, eps()), eps(), 1.0e10)
         w2[i] = wi
         w1[i] = wi * (y[i] - mu[i]) / dm
     end
@@ -442,8 +467,10 @@ in the block size rather than `O(p²)`. The traversal mirrors
 `total_penalty!` exactly — same order, same `start`/`offsets` arithmetic — so
 component `l` here is the one `log_sp[l]` scales there.
 """
-function _ncv_apply_sp_component!(out::Vector{Float64}, penalty::PenaltySetup,
-    log_sp::Vector{Float64}, l::Int, v::AbstractVector{Float64})
+function _ncv_apply_sp_component!(
+        out::Vector{Float64}, penalty::PenaltySetup,
+        log_sp::Vector{Float64}, l::Int, v::AbstractVector{Float64}
+    )
     fill!(out, 0.0)
     sp_idx = 1
     for block in penalty.blocks
@@ -473,8 +500,10 @@ end
 Add `λ_l S_l` into the `p × p` matrix `M`, matching
 [`_ncv_apply_sp_component!`](@ref)'s indexing. Used to assemble `dH/dρ_l`.
 """
-function _ncv_add_sp_component!(M::Matrix{Float64}, penalty::PenaltySetup,
-    log_sp::Vector{Float64}, l::Int)
+function _ncv_add_sp_component!(
+        M::Matrix{Float64}, penalty::PenaltySetup,
+        log_sp::Vector{Float64}, l::Int
+    )
     sp_idx = 1
     for block in penalty.blocks
         for (i, Si) in enumerate(block.S)
@@ -511,8 +540,10 @@ rather than to the unclamped slope. Reporting a nonzero derivative for a
 quantity the criterion is not actually using is how a gradient check passes on
 the smooth interior and silently fails at the boundary.
 """
-function _ncv_irls_derivs(family::UnivariateDistribution, link::GLM.Link,
-    y::Vector{Float64}, eta::Vector{Float64}, weights::Vector{Float64})
+function _ncv_irls_derivs(
+        family::UnivariateDistribution, link::GLM.Link,
+        y::Vector{Float64}, eta::Vector{Float64}, weights::Vector{Float64}
+    )
     n = length(eta)
     mu = Vector{Float64}(undef, n)
     w1 = Vector{Float64}(undef, n)
@@ -524,11 +555,11 @@ function _ncv_irls_derivs(family::UnivariateDistribution, link::GLM.Link,
         dm = GLM.mueta(link, eta[i])
         if !isfinite(dm) || abs(dm) < eps()
             dm = isfinite(dm) ? (dm < 0 ? -eps() : eps()) :
-                 (dm < 0 ? -1 / eps() : 1 / eps())
+                (dm < 0 ? -1 / eps() : 1 / eps())
         end
         vm = max(_variance_scalar(family, mu[i]), eps())
         raw = weights[i] * dm * dm / vm
-        wi = clamp(raw, eps(), 1e10)
+        wi = clamp(raw, eps(), 1.0e10)
         w2[i] = wi
         w1[i] = wi * (y[i] - mu[i]) / dm
         if raw != wi
@@ -560,13 +591,15 @@ The gradient assumes `beta` is the penalized MLE at `log_sp` — it is derived
 from the stationarity condition `X'w1 = S_λ β` — so it is only valid at a
 converged P-IRLS fit, which is where the outer optimizer evaluates it.
 """
-function ncv_score_grad(X::AbstractMatrix{Float64}, y::Vector{Float64},
-    beta::Vector{Float64}, eta::Vector{Float64},
-    family::UnivariateDistribution, link::GLM.Link,
-    penalty::PenaltySetup, log_sp::Vector{Float64},
-    S_total::Matrix{Float64},
-    weights::Vector{Float64}, offset::Vector{Float64},
-    nei::NeighbourhoodStructure; gamma::Float64 = 1.0)
+function ncv_score_grad(
+        X::AbstractMatrix{Float64}, y::Vector{Float64},
+        beta::Vector{Float64}, eta::Vector{Float64},
+        family::UnivariateDistribution, link::GLM.Link,
+        penalty::PenaltySetup, log_sp::Vector{Float64},
+        S_total::Matrix{Float64},
+        weights::Vector{Float64}, offset::Vector{Float64},
+        nei::NeighbourhoodStructure; gamma::Float64 = 1.0
+    )
 
     n, p = size(X)
     nsp = length(log_sp)

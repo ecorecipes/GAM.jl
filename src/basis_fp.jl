@@ -90,8 +90,10 @@ end
 Select the best power(s) by AIC from candidate set.
 Returns (best_powers, best_aic).
 """
-function _fp_select_powers(x::Vector{Float64}, y::Vector{Float64},
-    powers::Vector{Float64}, degree::Int)
+function _fp_select_powers(
+        x::Vector{Float64}, y::Vector{Float64},
+        powers::Vector{Float64}, degree::Int
+    )
     best_aic = Inf
     best_powers = Float64[]
 
@@ -195,8 +197,10 @@ function _smooth_construct(::FractionalPolynomial, spec::SmoothSpec, data, user_
     penalties = Matrix{Float64}[]
     null_dim = 0
     pen_rank = size(X, 2)
-    spec = SmoothSpec(spec.term_vars, spec.basis, spec.k, spec.by, spec.id,
-        spec.sp, true, spec.m, spec.label, spec.xt)
+    spec = SmoothSpec(
+        spec.term_vars, spec.basis, spec.k, spec.by, spec.id,
+        spec.sp, true, spec.m, spec.label, spec.xt
+    )
 
     # For FP, skip constraint absorption — these are parametric-like terms
     # with very few columns, and sum-to-zero doesn't apply well.
@@ -213,8 +217,10 @@ function _smooth_construct(::FractionalPolynomial, spec::SmoothSpec, data, user_
         nothing, nothing, 0, 0,
         nothing, nothing, nothing,
         Int[],
-        predict_cache = FPPredictCache(selected_powers, x_shift, degree,
-            col_means, minimum(x)),
+        predict_cache = FPPredictCache(
+            selected_powers, x_shift, degree,
+            col_means, minimum(x)
+        ),
     )
 end
 
@@ -241,8 +247,8 @@ function _predict_matrix(::FractionalPolynomial, smooth::ConstructedSmooth, newd
     n_bad = count(xi -> xi <= 0.0, x_new)
     if n_bad > 0
         @warn "Fractional-polynomial smooth $(smooth.spec.label): " *
-              "$n_bad prediction point(s) fall at or below the positivity " *
-              "shift used at fitting; clamping to the training minimum."
+            "$n_bad prediction point(s) fall at or below the positivity " *
+            "shift used at fitting; clamping to the training minimum."
         x_new = [xi <= 0.0 ? cache.x_floor : xi for xi in x_new]
     end
 

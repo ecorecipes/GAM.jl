@@ -26,8 +26,12 @@ function _fuzz_draw(seed::Int)
     n = rand(rng, [30, 60, 120, 300, 800])
     nsm = rand(rng, 1:3)
     fam = rand(rng, _FUZZ_FAMS)
-    quirk = rand(rng, [:none, :ties, :bigscale, :smallscale, :nearconst_y,
-        :zeroweights, :offset, :by_num, :by_factor])
+    quirk = rand(
+        rng, [
+            :none, :ties, :bigscale, :smallscale, :nearconst_y,
+            :zeroweights, :offset, :by_num, :by_factor,
+        ]
+    )
     cols = Dict{Symbol, Any}()
     specs = GAM.SmoothSpec[]
     η = fill(0.2, n)
@@ -50,12 +54,12 @@ function _fuzz_draw(seed::Int)
             if !haskey(cols, v)
                 x = rand(rng, n)
                 quirk === :ties && (x = round.(x; digits = 1))
-                quirk === :bigscale && (x .*= 1e6)
-                quirk === :smallscale && (x .*= 1e-6)
+                quirk === :bigscale && (x .*= 1.0e6)
+                quirk === :smallscale && (x .*= 1.0e-6)
                 cols[v] = x
             end
             xs = (cols[v] .- minimum(cols[v])) ./
-                 max(maximum(cols[v]) - minimum(cols[v]), eps())
+                max(maximum(cols[v]) - minimum(cols[v]), eps())
             η .+= 0.8 .* sin.(2π .* xs)
             byv = nothing
             if j == 1 && quirk === :by_num
@@ -65,16 +69,18 @@ function _fuzz_draw(seed::Int)
                 cols[:gby] = rand(rng, ["a", "b"], n)
                 byv = :gby
             end
-            push!(specs, byv === nothing ? s(v; bs = bs, k = k) :
-                         s(v; bs = bs, k = k, by = byv))
+            push!(
+                specs, byv === nothing ? s(v; bs = bs, k = k) :
+                    s(v; bs = bs, k = k, by = byv)
+            )
         end
     end
-    quirk === :nearconst_y && (η .= 0.2 .+ 1e-9 .* randn(rng, n))
+    quirk === :nearconst_y && (η .= 0.2 .+ 1.0e-9 .* randn(rng, n))
     ηc = clamp.(η, -4.0, 4.0)
     y = fam isa Normal ? η .+ 0.3 .* randn(rng, n) :
         fam isa Poisson ? Float64.([rand(rng, Poisson(exp(e))) for e in ηc]) :
         fam isa Bernoulli ? Float64.(rand(rng, n) .< 1 ./ (1 .+ exp.(-ηc))) :
-        [rand(rng, Gamma(2.0, exp(e) / 2.0)) + 1e-8 for e in ηc]
+        [rand(rng, Gamma(2.0, exp(e) / 2.0)) + 1.0e-8 for e in ηc]
     cols[:y] = y
     w = quirk === :zeroweights ? (wv = ones(n); wv[1:max(1, n ÷ 10)] .= 0.0; wv) : nothing
     off = quirk === :offset ? fill(0.7, n) : nothing
@@ -94,18 +100,20 @@ const _FUZZ_REJECTED = [2, 4, 6, 50]
             f = fitted(m)
             @test all(isfinite, f)
             p = predict(m, df; type = :response, offset = off)
-            @test maximum(abs.(p .- f)) < 1e-5 * (1 + maximum(abs.(f)))
-            @test 0.0 < m.edf_total <= length(m.coefficients) + 1e-6
+            @test maximum(abs.(p .- f)) < 1.0e-5 * (1 + maximum(abs.(f)))
+            @test 0.0 < m.edf_total <= length(m.coefficients) + 1.0e-6
             ev = eigvals(Symmetric(m.Vp))
-            @test minimum(ev) > -1e-6 * max(maximum(ev), 1.0)
+            @test minimum(ev) > -1.0e-6 * max(maximum(ev), 1.0)
         end
     end
 
     @testset "invalid configurations rejected informatively" begin
         for seed in _FUZZ_REJECTED
             df, gf, fam, w, off, _ = _fuzz_draw(seed)
-            @test_throws ArgumentError gam(gf, df; family = fam,
-                weights = w, offset = off)
+            @test_throws ArgumentError gam(
+                gf, df; family = fam,
+                weights = w, offset = off
+            )
         end
     end
 
@@ -117,7 +125,7 @@ const _FUZZ_REJECTED = [2, 4, 6, 50]
         m = gam(gf, df; family = fam)
         p = predict(m, df; type = :response)
         @test all(>(0.0), p)                       # no negative Gamma means
-        @test p ≈ fitted(m) atol = 1e-8            # predict consistent with fit
+        @test p ≈ fitted(m) atol = 1.0e-8            # predict consistent with fit
     end
 
     @testset "F2: penalized :fp fits (auto-unpenalized)" begin
@@ -156,19 +164,23 @@ const _FUZZ_REJECTED = [2, 4, 6, 50]
         x = rand(rng, n) .* 2π
         y = sin.(x) .+ 0.3 .* randn(rng, n)
         ma = gam(GAM.@formula(y ~ s(x, k = 12, bs = :cr)), DataFrame(x = x, y = y))
-        mb = gam(GAM.@formula(y ~ s(x, k = 12, bs = :cr)),
-            DataFrame(x = x, y = y .* 1e-8))
-        mc = gam(GAM.@formula(y ~ s(x, k = 12, bs = :cr)),
-            DataFrame(x = x, y = y .* 1e8))
+        mb = gam(
+            GAM.@formula(y ~ s(x, k = 12, bs = :cr)),
+            DataFrame(x = x, y = y .* 1.0e-8)
+        )
+        mc = gam(
+            GAM.@formula(y ~ s(x, k = 12, bs = :cr)),
+            DataFrame(x = x, y = y .* 1.0e8)
+        )
         # Rescaled fits agree with the unit fit to convergence tolerance and
         # with each other essentially exactly (the pre-fix behavior collapsed
         # tiny-y edf from ~9 to ~3 via the absolute scale floor).
-        @test mb.edf_total ≈ ma.edf_total atol = 1e-2
-        @test mc.edf_total ≈ ma.edf_total atol = 1e-2
-        @test mb.edf_total ≈ mc.edf_total atol = 1e-8
-        @test cor(fitted(ma), fitted(mb) ./ 1e-8) > 1 - 1e-8
-        @test cor(fitted(ma), fitted(mc) ./ 1e8) > 1 - 1e-8
-        @test mb.scale / ma.scale ≈ 1e-16 rtol = 1e-4
+        @test mb.edf_total ≈ ma.edf_total atol = 1.0e-2
+        @test mc.edf_total ≈ ma.edf_total atol = 1.0e-2
+        @test mb.edf_total ≈ mc.edf_total atol = 1.0e-8
+        @test cor(fitted(ma), fitted(mb) ./ 1.0e-8) > 1 - 1.0e-8
+        @test cor(fitted(ma), fitted(mc) ./ 1.0e8) > 1 - 1.0e-8
+        @test mb.scale / ma.scale ≈ 1.0e-16 rtol = 1.0e-4
     end
 
     @testset "F5: na_action = :omit equals fitting the hand-filtered table" begin
@@ -182,8 +194,10 @@ const _FUZZ_REJECTED = [2, 4, 6, 50]
             n = 150
             x = rand(rng, n)
             z = rand(rng, n)
-            df = DataFrame(x = x, z = z,
-                y = sin.(2π .* x) .+ 0.4 .* z .+ 0.3 .* randn(rng, n))
+            df = DataFrame(
+                x = x, z = z,
+                y = sin.(2π .* x) .+ 0.4 .* z .+ 0.3 .* randn(rng, n)
+            )
 
             allowmissing!(df, :y)
             allowmissing!(df, :x)
@@ -205,8 +219,8 @@ const _FUZZ_REJECTED = [2, 4, 6, 50]
             m = bam(f, df; weights = w, offset = off, na_action = :omit)
             m_ref = bam(f, df[keep, :]; weights = w[keep], offset = off[keep])
             @test length(fitted(m)) == length(keep)
-            @test coef(m) ≈ coef(m_ref) atol = 1e-12
-            @test deviance(m) ≈ deviance(m_ref) atol = 1e-12
+            @test coef(m) ≈ coef(m_ref) atol = 1.0e-12
+            @test deviance(m) ≈ deviance(m_ref) atol = 1.0e-12
 
             # and :fail still refuses the same table
             @test_throws ArgumentError bam(f, df; weights = w, offset = off)

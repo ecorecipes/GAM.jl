@@ -25,8 +25,11 @@ const COMPARISON_FILES = (
 function mode(env = ENV)
     skip = parse(Bool, get(env, "GAM_SKIP_RCALL", "false"))
     required = parse(Bool, get(env, "GAM_REQUIRE_RCALL", "false"))
-    skip && required && throw(ArgumentError(
-        "GAM_SKIP_RCALL and GAM_REQUIRE_RCALL cannot both be true"))
+    skip && required && throw(
+        ArgumentError(
+            "GAM_SKIP_RCALL and GAM_REQUIRE_RCALL cannot both be true"
+        )
+    )
     return (; skip, required)
 end
 
@@ -76,16 +79,19 @@ function _probe(log, command; required, verbose, output)
     if !ok
         required && error(
             "GAM_REQUIRE_RCALL=true, but the RCall/mgcv subprocess probe failed; " *
-            "see the diagnostics above")
+                "see the diagnostics above"
+        )
         @warn "Skipping R integration tests: the RCall/mgcv subprocess probe failed. " *
-              "RCall will not be loaded in this process."
+            "RCall will not be loaded in this process."
     end
     return ok
 end
 
-function probe(; required::Bool = false, verbose::Bool = false,
-    log_path::Union{Nothing, AbstractString} = nothing,
-    output::IO = stderr, command::Cmd = probe_command())
+function probe(;
+        required::Bool = false, verbose::Bool = false,
+        log_path::Union{Nothing, AbstractString} = nothing,
+        output::IO = stderr, command::Cmd = probe_command()
+    )
     if log_path === nothing
         return mktemp() do _, log
             _probe(log, command; required, verbose, output)
@@ -104,8 +110,10 @@ function validate_comparison(testset, name; required::Bool)
         counts.cumulative_passes + counts.cumulative_fails + counts.cumulative_errors
     skipped = counts.broken + counts.cumulative_broken
     if required && (performed == 0 || skipped > 0)
-        error("Required R comparison $name ran $performed assertions " *
-              "and skipped $skipped; empty or skipped comparisons are not allowed")
+        error(
+            "Required R comparison $name ran $performed assertions " *
+                "and skipped $skipped; empty or skipped comparisons are not allowed"
+        )
     end
     return performed > 0 && skipped == 0
 end
@@ -122,7 +130,8 @@ end
 function require_complete(completed; expected = COMPARISON_FILES)
     missing = sort!(collect(setdiff(Set(expected), completed)))
     isempty(missing) || error(
-        "Required R comparison files did not run: " * join(missing, ", "))
+        "Required R comparison files did not run: " * join(missing, ", ")
+    )
     return nothing
 end
 

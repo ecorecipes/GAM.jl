@@ -62,11 +62,13 @@ function _show_gam(io::IO, m::GamModel)
             nothing
         end
         println(io, "Approximate significance of smooth terms:")
-        println(io, "─" ^ 66)
+        println(io, "─"^66)
         stat_name = at !== nothing && at.test_type == :F ? "F" : "Chi.sq"
-        @printf(io, "%-20s %8s %8s %10s %10s %-4s\n",
-            "Smooth", "edf", "Ref.df", stat_name, "p-value", "")
-        println(io, "─" ^ 66)
+        @printf(
+            io, "%-20s %8s %8s %10s %10s %-4s\n",
+            "Smooth", "edf", "Ref.df", stat_name, "p-value", ""
+        )
+        println(io, "─"^66)
         any_stars = false
         rdf_fallback = ref_df(m)
         for (i, sm) in enumerate(m.smooths)
@@ -74,17 +76,21 @@ function _show_gam(io::IO, m::GamModel)
                 t = at.smooth_table
                 stars = _signif_stars(t.p_value[i])
                 any_stars |= stars != " "
-                @printf(io, "%-20s %8.2f %8.2f %10.3f %10.4g %-4s\n",
+                @printf(
+                    io, "%-20s %8.2f %8.2f %10.3f %10.4g %-4s\n",
                     sm.spec.label, t.edf[i], t.ref_df[i],
-                    t.statistic[i], t.p_value[i], stars)
+                    t.statistic[i], t.p_value[i], stars
+                )
             else
                 # No test available: still show mgcv's Ref.df (per-smooth
                 # sum(edf1)) rather than the nominal basis dimension.
-                @printf(io, "%-20s %8.2f %8.2f\n",
-                    sm.spec.label, m.edf[i], rdf_fallback[i])
+                @printf(
+                    io, "%-20s %8.2f %8.2f\n",
+                    sm.spec.label, m.edf[i], rdf_fallback[i]
+                )
             end
         end
-        println(io, "─" ^ 66)
+        println(io, "─"^66)
         if any_stars
             println(io, "Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1")
         end
@@ -106,8 +112,10 @@ function _show_gam(io::IO, m::GamModel)
     elseif m.family isa TweedieFamily
         @printf(io, "Power = %.4f   ", m.family.p)
     elseif m.family isa ScatFamily
-        @printf(io, "Nu est. = %.4f   Sigma est. = %.4f   ",
-            m.family.nu, m.family.sigma)
+        @printf(
+            io, "Nu est. = %.4f   Sigma est. = %.4f   ",
+            m.family.nu, m.family.sigma
+        )
     end
     @printf(io, "n = %d\n", nobs(m))
 
@@ -157,13 +165,13 @@ Base.summary(m::GamModel) = GamSummary(m)
 function Base.show(io::IO, m::GamModel)
     print(io, "GamModel(")
     print(io, "n_smooth=$(m.n_smooth), ")
-    print(io, "edf=$(round(m.edf_total; digits=1)), ")
-    print(io, "deviance=$(round(m.deviance_val; digits=2))")
-    print(io, ")")
+    print(io, "edf=$(round(m.edf_total; digits = 1)), ")
+    print(io, "deviance=$(round(m.deviance_val; digits = 2))")
+    return print(io, ")")
 end
 
 function Base.show(io::IO, spec::SmoothSpec)
-    print(io, spec.label)
+    return print(io, spec.label)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", spec::SmoothSpec)
@@ -172,10 +180,10 @@ function Base.show(io::IO, ::MIME"text/plain", spec::SmoothSpec)
     println(io, "  Basis: ", nameof(typeof(spec.basis)))
     println(io, "  k: ", spec.k)
     spec.by !== nothing && println(io, "  by: ", spec.by)
-    spec.fx && println(io, "  Fixed (unpenalized)")
+    return spec.fx && println(io, "  Fixed (unpenalized)")
 end
 
 function Base.show(io::IO, sm::ConstructedSmooth)
     k = size(sm.X, 2)
-    print(io, "ConstructedSmooth($(sm.spec.label), k=$k, rank=$(sm.rank))")
+    return print(io, "ConstructedSmooth($(sm.spec.label), k=$k, rank=$(sm.rank))")
 end

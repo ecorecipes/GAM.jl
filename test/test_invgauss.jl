@@ -31,8 +31,10 @@
     # sp fixed at mgcv's selected value, so the smoothing-parameter optimizer
     # is out of the comparison and any gap is genuinely in the fit.
     sp_mgcv = 394.2079948166541
-    gf = GAM.GamFormula(:y, Symbol[], true,
-        [GAM.s(:x; bs = :cr, k = 15, sp = sp_mgcv)])
+    gf = GAM.GamFormula(
+        :y, Symbol[], true,
+        [GAM.s(:x; bs = :cr, k = 15, sp = sp_mgcv)]
+    )
     m = gam(gf, df; family = InverseGaussian(), link = LogLink())
 
     @test m.converged
@@ -44,11 +46,11 @@
     mu_hat = exp.(m.X * b)
     score = m.X' * ((y .- mu_hat) ./ (mu_hat .^ 2)) .- S * b
     # Was 195.5 before the fix.
-    @test maximum(abs, score) < 1e-2
+    @test maximum(abs, score) < 1.0e-2
 
     # mgcv 1.9-4 reference at the same fixed sp. Was 427.73 / 5.99 before.
-    @test m.deviance_val ≈ 299.6395385772956 rtol = 1e-4
-    @test isapprox(sum(GAM.edf(m)) + 1, 5.574768396712776; atol = 1e-3)
+    @test m.deviance_val ≈ 299.6395385772956 rtol = 1.0e-4
+    @test isapprox(sum(GAM.edf(m)) + 1, 5.574768396712776; atol = 1.0e-3)
 end
 
 @testset "InverseGaussian link coverage" begin
@@ -64,8 +66,10 @@ end
         y = [rand(rng, InverseGaussian(m, lambda)) for m in mu_true]
         df = DataFrame(x = x, y = y)
         for lnk in (LogLink(), IdentityLink())
-            gf = GAM.GamFormula(:y, Symbol[], true,
-                [GAM.s(:x; bs = :cr, k = 10, sp = 0.01)])
+            gf = GAM.GamFormula(
+                :y, Symbol[], true,
+                [GAM.s(:x; bs = :cr, k = 10, sp = 0.01)]
+            )
             m = gam(gf, df; family = InverseGaussian(), link = lnk)
             @test m.converged
             @test all(isfinite, fitted(m))

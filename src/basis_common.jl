@@ -55,8 +55,11 @@ function _apply_by_variable!(sm::ConstructedSmooth, t)
 
     # Factor by: replicate the smooth per level
     if sm.Ain !== nothing || sm.Aeq !== nothing
-        throw(ArgumentError(
-            "factor by= is not supported for linear-constraint (scasm) smooths"))
+        throw(
+            ArgumentError(
+                "factor by= is not supported for linear-constraint (scasm) smooths"
+            )
+        )
     end
     levels = sort!(_unique_levels(by_col))
     L = length(levels)
@@ -207,14 +210,25 @@ Materialise dense rows `rows` of the matrix `rep` represents into `dest`, which
 must be `length(rows) x dense_width(rep)`. `base` is the unreplicated basis, or
 `nothing` when it is the implicit single all-ones column (`bs=:re`).
 """
-function reconstruct_dense!(dest::AbstractMatrix{Float64}, rep::MarginalBlockIndex,
-    base::Union{Nothing, AbstractMatrix{Float64}}, rows::AbstractVector{<:Integer})
-    size(dest, 2) == dense_width(rep) || throw(DimensionMismatch(
-        "dest has $(size(dest, 2)) columns, representation is $(dense_width(rep)) wide"))
-    size(dest, 1) == length(rows) || throw(DimensionMismatch(
-        "dest has $(size(dest, 1)) rows, asked for $(length(rows))"))
-    base === nothing || size(base, 2) == rep.kbase || throw(DimensionMismatch(
-        "base has $(size(base, 2)) columns, kbase is $(rep.kbase)"))
+function reconstruct_dense!(
+        dest::AbstractMatrix{Float64}, rep::MarginalBlockIndex,
+        base::Union{Nothing, AbstractMatrix{Float64}}, rows::AbstractVector{<:Integer}
+    )
+    size(dest, 2) == dense_width(rep) || throw(
+        DimensionMismatch(
+            "dest has $(size(dest, 2)) columns, representation is $(dense_width(rep)) wide"
+        )
+    )
+    size(dest, 1) == length(rows) || throw(
+        DimensionMismatch(
+            "dest has $(size(dest, 1)) rows, asked for $(length(rows))"
+        )
+    )
+    base === nothing || size(base, 2) == rep.kbase || throw(
+        DimensionMismatch(
+            "base has $(size(base, 2)) columns, kbase is $(rep.kbase)"
+        )
+    )
     fill!(dest, 0.0)
     kb = rep.kbase
     @inbounds for (d, i) in enumerate(rows)
@@ -238,11 +252,14 @@ end
 
 Whole-matrix form of [`reconstruct_dense!`](@ref).
 """
-reconstruct_dense(rep::MarginalBlockIndex,
-    base::Union{Nothing, AbstractMatrix{Float64}}) =
+reconstruct_dense(
+    rep::MarginalBlockIndex,
+    base::Union{Nothing, AbstractMatrix{Float64}}
+) =
     reconstruct_dense!(
-        Matrix{Float64}(undef, length(rep.index), dense_width(rep)),
-        rep, base, 1:length(rep.index))
+    Matrix{Float64}(undef, length(rep.index), dense_width(rep)),
+    rep, base, 1:length(rep.index)
+)
 
 """
     by_marginal_representation(spec, data, knots=nothing) -> (base_sm, rep)
@@ -258,26 +275,35 @@ unreplicated `k x k` ones; the replicated penalty is `I_L ⊗ S_k`.
 The level ordering matches [`_apply_by_variable!`](@ref) exactly
 (`sort!(unique(...))`), which is what makes the reconstruction faithful.
 """
-function by_marginal_representation(spec::SmoothSpec{B}, data,
-    knots = nothing) where {B}
+function by_marginal_representation(
+        spec::SmoothSpec{B}, data,
+        knots = nothing
+    ) where {B}
     spec.by === nothing &&
         throw(ArgumentError("by_marginal_representation: `spec` has no by= variable"))
     t = Tables.columntable(data)
     # `xt` is copied, not shared: the base construction may write cache entries
     # into it and must not disturb the caller's spec.
-    base_spec = SmoothSpec{B}(spec.term_vars, spec.basis, spec.k, nothing,
-        spec.id, spec.sp, spec.fx, spec.m, spec.label, copy(spec.xt))
+    base_spec = SmoothSpec{B}(
+        spec.term_vars, spec.basis, spec.k, nothing,
+        spec.id, spec.sp, spec.fx, spec.m, spec.label, copy(spec.xt)
+    )
     sm = smooth_construct(base_spec, data, knots)
     by_col = Tables.getcolumn(t, spec.by)
     n = size(sm.X, 1)
     if eltype(by_col) <: Real
         # Numeric by: one block, the by-variable is the per-row scale.
-        return sm, MarginalBlockIndex(ones(Int32, n), Float64.(by_col),
-            size(sm.X, 2), 1)
+        return sm, MarginalBlockIndex(
+                ones(Int32, n), Float64.(by_col),
+                size(sm.X, 2), 1
+            )
     end
     if sm.Ain !== nothing || sm.Aeq !== nothing
-        throw(ArgumentError(
-            "factor by= is not supported for linear-constraint (scasm) smooths"))
+        throw(
+            ArgumentError(
+                "factor by= is not supported for linear-constraint (scasm) smooths"
+            )
+        )
     end
     levels = sort!(_unique_levels(by_col))
     pos = Dict(lev => Int32(l) for (l, lev) in enumerate(levels))
@@ -314,7 +340,7 @@ function predict_matrix(smooth::ConstructedSmooth{B}, newdata) where {B}
             if !all(seen)
                 unseen = unique(view(by_col, .!seen))
                 @warn "by= factor levels not seen during fitting get zero " *
-                      "contribution from $(smooth.spec.label): $(unseen)"
+                    "contribution from $(smooth.spec.label): $(unseen)"
             end
             Xp = Xb
         end
@@ -407,15 +433,20 @@ Returns `(X_new, S_new, C, nothing)` where:
 - the fourth element is retained for call-site compatibility (it was a
   discarded QR factorization of `X_new`)
 """
-function absorb_constraints!(X::Matrix{Float64}, S::Vector{Matrix{Float64}};
-    constraint::Symbol = :sum_to_zero,
-    scale_penalty::Bool = true,
-    row_weights::Union{Nothing, Vector{Float64}} = _ROW_WEIGHTS[])
+function absorb_constraints!(
+        X::Matrix{Float64}, S::Vector{Matrix{Float64}};
+        constraint::Symbol = :sum_to_zero,
+        scale_penalty::Bool = true,
+        row_weights::Union{Nothing, Vector{Float64}} = _ROW_WEIGHTS[]
+    )
     n, k = size(X)
     if row_weights !== nothing && length(row_weights) != n
-        throw(DimensionMismatch(
-            "row_weights has $(length(row_weights)) entries but the basis has " *
-            "$n rows"))
+        throw(
+            DimensionMismatch(
+                "row_weights has $(length(row_weights)) entries but the basis has " *
+                    "$n rows"
+            )
+        )
     end
 
     # mgcv-style penalty rescaling (smoothCon, lines 3879-3886 of smooth.r).
@@ -472,8 +503,10 @@ so a SINGLE penalty (with a single smoothing parameter) penalizes the whole
 coefficient space and the smooth can be shrunk entirely to zero. The factor
 0.1 matches mgcv's default `shrink` constant for `bs="ts"`/`bs="cs"`.
 """
-function _shrink_penalty(S::Matrix{Float64}; shrink::Float64 = 0.1,
-                         null_dim::Int = -1, cascade::Bool = false)
+function _shrink_penalty(
+        S::Matrix{Float64}; shrink::Float64 = 0.1,
+        null_dim::Int = -1, cascade::Bool = false
+    )
     eig = eigen(Symmetric(S))
     vals = copy(eig.values)          # ascending (LAPACK); mgcv's R `eigen` is descending
     k = length(vals)
@@ -533,8 +566,10 @@ the indices of columns removed from the full model matrix (for rebuilding X).
 
 Returns `true` if any modifications were made.
 """
-function side_constrain!(smooths::Vector{<:ConstructedSmooth}, X_para::Matrix{Float64};
-                         tol::Float64=sqrt(eps()), with_pen::Bool=true)
+function side_constrain!(
+        smooths::Vector{<:ConstructedSmooth}, X_para::Matrix{Float64};
+        tol::Float64 = sqrt(eps()), with_pen::Bool = true
+    )
     m = length(smooths)
     m <= 1 && return false
 
@@ -589,7 +624,7 @@ function side_constrain!(smooths::Vector{<:ConstructedSmooth}, X_para::Matrix{Fl
 
     # Stage 3: Build dependency map — which smooths share each variable
     # Map variable → list of (smooth_index, smooth_dim)
-    var_to_smooths = Dict{Symbol, Vector{Tuple{Int,Int}}}()
+    var_to_smooths = Dict{Symbol, Vector{Tuple{Int, Int}}}()
     for d in 1:max_dim
         for i in 1:m
             dim_i = length(smooths[i].spec.term_vars)
@@ -598,7 +633,7 @@ function side_constrain!(smooths::Vector{<:ConstructedSmooth}, X_para::Matrix{Fl
             _should_side_constrain(smooths[i]) || continue
             for v in vn_list[i]
                 if !haskey(var_to_smooths, v)
-                    var_to_smooths[v] = Tuple{Int,Int}[]
+                    var_to_smooths[v] = Tuple{Int, Int}[]
                 end
                 push!(var_to_smooths[v], (i, d))
             end
@@ -665,7 +700,7 @@ function side_constrain!(smooths::Vector{<:ConstructedSmooth}, X_para::Matrix{Fl
             end
 
             # Stage 5: Find dependent columns
-            ind = _fix_dependence(X1, X2; tol=tol)
+            ind = _fix_dependence(X1, X2; tol = tol)
             isnothing(ind) && continue
 
             # Stage 6: Remove dependent columns
@@ -707,9 +742,9 @@ function side_constrain!(smooths::Vector{<:ConstructedSmooth}, X_para::Matrix{Fl
 
             # Recalculate null space dimension
             if !isempty(smooths[i].S)
-                St = smooths[i].S[1] / max(opnorm(smooths[i].S[1]), 1e-20)
+                St = smooths[i].S[1] / max(opnorm(smooths[i].S[1]), 1.0e-20)
                 for j in 2:length(smooths[i].S)
-                    St .+= smooths[i].S[j] / max(opnorm(smooths[i].S[j]), 1e-20)
+                    St .+= smooths[i].S[j] / max(opnorm(smooths[i].S[j]), 1.0e-20)
                 end
                 eigs = eigvals(Symmetric(St))
                 smooths[i].null_dim = count(e -> e < maximum(eigs) * eps()^0.75, eigs)
@@ -751,19 +786,19 @@ function _augment_smooth_X(sm::ConstructedSmooth, nobs::Int, np::Int, col_offset
     Ss = penalty_matrices(sm)
     if !isempty(Ss)
         # Combine all penalties, scaled by data magnitude
-        ind = vec(any(abs.(Ss[1]) .> 0, dims=1))
+        ind = vec(any(abs.(Ss[1]) .> 0, dims = 1))
         sqrmaX = mean(abs2, @view(sm.X[:, ind]))
-        St = Ss[1] * (sqrmaX / max(mean(abs, @view(Ss[1][ind, ind])), 1e-20))
+        St = Ss[1] * (sqrmaX / max(mean(abs, @view(Ss[1][ind, ind])), 1.0e-20))
         for j in 2:length(Ss)
-            ind_j = vec(any(abs.(Ss[j]) .> 0, dims=1))
+            ind_j = vec(any(abs.(Ss[j]) .> 0, dims = 1))
             if any(ind_j)
-                alpha = sqrmaX / max(mean(abs, @view(Ss[j][ind_j, ind_j])), 1e-20)
+                alpha = sqrmaX / max(mean(abs, @view(Ss[j][ind_j, ind_j])), 1.0e-20)
                 St .+= Ss[j] * alpha
             end
         end
         # Matrix square root
         eig = eigen(Symmetric(St))
-        pos = eig.values .> max(maximum(eig.values), 1e-20) * 1e-10
+        pos = eig.values .> max(maximum(eig.values), 1.0e-20) * 1.0e-10
         if any(pos)
             rS = eig.vectors[:, pos] * Diagonal(sqrt.(eig.values[pos]))
             # Place in the augmented rows corresponding to this smooth's
@@ -786,8 +821,10 @@ end
 Find columns of X2 that are linearly dependent on X1.
 Returns column indices to remove from X2, or nothing if independent.
 """
-function _fix_dependence(X1::Matrix{Float64}, X2::Matrix{Float64};
-                         tol::Float64=sqrt(eps()), rank_def::Int=0)
+function _fix_dependence(
+        X1::Matrix{Float64}, X2::Matrix{Float64};
+        tol::Float64 = sqrt(eps()), rank_def::Int = 0
+    )
     n = size(X1, 1)
     r = size(X1, 2)
 
@@ -796,7 +833,7 @@ function _fix_dependence(X1::Matrix{Float64}, X2::Matrix{Float64};
 
     # Project X2 into orthogonal complement of X1
     QtX2 = qr1.Q' * X2
-    QtX2_comp = QtX2[(r+1):n, :]  # rows beyond the rank of X1
+    QtX2_comp = QtX2[(r + 1):n, :]  # rows beyond the rank of X1
 
     qr2 = qr(QtX2_comp, ColumnNorm())
     R2 = Matrix(qr2.R)

@@ -31,7 +31,7 @@ function write_csv(path::String, cols::AbstractVector{<:Pair{String, <:AbstractV
             println(io, join((string(last(c)[i]) for c in cols), ","))
         end
     end
-    println("wrote $(path)")
+    return println("wrote $(path)")
 end
 
 # ── 05_diagnostics: data_2d.csv ─────────────────────────────────────────────
@@ -49,7 +49,7 @@ function gen_2d()
     y = f .+ 0.3 .* e
     path = joinpath(VIGNETTES, "05_diagnostics", "data_2d.csv")
     CSV.write(path, DataFrame(x = x, z = z, y = y))
-    println("wrote $(path)")
+    return println("wrote $(path)")
 end
 
 # ── 06_extreme_values: data_gev.csv ─────────────────────────────────────────
@@ -65,8 +65,10 @@ function gen_gev()
     μ = 5.0 .+ 2.0 .* sin.(2π .* x)
     σ = exp.(-0.5 .+ 0.5 .* x)
     y = μ .+ σ ./ ξ .* ((-log.(u)) .^ (-ξ) .- 1.0)
-    write_csv(joinpath(VIGNETTES, "06_extreme_values", "data_gev.csv"),
-        ["y" => y, "x" => x])
+    return write_csv(
+        joinpath(VIGNETTES, "06_extreme_values", "data_gev.csv"),
+        ["y" => y, "x" => x]
+    )
 end
 
 # ── 06_extreme_values: data_gpd.csv ─────────────────────────────────────────
@@ -81,8 +83,10 @@ function gen_gpd()
     u = rand(rng, n)
     # Inverse-CDF sampling: y = σ/ξ * ((1-u)^(-ξ) - 1)
     y = σ ./ ξ .* ((1 .- u) .^ (-ξ) .- 1.0)
-    write_csv(joinpath(VIGNETTES, "06_extreme_values", "data_gpd.csv"),
-        ["y" => y, "x" => x])
+    return write_csv(
+        joinpath(VIGNETTES, "06_extreme_values", "data_gpd.csv"),
+        ["y" => y, "x" => x]
+    )
 end
 
 # ── 07_shape_constraints: data_cx.csv ───────────────────────────────────────
@@ -92,8 +96,10 @@ function gen_cx()
     n = 200
     x = sort(3.0 .* rand(rng, n))
     y = 2.0 .* x .^ 2 .+ 1.0 .* randn(rng, n)
-    write_csv(joinpath(VIGNETTES, "07_shape_constraints", "data_cx.csv"),
-        ["x" => x, "y" => y])
+    return write_csv(
+        joinpath(VIGNETTES, "07_shape_constraints", "data_cx.csv"),
+        ["x" => x, "y" => y]
+    )
 end
 
 # ── 07_shape_constraints: data_micv.csv ─────────────────────────────────────
@@ -103,8 +109,10 @@ function gen_micv()
     n = 200
     x = sort(rand(rng, n))
     y = 3.0 .* sqrt.(x) .+ 0.3 .* randn(rng, n)
-    write_csv(joinpath(VIGNETTES, "07_shape_constraints", "data_micv.csv"),
-        ["x" => x, "y" => y])
+    return write_csv(
+        joinpath(VIGNETTES, "07_shape_constraints", "data_micv.csv"),
+        ["x" => x, "y" => y]
+    )
 end
 
 # ── 10_gamm: data_gaussian_gamm.csv ─────────────────────────────────────────
@@ -123,8 +131,10 @@ function gen_gaussian_gamm()
         push!(x, xi); push!(subject, j); push!(mu_true, μ); push!(re_true, b[j])
         push!(y, μ + b[j] + σ_ε * randn(rng))
     end
-    write_csv(joinpath(VIGNETTES, "10_gamm", "data_gaussian_gamm.csv"),
-        ["x" => x, "y" => y, "subject" => subject, "mu_true" => mu_true, "re_true" => re_true])
+    return write_csv(
+        joinpath(VIGNETTES, "10_gamm", "data_gaussian_gamm.csv"),
+        ["x" => x, "y" => y, "subject" => subject, "mu_true" => mu_true, "re_true" => re_true]
+    )
 end
 
 # ── 10_gamm: data_poisson_gamm.csv ──────────────────────────────────────────
@@ -148,8 +158,10 @@ function gen_poisson_gamm()
     re_true = b[site]
     eta_true = 1.0 .+ 0.8 .* sin.(x) .+ re_true
     y = [rand(rng, Poisson(exp(η))) for η in eta_true]
-    write_csv(joinpath(VIGNETTES, "10_gamm", "data_poisson_gamm.csv"),
-        ["x" => x, "y" => y, "site" => site, "eta_true" => eta_true, "re_true" => re_true])
+    return write_csv(
+        joinpath(VIGNETTES, "10_gamm", "data_poisson_gamm.csv"),
+        ["x" => x, "y" => y, "site" => site, "eta_true" => eta_true, "re_true" => re_true]
+    )
 end
 
 # ── 10_gamm: data_fs_trajectories.csv ───────────────────────────────────────
@@ -179,9 +191,13 @@ function gen_fs_trajectories()
     f_pop = 3.0 .+ 4.0 .* sin.(pi .* t) .- 1.2 .* t
     dev = a[subj] .* sin.(pi .* t) .+ b[subj] .* sin.(2pi .* t)
     y = f_pop .+ dev .+ eps
-    write_csv(joinpath(VIGNETTES, "10_gamm", "data_fs_trajectories.csv"),
-        ["t" => t, "y" => y, "subject" => subj,
-         "f_pop" => f_pop, "dev_true" => dev])
+    return write_csv(
+        joinpath(VIGNETTES, "10_gamm", "data_fs_trajectories.csv"),
+        [
+            "t" => t, "y" => y, "subject" => subj,
+            "f_pop" => f_pop, "dev_true" => dev,
+        ]
+    )
 end
 
 # ── 12_nested_effects: data_si.csv, data_expsm.csv ──────────────────────────
@@ -198,9 +214,13 @@ function gen_nested()
     u = X * a
     f = sin.(1.5 .* u)
     y = f .+ 0.2 .* randn(rng, n)
-    write_csv(joinpath(VIGNETTES, "12_nested_effects", "data_si.csv"),
-        ["y" => y, "l1" => X[:, 1], "l2" => X[:, 2], "l3" => X[:, 3],
-         "u_true" => u, "f_true" => f])
+    write_csv(
+        joinpath(VIGNETTES, "12_nested_effects", "data_si.csv"),
+        [
+            "y" => y, "l1" => X[:, 1], "l2" => X[:, 2], "l3" => X[:, 3],
+            "u_true" => u, "f_true" => f,
+        ]
+    )
 
     n2 = 600
     x = randn(rng, n2)
@@ -212,8 +232,10 @@ function gen_nested()
     end
     sdst = sqrt(sum(abs2, st .- sum(st) / n2) / (n2 - 1))
     y2 = sin.(2 .* st ./ sdst) .+ 0.15 .* randn(rng, n2)
-    write_csv(joinpath(VIGNETTES, "12_nested_effects", "data_expsm.csv"),
-        ["y" => y2, "x" => x, "st_true" => st])
+    return write_csv(
+        joinpath(VIGNETTES, "12_nested_effects", "data_expsm.csv"),
+        ["y" => y2, "x" => x, "st_true" => st]
+    )
 end
 
 # ── 13_migrating_from_mgcv: data.csv ────────────────────────────────────────
@@ -225,8 +247,10 @@ function gen_migration()
     n = 200
     x = collect(range(0, 2π; length = n))
     y = sin.(x) .+ 0.3 .* randn(rng, n)
-    write_csv(joinpath(VIGNETTES, "13_migrating_from_mgcv", "data.csv"),
-        ["y" => y, "x" => x])
+    return write_csv(
+        joinpath(VIGNETTES, "13_migrating_from_mgcv", "data.csv"),
+        ["y" => y, "x" => x]
+    )
 end
 
 # ── 14_model_selection: data.csv ────────────────────────────────────────────
@@ -246,8 +270,10 @@ function gen_model_selection()
     f2(x) = 0.2 * x^11 * (10 * (1 - x))^6 + 10 * (10 * x)^3 * (1 - x)^10
     y = f0.(x0) .+ f1.(x1) .+ f2.(x2) .+ 2.0 .* randn(rng, n)
     y[100] += 15.0   # gross outlier for the influence section
-    write_csv(joinpath(VIGNETTES, "14_model_selection", "data.csv"),
-        ["y" => y, "x0" => x0, "x1" => x1, "x2" => x2, "x3" => x3, "x4" => x4])
+    return write_csv(
+        joinpath(VIGNETTES, "14_model_selection", "data.csv"),
+        ["y" => y, "x0" => x0, "x1" => x1, "x2" => x2, "x3" => x3, "x4" => x4]
+    )
 end
 
 # ── 14_model_selection: data_ar1.csv ────────────────────────────────────────
@@ -268,8 +294,10 @@ function gen_ar1()
     for i in 2:n
         u[i] = rho * u[i - 1] + sigma * e[i]
     end
-    write_csv(joinpath(VIGNETTES, "14_model_selection", "data_ar1.csv"),
-        ["x" => x, "y" => f .+ u, "f_true" => f])
+    return write_csv(
+        joinpath(VIGNETTES, "14_model_selection", "data_ar1.csv"),
+        ["x" => x, "y" => f .+ u, "f_true" => f]
+    )
 end
 
 # ── 15_large_and_spatial: data_large.csv, data_mrf.csv, nb.csv, data_sphere.csv
@@ -303,8 +331,10 @@ function gen_large_spatial()
     f2(x) = x^2
     f3(x) = exp(-8 * (x - 0.4)^2)
     y = f1.(x1) .+ f2.(x2) .+ f3.(x3) .+ 0.5 .* randn(rng, n)
-    write_csv(joinpath(dir, "data_large.csv"),
-        ["y" => r6(y), "x1" => r6(x1), "x2" => r6(x2), "x3" => r6(x3)])
+    write_csv(
+        joinpath(dir, "data_large.csv"),
+        ["y" => r6(y), "x1" => r6(x1), "x2" => r6(x2), "x3" => r6(x3)]
+    )
 
     # (b) MRF lattice
     rng = MersenneTwister(20260816)
@@ -322,8 +352,10 @@ function gen_large_spatial()
             A[a, b] = 1
         end
     end
-    write_csv(joinpath(dir, "nb.csv"),
-        [labels[c] => A[:, c] for c in 1:nreg])
+    write_csv(
+        joinpath(dir, "nb.csv"),
+        [labels[c] => A[:, c] for c in 1:nreg]
+    )
 
     g = [sin(0.9 * gi[r]) + cos(0.7 * gj[r]) for r in 1:nreg]
     per = 20
@@ -332,9 +364,13 @@ function gen_large_spatial()
     nobs = nreg * per
     z = rand(rng, nobs)
     ymrf = g[reg_idx] .+ 1.5 .* sin.(π .* z) .+ 0.4 .* randn(rng, nobs)
-    write_csv(joinpath(dir, "data_mrf.csv"),
-        ["y" => r6(ymrf), "region" => region, "z" => r6(z),
-         "g_true" => r6(g[reg_idx])])
+    write_csv(
+        joinpath(dir, "data_mrf.csv"),
+        [
+            "y" => r6(ymrf), "region" => region, "z" => r6(z),
+            "g_true" => r6(g[reg_idx]),
+        ]
+    )
 
     # (c) spherical data (degrees)
     rng = MersenneTwister(20260817)
@@ -343,9 +379,13 @@ function gen_large_spatial()
     lat_rad = asin.(2 .* rand(rng, ns) .- 1)
     fsph = 2 .* sin.(2 .* lat_rad) .* cos.(lon_rad) .+ cos.(lat_rad)
     ysph = fsph .+ 0.3 .* randn(rng, ns)
-    write_csv(joinpath(dir, "data_sphere.csv"),
-        ["y" => r6(ysph), "lat" => r6(rad2deg.(lat_rad)),
-         "lon" => r6(rad2deg.(lon_rad)), "f_true" => r6(fsph)])
+    return write_csv(
+        joinpath(dir, "data_sphere.csv"),
+        [
+            "y" => r6(ysph), "lat" => r6(rad2deg.(lat_rad)),
+            "lon" => r6(rad2deg.(lon_rad)), "f_true" => r6(fsph),
+        ]
+    )
 end
 
 # ── 02_basis_types: data_shrink.csv ─────────────────────────────────────────
@@ -358,8 +398,10 @@ function gen_shrink()
     z = rand(rng, n)
     e = randn(rng, n)
     y = sin.(2π .* x) .+ 0.4 .* e
-    write_csv(joinpath(VIGNETTES, "02_basis_types", "data_shrink.csv"),
-        ["x" => x, "z" => z, "y" => y])
+    return write_csv(
+        joinpath(VIGNETTES, "02_basis_types", "data_shrink.csv"),
+        ["x" => x, "z" => z, "y" => y]
+    )
 end
 
 # ── 02_basis_types: data_adaptive.csv ───────────────────────────────────────
@@ -373,8 +415,10 @@ function gen_adaptive()
     gate = 1 ./ (1 .+ exp.(-40 .* (x .- 0.5)))
     f = gate .* sin.(10π .* x)
     y = f .+ 0.15 .* e
-    write_csv(joinpath(VIGNETTES, "02_basis_types", "data_adaptive.csv"),
-        ["x" => x, "y" => y, "f_true" => f])
+    return write_csv(
+        joinpath(VIGNETTES, "02_basis_types", "data_adaptive.csv"),
+        ["x" => x, "y" => y, "f_true" => f]
+    )
 end
 
 # ── 04_families: data_incidence.csv ─────────────────────────────────────────
@@ -389,8 +433,10 @@ function gen_incidence()
     pop = round.(Int, exp.(logpop))
     μ = exp.(-6.0 .+ 0.9 .* sin.(2π .* x)) .* pop
     y = [rand(rng, Poisson(m)) for m in μ]
-    write_csv(joinpath(VIGNETTES, "04_families", "data_incidence.csv"),
-        ["x" => x, "pop" => pop, "y" => y])
+    return write_csv(
+        joinpath(VIGNETTES, "04_families", "data_incidence.csv"),
+        ["x" => x, "pop" => pop, "y" => y]
+    )
 end
 
 # ── 04_families: data_incidence_od.csv ──────────────────────────────────────
@@ -404,8 +450,10 @@ function gen_incidence_od()
     x = rand(rng, n)
     μ = exp.(2.5 .+ 0.9 .* sin.(2π .* x))
     y = [rand(rng, NegativeBinomial(θ, θ / (θ + m))) for m in μ]
-    write_csv(joinpath(VIGNETTES, "04_families", "data_incidence_od.csv"),
-        ["x" => x, "y" => y])
+    return write_csv(
+        joinpath(VIGNETTES, "04_families", "data_incidence_od.csv"),
+        ["x" => x, "y" => y]
+    )
 end
 
 # ── 16_seasonality ──────────────────────────────────────────────────────────
@@ -431,16 +479,18 @@ function gen_season()
     t = (years .- 1) .* 52 .+ weeks
     t_max = maximum(t)
 
-    amp = 0.8 .+ 0.10 .* (years .- 1)
+    amp = 0.8 .+ 0.1 .* (years .- 1)
     trend = 0.6 .* (t ./ t_max) .^ 1.5
     mu = 3.0 .+ amp .* season.(weeks) .+ trend
     eps = 0.25 .* randn(rng, length(weeks))      # one vectorized pass
     y = mu .+ eps
 
-    df = DataFrame(week = weeks, year = years, t = t,
-        y = y, mu_true = mu, amp_true = amp)
+    df = DataFrame(
+        week = weeks, year = years, t = t,
+        y = y, mu_true = mu, amp_true = amp
+    )
     CSV.write(joinpath(VIGNETTES, "16_seasonality", "data_season.csv"), df)
-    println("wrote $(joinpath(VIGNETTES, "16_seasonality", "data_season.csv"))")
+    return println("wrote $(joinpath(VIGNETTES, "16_seasonality", "data_season.csv"))")
 end
 
 # 16_seasonality: data_region.csv
@@ -457,7 +507,7 @@ function gen_region()
     rng = MersenneTwister(20240602)
     regions = ["coastal", "inland", "highland"]
     levels = Dict("coastal" => 3.4, "inland" => 3.0, "highland" => 2.6)
-    amps = Dict("coastal" => 1.40, "inland" => 0.90, "highland" => 0.35)
+    amps = Dict("coastal" => 1.4, "inland" => 0.9, "highland" => 0.35)
     nyear = 6
 
     nper = 53 * nyear
@@ -475,11 +525,13 @@ function gen_region()
     mu = lvl .+ amp .* season.(weeks) .+ beta .* rainfall
     y = mu .+ eps
 
-    df = DataFrame(week = weeks, year = years, region = region,
+    df = DataFrame(
+        week = weeks, year = years, region = region,
         rainfall = rainfall, y = y, mu_true = mu,
-        amp_true = amp, beta_true = beta)
+        amp_true = amp, beta_true = beta
+    )
     CSV.write(joinpath(VIGNETTES, "16_seasonality", "data_region.csv"), df)
-    println("wrote $(joinpath(VIGNETTES, "16_seasonality", "data_region.csv"))")
+    return println("wrote $(joinpath(VIGNETTES, "16_seasonality", "data_region.csv"))")
 end
 
 

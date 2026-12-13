@@ -92,8 +92,10 @@ mutable struct ELFFamily <: ExtendedFamily
     estimate_theta::Bool
 end
 
-function ELFFamily(; qu::Real=0.5, co=0.1, theta::Real=0.0,
-                   estimate_theta::Bool=false)
+function ELFFamily(;
+        qu::Real = 0.5, co = 0.1, theta::Real = 0.0,
+        estimate_theta::Bool = false
+    )
     0.0 < qu < 1.0 || throw(ArgumentError("qu must be in (0, 1), got $qu"))
     co_vec = co isa AbstractVector ? Float64.(co) : Float64[co]
     return ELFFamily(Float64(qu), co_vec, Float64(theta), estimate_theta)
@@ -110,7 +112,7 @@ _estimates_scale(::ELFFamily) = false
 # gradient/curvature, and pirls_extended's stationarity polish handles the
 # low-curvature tails.
 _has_Dd(::ELFFamily) = true
-_family_Dd(f::ELFFamily, y, mu, wt; level=0) = elf_Dd(f, y, mu, wt; level=level)
+_family_Dd(f::ELFFamily, y, mu, wt; level = 0) = elf_Dd(f, y, mu, wt; level = level)
 
 function _null_deviance(f::ELFFamily, y, wt)
     mu = fill(quantile(y, f.qu), length(y))
@@ -141,8 +143,10 @@ function _elf_constants(f::ELFFamily, n::Int)
     mean_lam = mean(co)
     log_tau = log(tau)
     log1m_tau = log1p(-tau)
-    return (tau=tau, co=co, sig_base=sig_base, mean_lam=mean_lam,
-            log_tau=log_tau, log1m_tau=log1m_tau)
+    return (
+        tau = tau, co = co, sig_base = sig_base, mean_lam = mean_lam,
+        log_tau = log_tau, log1m_tau = log1m_tau,
+    )
 end
 
 # ============================================================================
@@ -199,9 +203,9 @@ function _deviance(f::ELFFamily, y, mu, wt)
         sig_i = sig_base * lam_i / mean_lam
         z = y[i] - mu[i]
         term = one_m_tau * lam_i * log1m_tau +
-               lam_i * tau * log_tau -
-               one_m_tau * z +
-               lam_i * log1pexp(z / lam_i)
+            lam_i * tau * log_tau -
+            one_m_tau * z +
+            lam_i * log1pexp(z / lam_i)
         dev += 2.0 * wt[i] * term / sig_i
     end
     return dev
@@ -219,9 +223,9 @@ function _deviance_residuals(f::ELFFamily, y, mu, wt)
         z = y[i] - mu[i]
         # Per-obs deviance contribution
         term = (1.0 - tau) * lam[i] * log1p(-tau) +
-               lam[i] * tau * log(tau) -
-               (1.0 - tau) * z +
-               lam[i] * log1pexp(z / lam[i])
+            lam[i] * tau * log(tau) -
+            (1.0 - tau) * z +
+            lam[i] * log1pexp(z / lam[i])
         # The unit deviance `term` is already zero at its minimizer
         # z* = λ·log((1−τ)/τ) (the perfect-fit point), so no saturated
         # constant is subtracted: r = sign(y−μ)·√d.
@@ -248,8 +252,8 @@ function elf_aic(f::ELFFamily, y, mu, wt)
         z = y[i] - mu[i]
         # Full log-likelihood (not just deviance)
         ll_i = -(1.0 - tau) * z / sig[i] +
-               lam[i] * log1pexp(z / lam[i]) / sig[i] +
-               log(lam[i]) + logabsbeta(lam[i] * (1.0 - tau) / sig[i], tau * lam[i] / sig[i])[1]
+            lam[i] * log1pexp(z / lam[i]) / sig[i] +
+            log(lam[i]) + logabsbeta(lam[i] * (1.0 - tau) / sig[i], tau * lam[i] / sig[i])[1]
         aic += 2.0 * wt[i] * ll_i
     end
     return aic
@@ -269,7 +273,7 @@ Returns a NamedTuple with fields depending on `level`:
 - Level 1: + `Dth`, `Dmuth`, `Dmu3`, `Dmu2th` (needed for 1st derivative of REML)
 - Level 2: + `Dmu4`, `Dth2`, `Dmuth2`, `Dmu2th2`, `Dmu3th` (needed for 2nd derivative)
 """
-function elf_Dd(f::ELFFamily, y, mu, wt; level::Int=0)
+function elf_Dd(f::ELFFamily, y, mu, wt; level::Int = 0)
     tau = f.qu
     n = length(y)
     co = _get_co(f, n)
@@ -308,9 +312,9 @@ function elf_Dd(f::ELFFamily, y, mu, wt; level::Int=0)
             _, D1, D2, _ = sigmoid_derivs(zl)
 
             term = (1.0 - tau) * lam[i] * log1p(-tau) +
-                   lam[i] * tau * log(tau) -
-                   (1.0 - tau) * z +
-                   lam[i] * log1pexp(zl)
+                lam[i] * tau * log(tau) -
+                (1.0 - tau) * z +
+                lam[i] * log1pexp(zl)
 
             Dth[i] = -2.0 * wt[i] * term / sig[i]
             Dmuth[i] = -Dmu[i]
@@ -380,8 +384,8 @@ function elf_ls(f::ELFFamily, y, wt)
 
         ls += wt[i] * (
             (1.0 - tau) * lam[i] * log1p(-tau) / sig[i] +
-            lam[i] * tau * log(tau) / sig[i] -
-            log(lam[i]) - logabsbeta(α, β_param)[1]
+                lam[i] * tau * log(tau) / sig[i] -
+                log(lam[i]) - logabsbeta(α, β_param)[1]
         )
 
         dα = digamma(α)
@@ -390,10 +394,10 @@ function elf_ls(f::ELFFamily, y, wt)
 
         lsth += wt[i] * (
             -(1.0 - tau) * log1p(-tau) -
-            tau * log(tau) +
-            (1.0 - tau) * dα +
-            tau * dβ -
-            dγ
+                tau * log(tau) +
+                (1.0 - tau) * dα +
+                tau * dβ -
+                dγ
         ) * lam[i] / sig[i]
 
         tα = trigamma(α)
@@ -402,19 +406,19 @@ function elf_ls(f::ELFFamily, y, wt)
 
         lsth2 += -wt[i] * (
             -(1.0 - tau) * log1p(-tau) -
-            tau * log(tau) +
-            (1.0 - tau) * dα +
-            tau * dβ -
-            dγ
+                tau * log(tau) +
+                (1.0 - tau) * dα +
+                tau * dβ -
+                dγ
         ) * lam[i] / sig[i] -
-        wt[i] * (
+            wt[i] * (
             (1.0 - tau)^2 * tα +
-            tau^2 * tβ -
-            tγ
+                tau^2 * tβ -
+                tγ
         ) * lam[i]^2 / sig[i]^2
     end
 
-    return (ls=ls, lsth1=lsth, lsth2=lsth2)
+    return (ls = ls, lsth1 = lsth, lsth2 = lsth2)
 end
 
 # ============================================================================
@@ -429,13 +433,13 @@ function estimate_theta!(f::ELFFamily, y, mu, wt, scale)
     n = length(y)
     ls_result = elf_ls(f, y, wt)
     # Also need the deviance derivative w.r.t. theta
-    dd = elf_Dd(f, y, mu, wt; level=1)
+    dd = elf_Dd(f, y, mu, wt; level = 1)
 
     dev_th = sum(dd[:Dth])
     total_grad = ls_result.lsth1 - 0.5 * dev_th
     total_hess = ls_result.lsth2
 
-    if abs(total_hess) > 1e-10
+    return if abs(total_hess) > 1.0e-10
         step = -total_grad / total_hess
         step = clamp(step, -1.0, 1.0)  # conservative step
         f.theta += step
@@ -455,7 +459,7 @@ Compute the pinball (check) loss for quantile regression.
 
 If `reduce=true` (default), returns the sum. Otherwise returns per-observation losses.
 """
-function pinball_loss(y::AbstractVector, mu::AbstractVector, qu::Real; reduce::Bool=true)
+function pinball_loss(y::AbstractVector, mu::AbstractVector, qu::Real; reduce::Bool = true)
     0.0 < qu < 1.0 || throw(ArgumentError("qu must be in (0, 1)"))
     n = length(y)
     length(mu) == n || throw(DimensionMismatch("y and mu must have same length"))
@@ -538,16 +542,18 @@ fit_lss = qgam([
 ], data, 0.9)
 ```
 """
-function qgam(formula, data, qu::Real;
-              lsig::Union{Nothing, Real}=nothing,
-              err::Union{Nothing, Real}=nothing,
-              control::GamControl=gam_control(),
-              seed::Union{Nothing, Integer}=nothing,
-              kwargs...)
+function qgam(
+        formula, data, qu::Real;
+        lsig::Union{Nothing, Real} = nothing,
+        err::Union{Nothing, Real} = nothing,
+        control::GamControl = gam_control(),
+        seed::Union{Nothing, Integer} = nothing,
+        kwargs...
+    )
     0.0 < qu < 1.0 || throw(ArgumentError("qu must be in (0, 1)"))
 
     # Step 1: Initial Gaussian fit to estimate variance
-    gauss_fit = gam(formula, data; control=control, kwargs...)
+    gauss_fit = gam(formula, data; control = control, kwargs...)
     y = gauss_fit.y
     n = length(y)
     mu_gauss = gauss_fit.fitted_values
@@ -563,51 +569,65 @@ function qgam(formula, data, qu::Real;
 
     # Step 4: Determine learning rate
     if lsig === nothing
-        lsig = _tune_learn_fast(formula, data, qu, co, var_hat, gauss_fit;
-                                control=control, seed=seed, kwargs...)
+        lsig = _tune_learn_fast(
+            formula, data, qu, co, var_hat, gauss_fit;
+            control = control, seed = seed, kwargs...
+        )
     end
 
     # Step 5: Fit the quantile model with ELF family, starting from Gaussian fit
-    elf = ELFFamily(qu=qu, co=fill(co, n), theta=Float64(lsig))
-    fit = gam(formula, data; family=elf, start=gauss_fit.coefficients,
-              control=control, kwargs...)
+    elf = ELFFamily(qu = qu, co = fill(co, n), theta = Float64(lsig))
+    fit = gam(
+        formula, data; family = elf, start = gauss_fit.coefficients,
+        control = control, kwargs...
+    )
 
     return fit
 end
 
-function _qgam_default_co(y::AbstractVector, qu::Real; err::Union{Nothing, Real}=nothing)
+function _qgam_default_co(y::AbstractVector, qu::Real; err::Union{Nothing, Real} = nothing)
     y_float = Float64.(y)
     n = length(y_float)
-    var_hat = max(var(y_float; corrected=false), eps(Float64))
+    var_hat = max(var(y_float; corrected = false), eps(Float64))
     err_val = err === nothing ? _get_err_param() : Float64(err)
     return err_val * sqrt(2π * var_hat) / (2 * log(2))
 end
 
-function qgam(formulas::AbstractVector, data, qu::Real;
-              co::Union{Nothing, Real}=nothing,
-              err::Union{Nothing, Real}=nothing,
-              links::Vector{<:GLM.Link}=[IdentityLink(), LogLink()],
-              method::Symbol=:efs,
-              control::MPFitControl=mp_control(),
-              gamlss_ctrl::GamlssControl=gamlss_control(),
-              kwargs...)
+function qgam(
+        formulas::AbstractVector, data, qu::Real;
+        co::Union{Nothing, Real} = nothing,
+        err::Union{Nothing, Real} = nothing,
+        links::Vector{<:GLM.Link} = [IdentityLink(), LogLink()],
+        method::Symbol = :efs,
+        control::MPFitControl = mp_control(),
+        gamlss_ctrl::GamlssControl = gamlss_control(),
+        kwargs...
+    )
     0.0 < qu < 1.0 || throw(ArgumentError("qu must be in (0, 1)"))
     # Canonicalize the method symbol: the gamlss-family entry points use
     # lowercase (:efs, :local_ml, ...); accept uppercase spellings and treat
     # :REML as the EFS default (EFS is the REML-flavored update).
     method = Symbol(lowercase(String(method)))
     method === :reml && (method = :efs)
-    length(formulas) == 2 || throw(ArgumentError(
-        "ELFLSS qgam expects exactly 2 formulas (mu and sigma), got $(length(formulas))."))
-    length(links) == 2 || throw(ArgumentError(
-        "ELFLSS qgam expects exactly 2 links (mu and sigma), got $(length(links))."))
+    length(formulas) == 2 || throw(
+        ArgumentError(
+            "ELFLSS qgam expects exactly 2 formulas (mu and sigma), got $(length(formulas))."
+        )
+    )
+    length(links) == 2 || throw(
+        ArgumentError(
+            "ELFLSS qgam expects exactly 2 links (mu and sigma), got $(length(links))."
+        )
+    )
 
     y = _extract_response(formulas[1], Tables.columntable(data))
-    co_val = co === nothing ? _qgam_default_co(y, qu; err=err) : Float64(co)
+    co_val = co === nothing ? _qgam_default_co(y, qu; err = err) : Float64(co)
 
-    fam = ELFLSSFamily(qu=qu, co=co_val, links=links)
-    return gam(formulas, data, fam; method=method, control=control,
-               gamlss_ctrl=gamlss_ctrl, kwargs...)
+    fam = ELFLSSFamily(qu = qu, co = co_val, links = links)
+    return gam(
+        formulas, data, fam; method = method, control = control,
+        gamlss_ctrl = gamlss_ctrl, kwargs...
+    )
 end
 
 """
@@ -635,20 +655,26 @@ use `cqcheck` to diagnose.
 # Returns
 A `NamedTuple` with `fits` (Dict of qu => GamModel) and `quantiles`.
 """
-function mqgam(formula, data, qu::AbstractVector{<:Real};
-               lsig::Union{Nothing, Real}=nothing,
-               co::Union{Nothing, Real}=nothing,
-               control::GamControl=gam_control(),
-               seed::Union{Nothing, Integer}=nothing,
-               kwargs...)
+function mqgam(
+        formula, data, qu::AbstractVector{<:Real};
+        lsig::Union{Nothing, Real} = nothing,
+        co::Union{Nothing, Real} = nothing,
+        control::GamControl = gam_control(),
+        seed::Union{Nothing, Integer} = nothing,
+        kwargs...
+    )
     # Get response to compute n
     resp_name = if formula isa GamFormula
         formula.response
     elseif formula isa FormulaTerm
         Symbol(formula.lhs)
     else
-        throw(ArgumentError("unsupported formula type $(typeof(formula)); " *
-                            "expected a GamFormula or FormulaTerm"))
+        throw(
+            ArgumentError(
+                "unsupported formula type $(typeof(formula)); " *
+                    "expected a GamFormula or FormulaTerm"
+            )
+        )
     end
     y = Tables.getcolumn(Tables.columns(data), resp_name)
     n = length(y)
@@ -656,14 +682,16 @@ function mqgam(formula, data, qu::AbstractVector{<:Real};
     fits = Dict{Float64, Any}()
     for q in qu
         if co !== nothing && lsig !== nothing
-            elf = ELFFamily(qu=Float64(q), co=fill(Float64(co), n), theta=Float64(lsig))
-            fits[Float64(q)] = gam(formula, data; family=elf, control=control, kwargs...)
+            elf = ELFFamily(qu = Float64(q), co = fill(Float64(co), n), theta = Float64(lsig))
+            fits[Float64(q)] = gam(formula, data; family = elf, control = control, kwargs...)
         else
-            fits[Float64(q)] = qgam(formula, data, q; lsig=lsig, control=control,
-                                    seed=seed, kwargs...)
+            fits[Float64(q)] = qgam(
+                formula, data, q; lsig = lsig, control = control,
+                seed = seed, kwargs...
+            )
         end
     end
-    return (fits=fits, quantiles=Float64.(qu))
+    return (fits = fits, quantiles = Float64.(qu))
 end
 
 # ============================================================================
@@ -691,9 +719,11 @@ Performance optimizations vs naive approach:
 2. Warm-starts each bootstrap fit from the previous one (not just Gaussian)
 3. Parallelizes bootstrap samples across threads
 """
-function _tune_learn_fast(formula, data, qu::Real, co::Real, var_hat::Real, gauss_fit;
-                          control::GamControl=gam_control(),
-                          K::Int=20, seed::Union{Nothing, Integer}=nothing, kwargs...)
+function _tune_learn_fast(
+        formula, data, qu::Real, co::Real, var_hat::Real, gauss_fit;
+        control::GamControl = gam_control(),
+        K::Int = 20, seed::Union{Nothing, Integer} = nothing, kwargs...
+    )
     y = gauss_fit.y
     n = length(y)
 
@@ -720,7 +750,7 @@ function _tune_learn_fast(formula, data, qu::Real, co::Real, var_hat::Real, gaus
     # reproducibility on one — should pass `seed` explicitly; it bypasses the
     # data-derived hash entirely.
     boot_rng = seed === nothing ?
-        MersenneTwister(hash((n, qu, round(var_hat, digits=6)))) :
+        MersenneTwister(hash((n, qu, round(var_hat, digits = 6)))) :
         MersenneTwister(seed)
     boot_weights = Vector{Vector{Float64}}(undef, K)
     for b in 1:K
@@ -743,14 +773,15 @@ function _tune_learn_fast(formula, data, qu::Real, co::Real, var_hat::Real, gaus
 
     # Quiet control for bootstrap fits — minimal iterations
     boot_control = gam_control(
-        epsilon=control.epsilon, maxit=control.maxit,
-        outer_maxit=min(control.outer_maxit, 10),
-        trace=false, sp_optimizer=control.sp_optimizer,
-        gamma=control.gamma)
+        epsilon = control.epsilon, maxit = control.maxit,
+        outer_maxit = min(control.outer_maxit, 10),
+        trace = false, sp_optimizer = control.sp_optimizer,
+        gamma = control.gamma
+    )
 
     # Objective: mean out-of-sample pinball loss over bootstrap samples
     function _boot_pinball_loss(lsig_val)
-        elf = ELFFamily(qu=qu, co=fill(co, n), theta=lsig_val)
+        elf = ELFFamily(qu = qu, co = fill(co, n), theta = lsig_val)
 
         # Pre-compute S_total once (SP is fixed from Gaussian fit)
         S_total = total_penalty(penalty_template, gauss_sp, p)
@@ -764,7 +795,8 @@ function _tune_learn_fast(formula, data, qu::Real, co::Real, var_hat::Real, gaus
             Threads.@threads for b in 1:K
                 loss, ok = _eval_one_bootstrap_fast(
                     X, y, S_total, elf, link,
-                    boot_weights[b], gauss_coef, boot_control, qu)
+                    boot_weights[b], gauss_coef, boot_control, qu
+                )
                 losses[b] = loss
                 valid[b] = ok
             end
@@ -772,7 +804,8 @@ function _tune_learn_fast(formula, data, qu::Real, co::Real, var_hat::Real, gaus
             for b in 1:K
                 loss, ok = _eval_one_bootstrap_fast(
                     X, y, S_total, elf, link,
-                    boot_weights[b], gauss_coef, boot_control, qu)
+                    boot_weights[b], gauss_coef, boot_control, qu
+                )
                 losses[b] = loss
                 valid[b] = ok
             end
@@ -794,7 +827,7 @@ function _tune_learn_fast(formula, data, qu::Real, co::Real, var_hat::Real, gaus
         return result
     end
 
-    best_lsig, _ = _brent_minimize(_traced_loss, lsig_lo, lsig_hi; tol=0.1, maxiter=20)
+    best_lsig, _ = _brent_minimize(_traced_loss, lsig_lo, lsig_hi; tol = 0.1, maxiter = 20)
 
     if control.trace
         println("done ")
@@ -809,17 +842,21 @@ Skips the entire outer iteration — only runs one PIRLS solve.
 This is valid for calibration since we only need approximate fitted values
 to evaluate the OOB pinball loss.
 """
-function _eval_one_bootstrap_fast(X, y, S_total, elf, link,
-                                  boot_w, start_coefs, control, qu)
+function _eval_one_bootstrap_fast(
+        X, y, S_total, elf, link,
+        boot_w, start_coefs, control, qu
+    )
     n = length(y)
     try
         # Single PIRLS solve with fixed SP — no outer loop.
         # Calibration only needs the out-of-bag loss VALUE, not a stationary
         # fit, so the Dd stationarity polish runs with a loose tolerance and
         # a small iteration cap here; the final fit is polished in full.
-        result = pirls_extended(X, y, S_total, elf, link;
-            weights=boot_w, start=start_coefs, control=control,
-            polish_maxit=3, polish_tol_scale=1e3)
+        result = pirls_extended(
+            X, y, S_total, elf, link;
+            weights = boot_w, start = start_coefs, control = control,
+            polish_maxit = 3, polish_tol_scale = 1.0e3
+        )
 
         mu_b = result.fitted_values
 
@@ -850,7 +887,7 @@ Returns (X, smooths, n_parametric, penalty).
 """
 function _precompute_gam_matrices(formula, data)
     # Use setup_gam with Normal family (just builds matrices, family doesn't matter)
-    y, X, X_para, smooths, n_parametric = setup_gam(formula, data; family=Normal())
+    y, X, X_para, smooths, n_parametric = setup_gam(formula, data; family = Normal())
     penalty = setup_penalties(smooths, n_parametric)
     _initial_sp(X, penalty)
     return X, smooths, n_parametric, penalty
@@ -860,7 +897,7 @@ end
 Brent's method for 1D minimization on [a, b].
 Returns (x_min, f_min).
 """
-function _brent_minimize(f, a::Real, b::Real; tol::Real=1e-4, maxiter::Int=50)
+function _brent_minimize(f, a::Real, b::Real; tol::Real = 1.0e-4, maxiter::Int = 50)
     golden = 0.3819660112501051  # (3 - √5) / 2
 
     x = w = v = a + golden * (b - a)
@@ -870,7 +907,7 @@ function _brent_minimize(f, a::Real, b::Real; tol::Real=1e-4, maxiter::Int=50)
 
     for iter in 1:maxiter
         midpoint = 0.5 * (a + b)
-        tol1 = tol * abs(x) + 1e-10
+        tol1 = tol * abs(x) + 1.0e-10
         tol2 = 2.0 * tol1
 
         if abs(x - midpoint) <= tol2 - 0.5 * (b - a)
@@ -954,10 +991,13 @@ qdo(mq, 0.1, predict)                 # predictions at 10th percentile
 qdo(mq, 0.9, predict, newdata; type=:response)
 ```
 """
-function qdo(mqfit::NamedTuple, qu::Real, f=identity, args...; kwargs...)
+function qdo(mqfit::NamedTuple, qu::Real, f = identity, args...; kwargs...)
     q = Float64(qu)
-    haskey(mqfit.fits, q) || throw(ArgumentError(
-        "Quantile $q not found in mqgam result. Available: $(sort(collect(keys(mqfit.fits))))"))
+    haskey(mqfit.fits, q) || throw(
+        ArgumentError(
+            "Quantile $q not found in mqgam result. Available: $(sort(collect(keys(mqfit.fits))))"
+        )
+    )
     model = mqfit.fits[q]
     return f(model, args...; kwargs...)
 end
@@ -996,8 +1036,10 @@ struct CQCheckResult
     flagged::Vector{Bool}
 end
 
-function _cqcheck(mu::AbstractVector, y_obs::AbstractVector, v::AbstractVector, qu::Real;
-                  nbin::Int=10, lev::Real=0.05)
+function _cqcheck(
+        mu::AbstractVector, y_obs::AbstractVector, v::AbstractVector, qu::Real;
+        nbin::Int = 10, lev::Real = 0.05
+    )
     n = length(y_obs)
     length(mu) == n || throw(DimensionMismatch("fitted values and y must have same length"))
     length(v) == n || throw(DimensionMismatch("conditioning variable v must have length $n"))
@@ -1007,7 +1049,7 @@ function _cqcheck(mu::AbstractVector, y_obs::AbstractVector, v::AbstractVector, 
 
     # Create equal-width bins
     v_min, v_max = extrema(v)
-    bounds = range(v_min, v_max; length=nbin + 1)
+    bounds = range(v_min, v_max; length = nbin + 1)
 
     # Assign observations to bins
     bin_idx = zeros(Int, n)
@@ -1055,8 +1097,10 @@ function _cqcheck(mu::AbstractVector, y_obs::AbstractVector, v::AbstractVector, 
         push!(flagged, prop < lb || prop > ub)
     end
 
-    return CQCheckResult(bin_mid, bin_lo, bin_hi, proportions, ci_lower, ci_upper,
-                         bin_sizes, qu, lev, flagged)
+    return CQCheckResult(
+        bin_mid, bin_lo, bin_hi, proportions, ci_lower, ci_upper,
+        bin_sizes, qu, lev, flagged
+    )
 end
 
 """
@@ -1088,9 +1132,11 @@ res = cqcheck(fit, data.x; nbin=10)
 res.flagged  # which bins have miscalibration
 ```
 """
-function cqcheck(model::GamModel, v::AbstractVector;
-                 nbin::Int=10, lev::Real=0.05,
-                 y::Union{Nothing, AbstractVector}=nothing)
+function cqcheck(
+        model::GamModel, v::AbstractVector;
+        nbin::Int = 10, lev::Real = 0.05,
+        y::Union{Nothing, AbstractVector} = nothing
+    )
     mu = model.fitted_values
     y_obs = y === nothing ? model.y : y
     fam = model.family
@@ -1100,24 +1146,32 @@ function cqcheck(model::GamModel, v::AbstractVector;
         @warn "Model does not use ELFFamily; assuming qu=0.5"
         0.5
     end
-    return _cqcheck(mu, y_obs, v, qu; nbin=nbin, lev=lev)
+    return _cqcheck(mu, y_obs, v, qu; nbin = nbin, lev = lev)
 end
 
 function _elflss_location(model::MultiParameterModel)
-    model.family isa ELFLSSFamily || throw(ArgumentError(
-        "_elflss_location requires a MultiParameterModel with ELFLSSFamily, got $(typeof(model.family))."))
+    model.family isa ELFLSSFamily || throw(
+        ArgumentError(
+            "_elflss_location requires a MultiParameterModel with ELFLSSFamily, got $(typeof(model.family))."
+        )
+    )
     fam = model.family
     return _apply_link_inv.(Ref(fam.links[1]), model.fitted_eta[1])
 end
 
-function cqcheck(model::MultiParameterModel, v::AbstractVector;
-                 nbin::Int=10, lev::Real=0.05,
-                 y::Union{Nothing, AbstractVector}=nothing)
-    model.family isa ELFLSSFamily || throw(ArgumentError(
-        "cqcheck is only defined for MultiParameterModel fits using ELFLSSFamily, got $(typeof(model.family))."))
+function cqcheck(
+        model::MultiParameterModel, v::AbstractVector;
+        nbin::Int = 10, lev::Real = 0.05,
+        y::Union{Nothing, AbstractVector} = nothing
+    )
+    model.family isa ELFLSSFamily || throw(
+        ArgumentError(
+            "cqcheck is only defined for MultiParameterModel fits using ELFLSSFamily, got $(typeof(model.family))."
+        )
+    )
     mu = _elflss_location(model)
     y_obs = y === nothing ? model.y : y
-    return _cqcheck(mu, y_obs, v, model.family.qu; nbin=nbin, lev=lev)
+    return _cqcheck(mu, y_obs, v, model.family.qu; nbin = nbin, lev = lev)
 end
 
 function Base.show(io::IO, r::CQCheckResult)
@@ -1129,10 +1183,13 @@ function Base.show(io::IO, r::CQCheckResult)
     println(io, "  " * "─"^65)
     for i in eachindex(r.bin_mid)
         flag_str = r.flagged[i] ? " *" : "  "
-        @printf(io, "  %12.4f  | %10.4f | %8.4f | %8.4f | %4d |%s\n",
-                r.bin_mid[i], r.proportions[i], r.ci_lower[i], r.ci_upper[i],
-                r.bin_sizes[i], flag_str)
+        @printf(
+            io, "  %12.4f  | %10.4f | %8.4f | %8.4f | %4d |%s\n",
+            r.bin_mid[i], r.proportions[i], r.ci_lower[i], r.ci_upper[i],
+            r.bin_sizes[i], flag_str
+        )
     end
+    return
 end
 
 # ============================================================================
@@ -1160,8 +1217,10 @@ struct QGamCheck
     calibration::CQCheckResult
 end
 
-function _check_qgam(mu::AbstractVector, y::AbstractVector, qu::Real, lam::Real;
-                     nbin::Int=10, lev::Real=0.05)
+function _check_qgam(
+        mu::AbstractVector, y::AbstractVector, qu::Real, lam::Real;
+        nbin::Int = 10, lev::Real = 0.05
+    )
     n = length(y)
     res = y .- mu
 
@@ -1178,7 +1237,7 @@ function _check_qgam(mu::AbstractVector, y::AbstractVector, qu::Real, lam::Real;
     iab = mean(abs.(bias))
 
     # Calibration check on fitted values
-    cal = _cqcheck(mu, y, mu, qu; nbin=nbin, lev=lev)
+    cal = _cqcheck(mu, y, mu, qu; nbin = nbin, lev = lev)
 
     return QGamCheck(qu, actual_prop, iab, bias, cal)
 end
@@ -1205,18 +1264,21 @@ chk.actual_proportion   # should be ≈ 0.5
 chk.integrated_abs_bias # should be small (< 0.05)
 ```
 """
-function check_qgam(model::GamModel; nbin::Int=10, lev::Real=0.05)
+function check_qgam(model::GamModel; nbin::Int = 10, lev::Real = 0.05)
     fam = model.family
     qu = fam isa ELFFamily ? fam.qu : 0.5
     lam = fam isa ELFFamily ? (length(fam.co) == 1 ? fam.co[1] : mean(fam.co)) : 0.1
-    return _check_qgam(model.fitted_values, model.y, qu, lam; nbin=nbin, lev=lev)
+    return _check_qgam(model.fitted_values, model.y, qu, lam; nbin = nbin, lev = lev)
 end
 
-function check_qgam(model::MultiParameterModel; nbin::Int=10, lev::Real=0.05)
-    model.family isa ELFLSSFamily || throw(ArgumentError(
-        "check_qgam is only defined for MultiParameterModel fits using ELFLSSFamily, got $(typeof(model.family))."))
+function check_qgam(model::MultiParameterModel; nbin::Int = 10, lev::Real = 0.05)
+    model.family isa ELFLSSFamily || throw(
+        ArgumentError(
+            "check_qgam is only defined for MultiParameterModel fits using ELFLSSFamily, got $(typeof(model.family))."
+        )
+    )
     mu = _elflss_location(model)
-    return _check_qgam(mu, model.y, model.family.qu, model.family.co; nbin=nbin, lev=lev)
+    return _check_qgam(mu, model.y, model.family.qu, model.family.co; nbin = nbin, lev = lev)
 end
 
 function Base.show(io::IO, chk::QGamCheck)
@@ -1225,7 +1287,7 @@ function Base.show(io::IO, chk::QGamCheck)
     @printf(io, "  Actual proportion:   %.4f\n", chk.actual_proportion)
     @printf(io, "  Integrated |bias|:   %.6f\n", chk.integrated_abs_bias)
     println(io, "")
-    show(io, chk.calibration)
+    return show(io, chk.calibration)
 end
 
 # ============================================================================
@@ -1263,7 +1325,7 @@ function quantile_residuals(model::GamModel)
         lam = co[i]
         sig_i = length(fam.co) == 1 ? sig : sig * lam / (sum(co) / n)
         p = _elf_cdf(y[i], mu[i], lam, sig_i, qu)
-        p = clamp(p, 1e-10, 1 - 1e-10)
+        p = clamp(p, 1.0e-10, 1 - 1.0e-10)
         qres[i] = quantile(Normal(), p)
     end
 
@@ -1283,21 +1345,24 @@ function _elf_cdf(y::Real, mu::Real, lam::Real, sig::Real, tau::Real)
     a = lam * (1.0 - tau) / sig
     b = lam * tau / sig
     u = 1.0 / (1.0 + exp(-(y - mu) / lam))
-    u = clamp(u, 1e-14, 1.0 - 1e-14)
+    u = clamp(u, 1.0e-14, 1.0 - 1.0e-14)
     return SpecialFunctions.beta_inc(a, b, u)[1]
 end
 
 function quantile_residuals(model::MultiParameterModel)
-    model.family isa ELFLSSFamily || throw(ArgumentError(
-        "quantile_residuals is only defined for MultiParameterModel fits using ELFLSSFamily, got $(typeof(model.family))."))
+    model.family isa ELFLSSFamily || throw(
+        ArgumentError(
+            "quantile_residuals is only defined for MultiParameterModel fits using ELFLSSFamily, got $(typeof(model.family))."
+        )
+    )
     fam = model.family
     y = model.y
     mu = _elflss_location(model)
     sigma = _apply_link_inv.(Ref(fam.links[2]), model.fitted_eta[2])
     qres = similar(y)
     for i in eachindex(y, mu)
-        p = _elf_cdf(y[i], mu[i], fam.co, max(sigma[i], 1e-10), fam.qu)
-        p = clamp(p, 1e-10, 1 - 1e-10)
+        p = _elf_cdf(y[i], mu[i], fam.co, max(sigma[i], 1.0e-10), fam.qu)
+        p = clamp(p, 1.0e-10, 1 - 1.0e-10)
         qres[i] = quantile(Normal(), p)
     end
     return qres
@@ -1343,8 +1408,10 @@ struct ELFLSSFamily <: MultiParameterFamily
     links::Vector{GLM.Link}
 end
 
-function ELFLSSFamily(; qu::Real=0.5, co::Real=0.1,
-                       links=[IdentityLink(), LogLink()])
+function ELFLSSFamily(;
+        qu::Real = 0.5, co::Real = 0.1,
+        links = [IdentityLink(), LogLink()]
+    )
     0.0 < qu < 1.0 || throw(ArgumentError("qu must be in (0, 1), got $qu"))
     co > 0 || throw(ArgumentError("co must be positive, got $co"))
     return ELFLSSFamily(Float64(qu), Float64(co), links)
@@ -1360,7 +1427,7 @@ function nll_obs(f::ELFLSSFamily, y_i, η_vec)
 
     mu = _apply_link_inv(f.links[1], η_vec[1])
     sig = _apply_link_inv(f.links[2], η_vec[2])
-    sig = max(sig, 1e-10)
+    sig = max(sig, 1.0e-10)
 
     lam = co / sig
     z = (y_i - mu) / sig

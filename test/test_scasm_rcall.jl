@@ -20,8 +20,10 @@ function _fit_julia_constrained(x, y, xt, bs::Symbol; family = Normal(), interce
     end
 end
 
-function _check_scasm_fit(x, y, xt::Vector{String}, bs::Symbol; threshold::Float64 = 0.99,
-                          family = Normal(), intercept::Bool = true)
+function _check_scasm_fit(
+        x, y, xt::Vector{String}, bs::Symbol; threshold::Float64 = 0.99,
+        family = Normal(), intercept::Bool = true
+    )
     bs_r = bs == :scad ? "scad" : "sc"
     @rput x y xt bs_r intercept
     if family isa Normal
@@ -42,7 +44,7 @@ function _check_scasm_fit(x, y, xt::Vector{String}, bs::Symbol; threshold::Float
 
     m_jl = _fit_julia_constrained(x, y, xt, bs; family = family, intercept = intercept)
     fitted_r = rcopy(R"fitted_r")
-    @test cor(m_jl.fitted_values, fitted_r) > threshold
+    return @test cor(m_jl.fitted_values, fitted_r) > threshold
 end
 
 @testset "SCASM R comparison" begin

@@ -56,36 +56,61 @@ const _SZ_BASE_BASES = (:tp, :ts, :cr, :cs, :cc, :ps, :cps, :bs, :ds)
 Build the unconstrained marginal smooth for a `bs=:sz` term.
 """
 function _sz_raw_marginal(base::Symbol, mspec::SmoothSpec, data, user_knots)
-    base === :tp && return _construct_tprs(mspec, data, user_knots;
-        shrink = false, absorb_cons = false)
-    base === :ts && return _construct_tprs(mspec, data, user_knots;
-        shrink = true, absorb_cons = false)
-    base === :cr && return _construct_cr(mspec, data, user_knots;
-        shrink = false, cyclic = false, absorb_cons = false)
-    base === :cs && return _construct_cr(mspec, data, user_knots;
-        shrink = true, cyclic = false, absorb_cons = false)
-    base === :cc && return _construct_cr(mspec, data, user_knots;
-        shrink = false, cyclic = true, absorb_cons = false)
-    base === :ps && return _smooth_construct(PSpline(), mspec, data, user_knots;
-        absorb_cons = false)
-    base === :bs && return _smooth_construct(BSplineBasis(), mspec, data, user_knots;
-        absorb_cons = false)
-    base === :cps && return _smooth_construct(CyclicPSpline(), mspec, data, user_knots;
-        absorb_cons = false)
-    base === :ds && return _construct_duchon(mspec, data, user_knots;
-        absorb_cons = false)
-    throw(ArgumentError(
-        "sz smooth: unsupported base basis xt[:bs] = :$base. Supported: " *
-        join((":" * String(b) for b in _SZ_BASE_BASES), ", ") *
-        ". A base must be singly penalized and expose an unconstrained " *
-        "construction; multiply-penalized bases (:ad, :fs, tensors) cannot be " *
-        "used, matching mgcv."))
+    base === :tp && return _construct_tprs(
+        mspec, data, user_knots;
+        shrink = false, absorb_cons = false
+    )
+    base === :ts && return _construct_tprs(
+        mspec, data, user_knots;
+        shrink = true, absorb_cons = false
+    )
+    base === :cr && return _construct_cr(
+        mspec, data, user_knots;
+        shrink = false, cyclic = false, absorb_cons = false
+    )
+    base === :cs && return _construct_cr(
+        mspec, data, user_knots;
+        shrink = true, cyclic = false, absorb_cons = false
+    )
+    base === :cc && return _construct_cr(
+        mspec, data, user_knots;
+        shrink = false, cyclic = true, absorb_cons = false
+    )
+    base === :ps && return _smooth_construct(
+        PSpline(), mspec, data, user_knots;
+        absorb_cons = false
+    )
+    base === :bs && return _smooth_construct(
+        BSplineBasis(), mspec, data, user_knots;
+        absorb_cons = false
+    )
+    base === :cps && return _smooth_construct(
+        CyclicPSpline(), mspec, data, user_knots;
+        absorb_cons = false
+    )
+    base === :ds && return _construct_duchon(
+        mspec, data, user_knots;
+        absorb_cons = false
+    )
+    throw(
+        ArgumentError(
+            "sz smooth: unsupported base basis xt[:bs] = :$base. Supported: " *
+                join((":" * String(b) for b in _SZ_BASE_BASES), ", ") *
+                ". A base must be singly penalized and expose an unconstrained " *
+                "construction; multiply-penalized bases (:ad, :fs, tensors) cannot be " *
+                "used, matching mgcv."
+        )
+    )
 end
 
 function _smooth_construct(::ConstrainedFactorSmooth, spec::SmoothSpec, data, user_knots)
     length(spec.term_vars) >= 2 ||
-        throw(ArgumentError("Constrained factor smooth (sz) requires at least 2 variables: " *
-            "continuous variable(s) and a grouping factor. Got: $(spec.term_vars)"))
+        throw(
+        ArgumentError(
+            "Constrained factor smooth (sz) requires at least 2 variables: " *
+                "continuous variable(s) and a grouping factor. Got: $(spec.term_vars)"
+        )
+    )
 
     # Determine factor variable: from xt[:factor], or last variable by default
     factor_var = get(spec.xt, :factor, spec.term_vars[end])::Symbol
@@ -108,18 +133,25 @@ function _smooth_construct(::ConstrainedFactorSmooth, spec::SmoothSpec, data, us
     # The marginal basis is `xt[:bs]`, defaulting to `:tp` exactly as mgcv
     # does — see `_SZ_BASE_BASES` above for the ported contract.
     base = get(spec.xt, :bs, :tp)
-    base isa Symbol || throw(ArgumentError(
-        "sz smooth: xt[:bs] must be a Symbol naming the marginal basis " *
-        "(e.g. :cr), got $(typeof(base))"))
-    base in _SZ_BASE_BASES || throw(ArgumentError(
-        "sz smooth: unsupported base basis xt[:bs] = :$base. Supported: " *
-        join((":" * String(b) for b in _SZ_BASE_BASES), ", ") * "."))
+    base isa Symbol || throw(
+        ArgumentError(
+            "sz smooth: xt[:bs] must be a Symbol naming the marginal basis " *
+                "(e.g. :cr), got $(typeof(base))"
+        )
+    )
+    base in _SZ_BASE_BASES || throw(
+        ArgumentError(
+            "sz smooth: unsupported base basis xt[:bs] = :$base. Supported: " *
+                join((":" * String(b) for b in _SZ_BASE_BASES), ", ") * "."
+        )
+    )
 
     # Forward any remaining `xt` to the base, as mgcv does in its list form,
     # so base-specific options still reach it. `:bs` and `:factor` are this
     # smooth's own keys and are dropped.
     marginal_xt = Dict{Symbol, Any}(
-        k => v for (k, v) in spec.xt if k !== :bs && k !== :factor)
+        k => v for (k, v) in spec.xt if k !== :bs && k !== :factor
+    )
 
     marginal_spec = SmoothSpec(
         cont_vars, BASIS_TYPES[base], spec.k,
@@ -164,9 +196,12 @@ function _smooth_construct(::ConstrainedFactorSmooth, spec::SmoothSpec, data, us
     # L × n_marginal penalties instead of one per level. Every member of
     # `_SZ_BASE_BASES` is singly penalized, so this fires only if that list and
     # a basis's penalty count ever drift apart.
-    length(marginal_sm.S) == 1 || throw(ArgumentError(
-        "sz smooth cannot use a multiply penalized base basis (wrong basis in " *
-        "xt[:bs] = :$base; it yields $(length(marginal_sm.S)) marginal penalties)"))
+    length(marginal_sm.S) == 1 || throw(
+        ArgumentError(
+            "sz smooth cannot use a multiply penalized base basis (wrong basis in " *
+                "xt[:bs] = :$base; it yields $(length(marginal_sm.S)) marginal penalties)"
+        )
+    )
     S_marg = marginal_sm.S[1]
 
     # ONE PENALTY PER FACTOR LEVEL, matching mgcv (`smooth.r:2281-2286`):
@@ -272,7 +307,7 @@ function _predict_matrix(::ConstrainedFactorSmooth, smooth::ConstructedSmooth, n
         # Same warn-and-zero convention as `by=` and `bs=:re`; this path used
         # to zero SILENTLY, unlike its siblings (mgcv errors here).
         @warn "Constrained factor smooth $(smooth.spec.label): level(s) not " *
-              "seen during fitting get zero contribution." unseen_levels =
+            "seen during fitting get zero contribution." unseen_levels =
             sort!(collect(unseen); by = string)
     end
 

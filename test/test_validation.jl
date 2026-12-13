@@ -59,24 +59,30 @@ Random.seed!(123)
         y_zero = abs.(y_good) .+ 0.1
         y_zero[1] = -0.5
         df_zero = DataFrame(x = collect(x), y = y_zero)
-        @test_throws ArgumentError gam(@formulak(y ~ s(x)), df_zero;
-            family = InverseGaussian())
+        @test_throws ArgumentError gam(
+            @formulak(y ~ s(x)), df_zero;
+            family = InverseGaussian()
+        )
     end
 
     @testset "Response: Binomial requires [0,1]" begin
         y_bin = rand(n)
         y_bin[1] = 1.5
         df_bin = DataFrame(x = collect(x), y = y_bin)
-        @test_throws ArgumentError gam(@formulak(y ~ s(x)), df_bin;
-            family = Binomial())
+        @test_throws ArgumentError gam(
+            @formulak(y ~ s(x)), df_bin;
+            family = Binomial()
+        )
     end
 
     @testset "Response: Bernoulli requires [0,1]" begin
         y_bern = Float64.(rand([0, 1], n))
         y_bern[1] = -0.1
         df_bern = DataFrame(x = collect(x), y = y_bern)
-        @test_throws ArgumentError gam(@formulak(y ~ s(x)), df_bern;
-            family = Bernoulli())
+        @test_throws ArgumentError gam(
+            @formulak(y ~ s(x)), df_bern;
+            family = Bernoulli()
+        )
     end
 
     # ====================================================================
@@ -144,28 +150,36 @@ Random.seed!(123)
     @testset "GAMM: random effect grouping not in data" begin
         @test_throws ArgumentError GAM._validate_gamm_random_effects(
             [GAM.RandomEffectSpec(:nonexistent, Symbol[], true, true, "(1|nonexistent)")],
-            df_good)
+            df_good
+        )
     end
 
     @testset "GAMM: no random effects" begin
         @test_throws ArgumentError GAM._validate_gamm_random_effects(
-            GAM.RandomEffectSpec[], df_good)
+            GAM.RandomEffectSpec[], df_good
+        )
     end
 
     @testset "GAMM: numeric grouping variable warns" begin
-        df_numgroup = DataFrame(x = collect(x), y = y_good,
-            group = randn(n))
+        df_numgroup = DataFrame(
+            x = collect(x), y = y_good,
+            group = randn(n)
+        )
         @test_logs (:warn, r"numeric") GAM._validate_gamm_random_effects(
             [GAM.RandomEffectSpec(:group, Symbol[], true, true, "(1|group)")],
-            df_numgroup)
+            df_numgroup
+        )
     end
 
     @testset "GAMM: slope variable not in data" begin
-        df_group = DataFrame(x = collect(x), y = y_good,
-            group = repeat(["a", "b"], n ÷ 2))
+        df_group = DataFrame(
+            x = collect(x), y = y_good,
+            group = repeat(["a", "b"], n ÷ 2)
+        )
         @test_throws ArgumentError GAM._validate_gamm_random_effects(
             [GAM.RandomEffectSpec(:group, [:missing_var], true, true, "(missing_var|group)")],
-            df_group)
+            df_group
+        )
     end
 
     # ====================================================================
@@ -189,7 +203,8 @@ Random.seed!(123)
         gf1 = @formulak(y ~ s(x))
         @test_throws ArgumentError GAM._validate_gamlss_formulas(
             [gf1, gf1, gf1],  # 3 formulas
-            GammaLocationScale())  # expects 2
+            GammaLocationScale()
+        )  # expects 2
     end
 
     @testset "GAMLSS: correct number of formulas passes" begin

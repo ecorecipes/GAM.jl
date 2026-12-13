@@ -66,9 +66,12 @@ rather than silently changing the scale of the fit.
 function _sos_resolve_units(spec::SmoothSpec)
     u = get(spec.xt, :units, :degrees)
     u = u isa AbstractString ? Symbol(u) : u
-    u === :degrees || u === :radians || throw(ArgumentError(
-        "sos smooth: xt[:units] must be :degrees (default, as in mgcv) or " *
-        ":radians, got $(repr(u))."))
+    u === :degrees || u === :radians || throw(
+        ArgumentError(
+            "sos smooth: xt[:units] must be :degrees (default, as in mgcv) or " *
+                ":radians, got $(repr(u))."
+        )
+    )
     return u::Symbol
 end
 
@@ -99,18 +102,20 @@ function _sos_check_units(lat::AbstractVector, lon::AbstractVector, units::Symbo
     (lat_rng > 0 || lon_rng > 0) || return nothing
 
     if units === :degrees &&
-       all(l -> abs(l) <= π / 2, lat) && all(l -> abs(l) <= π, lon)
+            all(l -> abs(l) <= π / 2, lat) && all(l -> abs(l) <= π, lon)
         @warn "sos smooth: latitude/longitude are being read as DEGREES " *
-              "(the default, matching mgcv), but every value lies within " *
-              "|lat| ≤ π/2 and |lon| ≤ π — the range you would expect from " *
-              "RADIANS. If these are radians, pass " *
-              "`xt = Dict(:units => :radians)`. If they really are degrees " *
-              "(a region within ~1.6° of the equator), you can ignore this." maxlog = 1
-    elseif units === :radians && (any(l -> abs(l) > π / 2, lat) ||
-                                  any(l -> abs(l) > π, lon))
+            "(the default, matching mgcv), but every value lies within " *
+            "|lat| ≤ π/2 and |lon| ≤ π — the range you would expect from " *
+            "RADIANS. If these are radians, pass " *
+            "`xt = Dict(:units => :radians)`. If they really are degrees " *
+            "(a region within ~1.6° of the equator), you can ignore this." maxlog = 1
+    elseif units === :radians && (
+            any(l -> abs(l) > π / 2, lat) ||
+                any(l -> abs(l) > π, lon)
+        )
         @warn "sos smooth: xt[:units] = :radians was requested, but some " *
-              "values exceed |lat| = π/2 or |lon| = π, which are out of " *
-              "range for radians. Did you mean degrees (the default)?" maxlog = 1
+            "values exceed |lat| = π/2 or |lon| = π, which are out of " *
+            "range for radians. Did you mean degrees (the default)?" maxlog = 1
     end
     return nothing
 end
@@ -134,7 +139,7 @@ Pairwise geodesic distance matrix for vectors of lat/lon in radians.
 function _geodesic_distance_matrix(lat::AbstractVector, lon::AbstractVector)
     n = length(lat)
     D = zeros(n, n)
-    @inbounds for j in 1:n, i in (j+1):n
+    @inbounds for j in 1:n, i in (j + 1):n
         d = _geodesic_distance(lat[i], lon[i], lat[j], lon[j])
         D[i, j] = d
         D[j, i] = d
@@ -148,8 +153,10 @@ end
 Geodesic distances from each point in (lat1, lon1) to each point in (lat2, lon2).
 Returns n1 × n2 matrix.
 """
-function _geodesic_distance_matrix(lat1::AbstractVector, lon1::AbstractVector,
-                                    lat2::AbstractVector, lon2::AbstractVector)
+function _geodesic_distance_matrix(
+        lat1::AbstractVector, lon1::AbstractVector,
+        lat2::AbstractVector, lon2::AbstractVector
+    )
     n1, n2 = length(lat1), length(lat2)
     D = zeros(n1, n2)
     @inbounds for j in 1:n2, i in 1:n1
@@ -216,8 +223,10 @@ degrees→radians conversion itself at its lines 2892-2894; GAM.jl converts once
 upstream (`_sos_to_radians`) and stores radians in `SOSPredictCache`, which is
 equivalent and keeps the fit and predict paths on a single resolved unit.
 """
-function _sos_makeR(la::AbstractVector, lo::AbstractVector,
-                    lak::AbstractVector, lok::AbstractVector, m::Int)
+function _sos_makeR(
+        la::AbstractVector, lo::AbstractVector,
+        lak::AbstractVector, lok::AbstractVector, m::Int
+    )
     n, nk = length(la), length(lak)
 
     # Great-circle angle between each point and each knot.
@@ -246,8 +255,10 @@ function _sos_makeR(la::AbstractVector, lo::AbstractVector,
             R[i, j] = zz * zz * log(zz) / (8π)
         end
         # Null space is spanned by {1, x, y, z} in ambient 3-space.
-        tmat(a, o) = hcat(ones(length(a)), cos.(a) .* sin.(o),
-                          cos.(a) .* cos.(o), sin.(a))
+        tmat(a, o) = hcat(
+            ones(length(a)), cos.(a) .* sin.(o),
+            cos.(a) .* cos.(o), sin.(a)
+        )
         return R, tmat(la, lo), tmat(lak, lok)
     elseif m == 0
         tol = eps(Float64)
@@ -260,7 +271,7 @@ function _sos_makeR(la::AbstractVector, lo::AbstractVector,
     end
 
     # m = 1..4: Wahba pseudospline closed forms.
-    zeps = eps(Float64) * 1e-4
+    zeps = eps(Float64) * 1.0e-4
     R = Matrix{Float64}(undef, n, nk)
     @inbounds for j in 1:nk, i in 1:n
         z = max(1 - cos(gamma[i, j]), zeps)
@@ -278,15 +289,17 @@ function _sos_makeR(la::AbstractVector, lo::AbstractVector,
         elseif m == 3
             W2 = W * W
             W3 = W2 * W
-            q3 = (A * (60 * W3 - 36 * W2) + 30 * W2 + C * (8 * W - 30 * W2) -
-                  3 * W + 1) / 3
+            q3 = (
+                A * (60 * W3 - 36 * W2) + 30 * W2 + C * (8 * W - 30 * W2) -
+                    3 * W + 1
+            ) / 3
             R[i, j] = (q3 / 6 - 1 / 24) / (2π)
         else # m == 4
             W2 = W * W
             W3 = W2 * W
             W4 = W3 * W
             q4 = A * (70 * W4 - 60 * W3 + 6 * W2) + 35 * W3 * (1 - C) +
-                 C * 55 * W2 / 3 - 12.5 * W2 - W / 3 + 1 / 4
+                C * 55 * W2 / 3 - 12.5 * W2 - W / 3 + 1 / 4
             R[i, j] = (q4 / 24 - 1 / 120) / (2π)
         end
     end
@@ -315,7 +328,7 @@ Indices of the unique (lat, lon) pairs in first-appearance order, matching
 mgcv's `uniquecombs` (`smooth.construct.sos.smooth.spec` line 3033).
 """
 function _sos_unique_locations(lat::AbstractVector, lon::AbstractVector)
-    seen = Dict{Tuple{Float64,Float64},Bool}()
+    seen = Dict{Tuple{Float64, Float64}, Bool}()
     idx = Int[]
     @inbounds for i in eachindex(lat)
         key = (Float64(lat[i]), Float64(lon[i]))
@@ -329,8 +342,12 @@ end
 
 function _smooth_construct(::SphericalSpline, spec::SmoothSpec, data, user_knots)
     length(spec.term_vars) == 2 ||
-        throw(ArgumentError("Spherical spline (sos) requires exactly 2 variables " *
-            "(latitude, longitude). Got: $(spec.term_vars)"))
+        throw(
+        ArgumentError(
+            "Spherical spline (sos) requires exactly 2 variables " *
+                "(latitude, longitude). Got: $(spec.term_vars)"
+        )
+    )
 
     lat_var, lon_var = spec.term_vars
     lat_raw = Float64.(Tables.getcolumn(data, lat_var))
@@ -371,8 +388,12 @@ function _smooth_construct(::SphericalSpline, spec::SmoothSpec, data, user_knots
     p = size(Tc, 2)             # null-space dimension: 1, or 4 when m == -1
 
     k = min(k, nk)
-    k > p || throw(ArgumentError("sos smooth: k must exceed the null-space " *
-        "dimension ($p); got k=$k with $nk knots"))
+    k > p || throw(
+        ArgumentError(
+            "sos smooth: k must exceed the null-space " *
+                "dimension ($p); got k=$k with $nk knots"
+        )
+    )
 
     # Truncated eigendecomposition keeping the k LARGEST-MAGNITUDE eigenpairs.
     # mgcv uses `slanczos(R, k, -1)`, and `kl < 0` selects by magnitude with

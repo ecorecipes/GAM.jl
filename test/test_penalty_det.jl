@@ -28,8 +28,10 @@ using ForwardDiff
 @testset "Penalty log-determinant stability" begin
     _rng = StableRNG(20240824)
     _n = 250
-    _data = (x = rand(_rng, _n), z = rand(_rng, _n), u = rand(_rng, _n),
-             t = collect(range(0, 1; length = _n)))
+    _data = (
+        x = rand(_rng, _n), z = rand(_rng, _n), u = rand(_rng, _n),
+        t = collect(range(0, 1; length = _n)),
+    )
 
     function _setup(specs)
         sms = [GAM.smooth_construct(sp, _data) for sp in specs]
@@ -58,9 +60,11 @@ using ForwardDiff
     @testset "single-penalty blocks are unchanged" begin
         # The multi-penalty branch must not perturb the ordinary path: with one
         # term, factoring out λmax is already exact.
-        for specs in ([GAM.s(:x; k = 10)],
-                      [GAM.s(:x; bs = :cr, k = 12)],
-                      [GAM.s(:x; k = 10), GAM.s(:z; bs = :ps, k = 8)])
+        for specs in (
+                [GAM.s(:x; k = 10)],
+                [GAM.s(:x; bs = :cr, k = 12)],
+                [GAM.s(:x; k = 10), GAM.s(:z; bs = :ps, k = 8)],
+            )
             pen = _setup(specs)
             nsp = length(pen.sp)
             for _ in 1:15
@@ -75,15 +79,17 @@ using ForwardDiff
                         e > thresh && (want += log(e) + lsp[j])
                     end
                 end
-                @test got ≈ want atol = 1e-9
+                @test got ≈ want atol = 1.0e-9
                 @test isfinite(got)
             end
         end
     end
 
-    multi = [("te", [GAM.te(:x, :z; k = 5)]),
-             ("t2", [GAM.t2(:x, :z; k = 5)]),
-             ("ad", [GAM.s(:t; bs = :ad, k = 20)])]
+    multi = [
+        ("te", [GAM.te(:x, :z; k = 5)]),
+        ("t2", [GAM.t2(:x, :z; k = 5)]),
+        ("ad", [GAM.s(:t; bs = :ad, k = 20)]),
+    ]
 
     @testset "$name: finite and monotone across extreme λ ratios" for (name, specs) in multi
         pen = _setup(specs)
@@ -109,7 +115,7 @@ using ForwardDiff
         for r in (0.0, 4.0, 8.0)
             lsp = zeros(nsp)
             lsp[end] = r * log(10)
-            @test GAM._log_penalty_det(pen, lsp) ≈ _reference(Ss, lsp) rtol = 1e-6
+            @test GAM._log_penalty_det(pen, lsp) ≈ _reference(Ss, lsp) rtol = 1.0e-6
         end
     end
 
@@ -122,8 +128,8 @@ using ForwardDiff
             lsp[end] = r * log(10)
             d = GAM._stable_block_logdet_derivs(blk, lsp)
             @test all(isfinite, d)
-            @test all(>=(-1e-8), d)                 # each λⱼ·tr(S⁺Sⱼ) ≥ 0
-            @test sum(d) ≈ blk.rank rtol = 1e-8
+            @test all(>=(-1.0e-8), d)                 # each λⱼ·tr(S⁺Sⱼ) ≥ 0
+            @test sum(d) ≈ blk.rank rtol = 1.0e-8
         end
     end
 
@@ -135,13 +141,15 @@ using ForwardDiff
             lsp = fill(base, nsp)
             nsp > 1 && (lsp[end] += 8.0)
             an = GAM._stable_block_logdet_derivs(blk, lsp)
-            h = 1e-6
+            h = 1.0e-6
             for j in 1:nsp
                 lp = copy(lsp); lm = copy(lsp)
                 lp[j] += h; lm[j] -= h
-                fd = (GAM._log_penalty_det(pen, lp) -
-                      GAM._log_penalty_det(pen, lm)) / (2h)
-                @test an[j] ≈ fd rtol = 1e-5 atol = 1e-6
+                fd = (
+                    GAM._log_penalty_det(pen, lp) -
+                        GAM._log_penalty_det(pen, lm)
+                ) / (2h)
+                @test an[j] ≈ fd rtol = 1.0e-5 atol = 1.0e-6
             end
         end
     end
@@ -154,14 +162,14 @@ using ForwardDiff
         st = GAM._stable_penalty_factor(Ss, lsp)
         @test st !== nothing
         d = size(st.Qf, 1)
-        @test norm(st.Qf' * st.Qf - I) < 1e-12          # Qf orthogonal
-        @test norm(st.Z' * st.Z - I) < 1e-12            # range basis orthonormal
+        @test norm(st.Qf' * st.Qf - I) < 1.0e-12          # Qf orthogonal
+        @test norm(st.Z' * st.Z - I) < 1.0e-12            # range basis orthonormal
         # St = Qf' (Z' S_λ Z) Qf
         A = zeros(d, d)
         for (j, S) in enumerate(Ss)
             A .+= exp(lsp[j]) .* (st.Z' * S * st.Z)
         end
-        @test norm(st.Qf' * A * st.Qf - st.St) / norm(st.St) < 1e-12
+        @test norm(st.Qf' * A * st.Qf - st.St) / norm(st.St) < 1.0e-12
     end
 
     @testset "empty penalty is handled" begin
@@ -185,19 +193,27 @@ using ForwardDiff
         @testset "against an exact full-rank oracle" begin
             for _ in 1:5
                 d, M = 6, 3
-                Ss = [(A = randn(rng, d, d); Matrix(Symmetric(A * A' + 0.5I)))
-                      for _ in 1:M]
+                Ss = [
+                    (A = randn(rng, d, d); Matrix(Symmetric(A * A' + 0.5I)))
+                        for _ in 1:M
+                ]
                 lsp = 2 .* randn(rng, M)
-                truth = l -> logdet(Symmetric(sum(exp(l[i]) .* Ss[i]
-                                                  for i in 1:M)))
+                truth = l -> logdet(
+                    Symmetric(
+                        sum(
+                            exp(l[i]) .* Ss[i]
+                                for i in 1:M
+                        )
+                    )
+                )
                 st = GAM._stable_penalty_factor(Ss, lsp)
                 g, H = GAM._stable_penalty_derivs2(st, lsp)
                 # The gradient must not drift from the one the score already
                 # uses; `_stable_penalty_derivs2` recomputes it to share work.
                 @test g == GAM._stable_penalty_derivs(st, lsp)
-                @test GAM._stable_penalty_logdet(st) ≈ truth(lsp) atol = 1e-12
-                @test g ≈ ForwardDiff.gradient(truth, lsp) atol = 1e-11
-                @test H ≈ ForwardDiff.hessian(truth, lsp) atol = 1e-11
+                @test GAM._stable_penalty_logdet(st) ≈ truth(lsp) atol = 1.0e-12
+                @test g ≈ ForwardDiff.gradient(truth, lsp) atol = 1.0e-11
+                @test H ≈ ForwardDiff.hessian(truth, lsp) atol = 1.0e-11
             end
         end
 
@@ -209,17 +225,25 @@ using ForwardDiff
             for _ in 1:3
                 d, r, M = 7, 5, 3
                 Zb = Matrix(qr(randn(rng, d, r)).Q)[:, 1:r]
-                Ss = [(A = randn(rng, r, r);
-                       Matrix(Symmetric(Zb * (A * A' + 0.5I) * Zb')))
-                      for _ in 1:M]
+                Ss = [
+                    (
+                        A = randn(rng, r, r);
+                        Matrix(Symmetric(Zb * (A * A' + 0.5I) * Zb'))
+                    )
+                        for _ in 1:M
+                ]
                 lsp = 3 .* randn(rng, M)
-                truth = l -> logdet(Symmetric(Zb' *
-                    sum(exp(l[i]) .* Ss[i] for i in 1:M) * Zb))
+                truth = l -> logdet(
+                    Symmetric(
+                        Zb' *
+                            sum(exp(l[i]) .* Ss[i] for i in 1:M) * Zb
+                    )
+                )
                 st = GAM._stable_penalty_factor(Ss, lsp)
                 g, H = GAM._stable_penalty_derivs2(st, lsp)
-                @test GAM._stable_penalty_logdet(st) ≈ truth(lsp) atol = 1e-11
-                @test g ≈ ForwardDiff.gradient(truth, lsp) atol = 1e-10
-                @test H ≈ ForwardDiff.hessian(truth, lsp) atol = 1e-10
+                @test GAM._stable_penalty_logdet(st) ≈ truth(lsp) atol = 1.0e-11
+                @test g ≈ ForwardDiff.gradient(truth, lsp) atol = 1.0e-10
+                @test H ≈ ForwardDiff.hessian(truth, lsp) atol = 1.0e-10
             end
         end
 
@@ -227,29 +251,33 @@ using ForwardDiff
         # multi-penalty blocks, against central differences of the same
         # function. This is the call `_newton_sp_update` makes.
         @testset "ForwardDiff through _log_penalty_det" begin
-            specs = ["te" => [GAM.te(:x, :z; k = 5)],
-                     "t2" => [GAM.t2(:x, :z; k = 5)],
-                     "ad" => [GAM.s(:x; k = 20, bs = :ad)]]
+            specs = [
+                "te" => [GAM.te(:x, :z; k = 5)],
+                "t2" => [GAM.t2(:x, :z; k = 5)],
+                "ad" => [GAM.s(:x; k = 20, bs = :ad)],
+            ]
             for (label, sm) in specs
                 pen = _setup(sm)
                 M = length(pen.sp)
-                for lsp in ([0.0 for _ in 1:M],
-                            [1.7 * (-1)^i for i in 1:M])
+                for lsp in (
+                        [0.0 for _ in 1:M],
+                        [1.7 * (-1)^i for i in 1:M],
+                    )
                     f = l -> GAM._log_penalty_det(pen, l)
                     g_ad = ForwardDiff.gradient(f, lsp)
                     H_ad = ForwardDiff.hessian(f, lsp)
                     @test all(isfinite, g_ad)
                     @test all(isfinite, H_ad)
-                    @test H_ad ≈ H_ad' atol = 1e-9
+                    @test H_ad ≈ H_ad' atol = 1.0e-9
                     # Central differences of the value, and of the gradient.
-                    h = 1e-4
+                    h = 1.0e-4
                     for j in 1:M
                         lp = copy(lsp); lp[j] += h
                         lm = copy(lsp); lm[j] -= h
-                        @test g_ad[j] ≈ (f(lp) - f(lm)) / (2h) rtol = 1e-4 atol = 1e-5
+                        @test g_ad[j] ≈ (f(lp) - f(lm)) / (2h) rtol = 1.0e-4 atol = 1.0e-5
                         gp = ForwardDiff.gradient(f, lp)
                         gm = ForwardDiff.gradient(f, lm)
-                        @test H_ad[:, j] ≈ (gp .- gm) ./ (2h) rtol = 1e-4 atol = 1e-5
+                        @test H_ad[:, j] ≈ (gp .- gm) ./ (2h) rtol = 1.0e-4 atol = 1.0e-5
                     end
                 end
             end
@@ -257,11 +285,14 @@ using ForwardDiff
 
         # Nothing asks for a third derivative; refusing beats answering wrong.
         @testset "third derivatives are refused, not faked" begin
-            Ss = [Matrix(Symmetric(diagm([1.0, 2.0, 0.0]))),
-                  Matrix(Symmetric(diagm([0.0, 1.0, 3.0])))]
+            Ss = [
+                Matrix(Symmetric(diagm([1.0, 2.0, 0.0]))),
+                Matrix(Symmetric(diagm([0.0, 1.0, 3.0]))),
+            ]
             f = l -> GAM._stable_block_logdet(Ss, l, nothing)
             @test_throws ArgumentError ForwardDiff.derivative(
-                a -> ForwardDiff.hessian(f, [a, 0.3])[1, 1], 0.2)
+                a -> ForwardDiff.hessian(f, [a, 0.3])[1, 1], 0.2
+            )
         end
     end
 
@@ -291,7 +322,7 @@ using ForwardDiff
             Ss = [Matrix{Float64}(S) for S in sm.S]
             nS = length(Ss)
             nS > 1 || continue
-            for ratio in (1.0, 1e8, 1e16, 1e24)
+            for ratio in (1.0, 1.0e8, 1.0e16, 1.0e24)
                 lsp = [(j - 1) * log(ratio) / (nS - 1) for j in 1:nS]
 
                 GAM._PROLOGUE_CACHE_ENABLED[] = false
@@ -301,17 +332,17 @@ using ForwardDiff
                 GAM._PROLOGUE_CACHE_ENABLED[] = true
                 GAM._stable_penalty_reset_cache!()
                 miss = GAM._stable_penalty_factor(Ss, lsp; key = Ss)   # populates
-                hit  = GAM._stable_penalty_factor(Ss, lsp; key = Ss)   # reuses
+                hit = GAM._stable_penalty_factor(Ss, lsp; key = Ss)   # reuses
 
                 for got in (miss, hit)
                     @test bits(GAM._stable_penalty_logdet(got)) ==
-                          bits(GAM._stable_penalty_logdet(plain))
+                        bits(GAM._stable_penalty_logdet(plain))
                     @test [bits(v) for v in GAM._stable_penalty_derivs(got, lsp)] ==
-                          [bits(v) for v in GAM._stable_penalty_derivs(plain, lsp)]
+                        [bits(v) for v in GAM._stable_penalty_derivs(plain, lsp)]
                     @test [bits(v) for v in vec(got.St)] == [bits(v) for v in vec(plain.St)]
                     for j in 1:nS
                         @test [bits(v) for v in vec(got.R[j])] ==
-                              [bits(v) for v in vec(plain.R[j])]
+                            [bits(v) for v in vec(plain.R[j])]
                     end
                 end
 
