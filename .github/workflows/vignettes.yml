@@ -1,0 +1,22 @@
+name: Vignettes
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'vignettes/**'
+      - 'src/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vignettes:
+    uses: ecorecipes/.github/.github/workflows/vignettes.yml@main
+    with:
+      render: true
+      check-sync: false
